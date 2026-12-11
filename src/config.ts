@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { ScriptLanguage, UiLanguage } from './api/types';
 
 export type InlineCompletionMode = 'manual' | 'auto' | 'disabled';
+export type BackgroundReviewMode = 'manual' | 'onSave' | 'disabled';
 
 export interface NaparnikConfig {
   apiBaseUrl: string;
@@ -14,6 +15,7 @@ export interface NaparnikConfig {
   inlineCompletionDebounceMs: number;
   budgetRefreshMinutes: number;
   readOnlyPaths: string[];
+  backgroundReviewMode: BackgroundReviewMode;
 }
 
 export function getConfig(): NaparnikConfig {
@@ -21,6 +23,7 @@ export function getConfig(): NaparnikConfig {
   const uiLang = cfg.get<string>('uiLanguage', 'ru');
   const scriptLang = cfg.get<string>('scriptLanguage', 'ru');
   const inlineMode = cfg.get<string>('inlineCompletion.mode', 'manual');
+  const bgReviewMode = cfg.get<string>('backgroundReview.mode', 'manual');
 
   return {
     apiBaseUrl: cfg.get<string>('apiBaseUrl', 'https://code.1c.ai').trim() || 'https://code.1c.ai',
@@ -42,5 +45,7 @@ export function getConfig(): NaparnikConfig {
     readOnlyPaths: cfg
       .get<string[]>('readOnlyPaths', [])
       .filter((p): p is string => typeof p === 'string' && p.trim().length > 0),
+    backgroundReviewMode:
+      bgReviewMode === 'onSave' || bgReviewMode === 'disabled' ? bgReviewMode : 'manual',
   };
 }

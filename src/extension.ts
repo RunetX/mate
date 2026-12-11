@@ -1,5 +1,8 @@
+import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { AiMarkersManager } from './analysis/aiMarkersManager';
+import { BackgroundReviewService } from './analysis/backgroundReview';
 import { NaparnikClient } from './api/client';
 import { TokenManager } from './auth/tokenManager';
 import { ChatController } from './chat/chatController';
@@ -16,6 +19,8 @@ import { BudgetStatusBar } from './status/budgetStatusBar';
 import { createEditTools } from './tools/editTools';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './tools/fileTracker';
 import { createGitTools } from './tools/gitTools';
+import { createLocalHistoryTools, LocalHistoryStore } from './tools/localHistoryTools';
+import { createOneCTools } from './tools/oneCTools';
 import { ToolRegistry } from './tools/registry';
 import { createWorkspaceTools } from './tools/workspaceTools';
 
@@ -31,6 +36,19 @@ export function activate(context: vscode.ExtensionContext): void {
   const fileTracker = new FileModificationTracker();
   const rollbackStack = new EditRollbackStack();
   const readOnlyGuard = new ReadOnlyPathGuard(() => getConfig().readOnlyPaths);
+  const localHistory = new LocalHistoryStore();
+  const aiMarkers = new AiMarkersManager();
+
+  const readLiveContent = async (fullPath: string): Promise<string> => {
+    const norm = path.resolve(fullPath).toLowerCase();
+    const openDoc = vscode.workspace.textDocuments.find(
+      (d) => d.uri.scheme === 'file' && path.resolve(d.uri.fsPath).toLowerCase() === norm,
+    );
+    if (openDoc) {
+      return openDoc.getText();
+    }
+    return fs.readFile(fullPath, 'utf8');
+  };
 
   const toolRegistry = new ToolRegistry();
   for (const tool of createWorkspaceTools(fileTracker)) {
@@ -45,6 +63,15 @@ export function activate(context: vscode.ExtensionContext): void {
     toolRegistry.register(tool);
   }
   for (const tool of createGitTools()) {
+    toolRegistry.register(tool);
+  }
+  for (const tool of createOneCTools()) {
+    toolRegistry.register(tool);
+  }
+  for (const tool of createLocalHistoryTools(localHistory, readLiveContent)) {
+    toolRegistry.register(tool);
+  }
+  for (const tool of aiMarkers.createTools()) {
     toolRegistry.register(tool);
   }
 
@@ -78,11 +105,20 @@ export function activate(context: vscode.ExtensionContext): void {
     chatViewProvider,
     onApiActivity: refreshBudgetSoon,
   });
+  const backgroundReview = new BackgroundReviewService({
+    tokenManager,
+    skillRegistry,
+    skillRunner,
+    localHistory,
+    aiMarkers,
+  });
   const skillCommands = new SkillCommands({
     client,
     tokenManager,
     skillRegistry,
     skillRunner,
+    aiMarkers,
+    backgroundReview,
   });
 
   const inlineProvider = new NaparnikInlineCompletionProvider(
@@ -102,6 +138,8 @@ export function activate(context: vscode.ExtensionContext): void {
     tokenManager,
     diffPreview,
     budgetStatusBar,
+    aiMarkers,
+    backgroundReview,
     vscode.window.registerWebviewViewProvider(ChatViewProvider.viewType, chatViewProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -176,6 +214,39 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(
       'naparnik.gitCheckCommitMessage',
       (scm?: vscode.SourceControl) => skillCommands.checkCommitMessage(scm),
+    ),
+    vscode.commands.registerCommand('naparnik.reviewRecentChanges', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showInformationMessage('Откройте файл для AI-анализа последних изменений.');
+        return;
+      }
+      await backgroundReview.reviewDocument(editor.document);
+    }),
+    vscode.commands.registerCommand('naparnik.clearAiMarkers', () => {
+      aiMarkers.clearAll();
+      vscode.window.showInformationMessage('Все AI-маркеры 1С:Напарника очищены.');
+    }),
+    vscode.commands.registerCommand('naparnik.triageProblems', () =>
+      skillCommands.triageProblems(),
+    ),
+    vscode.commands.registerCommand('naparnik.explain1CObject', () =>
+      skillCommands.explain1CObject(),
+    ),
+    vscode.commands.registerCommand(
+      'naparnik.explainDiagnostic',
+      (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
+        skillCommands.explainDiagnostic(uri, diagnostic),
+    ),
+    vscode.commands.registerCommand(
+      'naparnik.quickFixDiagnostic',
+      (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
+        skillCommands.quickFixDiagnostic(uri, diagnostic),
+    ),
+    vscode.commands.registerCommand(
+      'naparnik.dismissAiMarker',
+      (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
+        skillCommands.dismissAiMarker(uri, diagnostic),
     ),
     vscode.commands.registerCommand('naparnik.rollbackLastEdit', async () => {
       const pending = rollbackStack.peek();

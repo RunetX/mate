@@ -1,0 +1,6 @@
+{
+  "name": "local_history",
+  "arguments": {
+    "path": "${relative_file_path}"
+  }
+}

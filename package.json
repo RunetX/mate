@@ -156,6 +156,27 @@
         "command": "naparnik.gitCheckCommitMessage",
         "title": "Git: проверить черновик сообщения коммита",
         "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.reviewRecentChanges",
+        "title": "Проверить последние изменения (AI-маркеры)",
+        "category": "1С:Напарник",
+        "icon": "$(search-fuzzy)"
+      },
+      {
+        "command": "naparnik.clearAiMarkers",
+        "title": "Очистить все AI-маркеры",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.triageProblems",
+        "title": "Приоритизировать проблемы проекта (Triage)",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.explain1CObject",
+        "title": "Объяснить объект конфигурации 1С...",
+        "category": "1С:Напарник"
       }
     ],
     "submenus": [
@@ -316,6 +337,21 @@
           },
           "default": [],
           "description": "Список относительных путей или glob-шаблонов (например, 'src/CommonModules/БСП/**'), защищённых от записи, редактирования и удаления агентом."
+        },
+        "naparnik.backgroundReview.mode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "onSave",
+            "disabled"
+          ],
+          "enumDescriptions": [
+            "Запускать только вручную командой «Проверить последние изменения (AI-маркеры)» (бережно к лимитам)",
+            "Автоматически проверять diff изменений при сохранении файлов .bsl/.os",
+            "Отключить фоновый AI-анализ"
+          ],
+          "default": "manual",
+          "description": "Режим фонового AI-анализа последних изменений с выводом маркеров в панель «Проблемы»."
         }
       }
     }

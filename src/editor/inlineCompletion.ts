@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { NaparnikClient } from '../api/client';
 import { TokenManager } from '../auth/tokenManager';
 import { getConfig } from '../config';
+import { analyzeBslModule } from '../context/bslAnalyzer';
+import { inspect1CObject } from '../context/metadataParser';
 import { extractCodeFromMarkdown } from './codeCommands';
 
 class LruCache<K, V> {
@@ -110,13 +112,63 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
     const abortController = new AbortController();
     const cancelDisposable = token.onCancellationRequested(() => abortController.abort());
 
+    const bslContextLines: string[] = [];
+    try {
+      const analysis = analyzeBslModule(document.getText(), position.line);
+      if (analysis.enclosingMethod) {
+        const m = analysis.enclosingMethod;
+        bslContextLines.push(
+          `Текущий метод: ${m.directive ? `${m.directive} ` : ''}${m.signature}`,
+        );
+      }
+      const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (workspaceRoot && analysis.referencedObjects.length > 0) {
+        for (const ref of analysis.referencedObjects.slice(0, 2)) {
+          const obj = await inspect1CObject(workspaceRoot, `${ref.kind}.${ref.name}`);
+          if (!obj) {
+            continue;
+          }
+          const parts: string[] = [];
+          if (obj.attributes.length > 0) {
+            parts.push(
+              `реквизиты: ${obj.attributes
+                .slice(0, 12)
+                .map((a) => a.name)
+                .join(', ')}`,
+            );
+          }
+          if (obj.tabularSections.length > 0) {
+            parts.push(
+              `ТЧ: ${obj.tabularSections
+                .slice(0, 5)
+                .map((ts) => ts.name)
+                .join(', ')}`,
+            );
+          }
+          if (obj.dimensions.length > 0 || obj.resources.length > 0) {
+            parts.push(
+              `измерения: ${obj.dimensions.map((d) => d.name).join(', ')}; ресурсы: ${obj.resources.map((r) => r.name).join(', ')}`,
+            );
+          }
+          if (parts.length > 0) {
+            bslContextLines.push(`${obj.kind}.${obj.name} (${parts.join('; ')})`);
+          }
+        }
+      }
+    } catch {
+      // Context enrichment is best-effort
+    }
+
     const prompt = [
       `Ты — движок автодополнения кода 1С (${document.languageId || 'bsl'}).`,
       'Продолжи код точно в позиции маркера <CURSOR>.',
       'Верни ТОЛЬКО фрагмент кода для вставки на место <CURSOR> (обычно 1–5 строк) без повторения префикса, без пояснений и без markdown-обёртки.',
+      bslContextLines.length > 0 ? `\nКонтекст 1С:\n${bslContextLines.join('\n')}` : '',
       '',
       `${prefix}<CURSOR>${suffix}`,
-    ].join('\n');
+    ]
+      .filter((part, idx) => part !== '' || idx === 4)
+      .join('\n');
 
     try {
       const res = await this.client.completeOnce(prompt, {
