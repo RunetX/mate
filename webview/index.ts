@@ -42,6 +42,8 @@ let attachments: UiAttachment[] = [];
 let showHistory = false;
 let historyTab: 'active' | 'archived' = 'active';
 let historyFilter = '';
+let prevMessageCount = 0;
+let prevIsStreaming = false;
 let mentionOpen = false;
 let mentionFiles: string[] = [];
 let slashOpen = false;
@@ -146,7 +148,7 @@ function buildShell(): void {
     if (showHistory) {
       post({ type: 'refreshConversations' });
     }
-    renderHistory();
+    renderAll();
   });
 
   document.getElementById('btn-rules')!.addEventListener('click', () => {
@@ -156,6 +158,7 @@ function buildShell(): void {
   document.getElementById('btn-new')!.addEventListener('click', () => {
     showHistory = false;
     post({ type: 'newConversation' });
+    renderAll();
   });
 
   document.getElementById('btn-rename')!.addEventListener('click', () => {
@@ -333,7 +336,7 @@ function buildShell(): void {
     if (el.closest('[data-open-all-history]')) {
       showHistory = true;
       post({ type: 'refreshConversations' });
-      renderHistory();
+      renderAll();
       return;
     }
 
@@ -456,6 +459,9 @@ function renderHistory(): void {
             .join('');
 
   drawer.innerHTML = `
+    <div class="history-header-actions">
+      <button type="button" id="btn-list-new-chat" class="btn-primary history-new-btn">＋ Новый диалог</button>
+    </div>
     <div class="history-tabs">
       <button type="button" class="history-tab ${historyTab === 'active' ? 'active' : ''}" data-history-tab="active">Диалоги (${state.conversations.length})</button>
       <button type="button" class="history-tab ${historyTab === 'archived' ? 'active' : ''}" data-history-tab="archived">Архив${state.archivedLoaded ? ` (${state.archivedConversations.length})` : ''}</button>
@@ -466,6 +472,12 @@ function renderHistory(): void {
     </div>
     <div class="history-list">${listHtml}</div>
   `;
+
+  document.getElementById('btn-list-new-chat')?.addEventListener('click', () => {
+    showHistory = false;
+    post({ type: 'newConversation' });
+    renderAll();
+  });
 
   drawer.querySelectorAll<HTMLButtonElement>('[data-history-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -502,8 +514,10 @@ function renderHistory(): void {
       }
       const uuid = row.dataset.selectConv!;
       showHistory = false;
-      renderHistory();
-      post({ type: 'selectConversation', uuid });
+      renderAll();
+      if (uuid !== state.activeConversationId) {
+        post({ type: 'selectConversation', uuid });
+      }
     });
   });
 
@@ -920,16 +934,36 @@ function renderMessages(): void {
 }
 
 function renderAll(): void {
+  const hasOpenChat = Boolean(state.activeConversationId || state.messages.length > 0);
   const titleEl = document.getElementById('conv-title')!;
-  titleEl.textContent = state.activeTitle || 'Новый диалог';
+  titleEl.textContent = showHistory
+    ? `Диалоги (${state.conversations.length})`
+    : state.activeTitle || 'Новый диалог';
 
   const historyBtn = document.getElementById('btn-history')!;
-  historyBtn.textContent =
-    state.conversations.length > 0 ? `☰ (${state.conversations.length})` : '☰';
-  historyBtn.title = `История диалогов (${state.conversations.length})`;
+  if (showHistory) {
+    historyBtn.classList.toggle('hidden', !hasOpenChat);
+    historyBtn.textContent = 'В чат →';
+    historyBtn.title = 'Вернуться к открытому диалогу';
+  } else {
+    historyBtn.classList.remove('hidden');
+    if (hasOpenChat) {
+      historyBtn.textContent = '← Назад';
+      historyBtn.title = `К списку диалогов (${state.conversations.length})`;
+    } else {
+      historyBtn.textContent =
+        state.conversations.length > 0 ? `← Диалоги (${state.conversations.length})` : '← Диалоги';
+      historyBtn.title = `К списку диалогов (${state.conversations.length})`;
+    }
+  }
 
   const renameBtn = document.getElementById('btn-rename')!;
-  renameBtn.classList.toggle('hidden', !state.activeConversationId);
+  renameBtn.classList.toggle('hidden', showHistory || !state.activeConversationId);
+
+  const messagesEl = document.getElementById('messages')!;
+  const composerEl = document.getElementById('composer')!;
+  messagesEl.classList.toggle('hidden', showHistory);
+  composerEl.classList.toggle('hidden', showHistory);
 
   const rulesBtn = document.getElementById('btn-rules')!;
   const rulesCount = state.workmateRules.length;
@@ -971,8 +1005,12 @@ function renderAll(): void {
   sendBtn.classList.toggle('stop-btn', state.isStreaming);
 
   renderHistory();
-  renderContextBar();
-  renderMessages();
+  if (showHistory) {
+    document.getElementById('context-bar')!.classList.add('hidden');
+  } else {
+    renderContextBar();
+    renderMessages();
+  }
   renderApprovalBox();
 }
 
@@ -982,12 +1020,28 @@ window.addEventListener('message', (event: MessageEvent<HostToWebviewMessage>) =
     return;
   }
   switch (msg.type) {
-    case 'state':
-      state = msg.state;
+    case 'state': {
+      const next = msg.state;
+      // Automatically switch from list view back into chat when a command starts streaming or adds messages
+      if (
+        showHistory &&
+        ((!prevIsStreaming && next.isStreaming) ||
+          (next.messages.length > prevMessageCount && next.activeConversationId === state.activeConversationId))
+      ) {
+        showHistory = false;
+      }
+      prevMessageCount = next.messages.length;
+      prevIsStreaming = next.isStreaming;
+      state = next;
       renderAll();
       break;
+    }
     case 'attachmentAdded':
       attachments.push(msg.attachment);
+      if (showHistory) {
+        showHistory = false;
+        renderAll();
+      }
       renderAttachments();
       break;
     case 'workspaceFiles':
