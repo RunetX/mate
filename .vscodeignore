@@ -3,6 +3,7 @@
 src/**
 webview/**
 test/**
+docs/**
 node_modules/**
 tsconfig.json
 esbuild.mjs

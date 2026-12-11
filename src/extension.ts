@@ -19,7 +19,9 @@ import { BudgetStatusBar } from './status/budgetStatusBar';
 import { createEditTools } from './tools/editTools';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './tools/fileTracker';
 import { createGitTools } from './tools/gitTools';
+import { createIdeTools, NavigationHistoryTracker } from './tools/ideTools';
 import { createLocalHistoryTools, LocalHistoryStore } from './tools/localHistoryTools';
+import { createMetadataEditTools } from './tools/metadataEditTools';
 import { createOneCTools } from './tools/oneCTools';
 import { ToolRegistry } from './tools/registry';
 import { createWorkspaceTools } from './tools/workspaceTools';
@@ -38,6 +40,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const readOnlyGuard = new ReadOnlyPathGuard(() => getConfig().readOnlyPaths);
   const localHistory = new LocalHistoryStore();
   const aiMarkers = new AiMarkersManager();
+  const navTracker = new NavigationHistoryTracker();
+
+  const editToolsDeps = {
+    diffPreview,
+    fileTracker,
+    rollbackStack,
+    readOnlyGuard,
+  };
 
   const readLiveContent = async (fullPath: string): Promise<string> => {
     const norm = path.resolve(fullPath).toLowerCase();
@@ -54,12 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const tool of createWorkspaceTools(fileTracker)) {
     toolRegistry.register(tool);
   }
-  for (const tool of createEditTools({
-    diffPreview,
-    fileTracker,
-    rollbackStack,
-    readOnlyGuard,
-  })) {
+  for (const tool of createEditTools(editToolsDeps)) {
     toolRegistry.register(tool);
   }
   for (const tool of createGitTools()) {
@@ -68,10 +73,16 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const tool of createOneCTools()) {
     toolRegistry.register(tool);
   }
+  for (const tool of createMetadataEditTools(editToolsDeps)) {
+    toolRegistry.register(tool);
+  }
   for (const tool of createLocalHistoryTools(localHistory, readLiveContent)) {
     toolRegistry.register(tool);
   }
   for (const tool of aiMarkers.createTools()) {
+    toolRegistry.register(tool);
+  }
+  for (const tool of createIdeTools(navTracker)) {
     toolRegistry.register(tool);
   }
 
@@ -140,6 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
     budgetStatusBar,
     aiMarkers,
     backgroundReview,
+    navTracker,
     vscode.window.registerWebviewViewProvider(ChatViewProvider.viewType, chatViewProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -247,6 +259,15 @@ export function activate(context: vscode.ExtensionContext): void {
       'naparnik.dismissAiMarker',
       (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
         skillCommands.dismissAiMarker(uri, diagnostic),
+    ),
+    vscode.commands.registerCommand('naparnik.explainConsoleOutput', () =>
+      skillCommands.explainConsoleOutput(),
+    ),
+    vscode.commands.registerCommand('naparnik.explainDebugStackFrame', () =>
+      skillCommands.explainDebugStackFrame(),
+    ),
+    vscode.commands.registerCommand('naparnik.textRefine', () =>
+      skillCommands.refineSelectedText(),
     ),
     vscode.commands.registerCommand('naparnik.rollbackLastEdit', async () => {
       const pending = rollbackStack.peek();

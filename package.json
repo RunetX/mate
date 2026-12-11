@@ -177,6 +177,21 @@
         "command": "naparnik.explain1CObject",
         "title": "Объяснить объект конфигурации 1С...",
         "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.explainConsoleOutput",
+        "title": "Объяснить вывод консоли / лог ошибки",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.explainDebugStackFrame",
+        "title": "Объяснить текущий стек отладчика",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.textRefine",
+        "title": "Улучшить / исправить выделенный текст...",
+        "category": "1С:Напарник"
       }
     ],
     "submenus": [
@@ -228,6 +243,10 @@
         {
           "command": "naparnik.refactorCode",
           "group": "2_modify@1"
+        },
+        {
+          "command": "naparnik.textRefine",
+          "group": "2_modify@2"
         },
         {
           "command": "naparnik.codeReview",

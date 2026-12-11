@@ -482,6 +482,215 @@ export class SkillCommands {
     }
   }
 
+  /**
+   * Explains selected text, clipboard, or pasted console log / stacktrace via `explain-console-output`.
+   */
+  public async explainConsoleOutput(): Promise<void> {
+    if (!(await this.ensureAuth())) {
+      return;
+    }
+    const workspaceRoot = this.getWorkspaceRoot();
+    const skill = await this.deps.skillRegistry.getSkill('explain-console-output', workspaceRoot);
+    if (!skill) {
+      vscode.window.showErrorMessage('Навык explain-console-output не найден.');
+      return;
+    }
+
+    const editor = vscode.window.activeTextEditor;
+    let consoleText =
+      editor && !editor.selection.isEmpty ? editor.document.getText(editor.selection).trim() : '';
+
+    if (!consoleText) {
+      const clip = (await vscode.env.clipboard.readText()).trim();
+      const input = await vscode.window.showInputBox({
+        title: '1С:Напарник — Объяснить вывод консоли / лог ошибки',
+        prompt: 'Вставьте текст ошибки или стектрейс (подставлен буфер обмена, если не пуст)',
+        value: clip.slice(0, 4000),
+        ignoreFocusOut: true,
+      });
+      consoleText = input?.trim() ?? '';
+    }
+
+    if (!consoleText) {
+      return;
+    }
+
+    await this.deps.skillRunner.runInChat(
+      skill,
+      { working_directory: workspaceRoot ?? '', console_text: consoleText },
+      'Разбор вывода консоли / лога ошибки',
+    );
+  }
+
+  /**
+   * Reads the active VS Code debug session stack frame and variables via DAP and runs `explain-debug-stack-frame`.
+   */
+  public async explainDebugStackFrame(): Promise<void> {
+    const session = vscode.debug.activeDebugSession;
+    if (!session) {
+      vscode.window.showInformationMessage(
+        'Нет активной сессии отладки VS Code. Поставьте точку останова и запустите отладчик.',
+      );
+      return;
+    }
+    if (!(await this.ensureAuth())) {
+      return;
+    }
+    const workspaceRoot = this.getWorkspaceRoot();
+    const skill = await this.deps.skillRegistry.getSkill('explain-debug-stack-frame', workspaceRoot);
+    if (!skill) {
+      vscode.window.showErrorMessage('Навык explain-debug-stack-frame не найден.');
+      return;
+    }
+
+    let frameName = '(неизвестно)';
+    let stackTraceText = '(стек вызовов недоступен — убедитесь, что выполнение остановлено на точке останова)';
+    let variablesText = '(переменные недоступны)';
+
+    try {
+      const threadsRes = (await session.customRequest('threads')) as {
+        threads?: Array<{ id: number; name: string }>;
+      };
+      const threadId = threadsRes?.threads?.[0]?.id;
+      if (threadId !== undefined) {
+        const stackRes = (await session.customRequest('stackTrace', {
+          threadId,
+          startFrame: 0,
+          levels: 15,
+        })) as {
+          stackFrames?: Array<{
+            id: number;
+            name: string;
+            line: number;
+            source?: { path?: string; name?: string };
+          }>;
+        };
+        const frames = stackRes?.stackFrames ?? [];
+        if (frames.length > 0) {
+          const top = frames[0];
+          frameName = `${top.name} (${top.source?.name ?? top.source?.path ?? '?'}:${top.line})`;
+          stackTraceText = frames
+            .map((f, idx) => `#${idx} ${f.name} — ${f.source?.path ?? f.source?.name ?? '?'}:${f.line}`)
+            .join('\n');
+
+          const scopesRes = (await session.customRequest('scopes', { frameId: top.id })) as {
+            scopes?: Array<{ name: string; variablesReference: number }>;
+          };
+          const varLines: string[] = [];
+          for (const scope of (scopesRes?.scopes ?? []).slice(0, 3)) {
+            if (!scope.variablesReference) {
+              continue;
+            }
+            const varsRes = (await session.customRequest('variables', {
+              variablesReference: scope.variablesReference,
+              count: 30,
+            })) as {
+              variables?: Array<{ name: string; value: string; type?: string }>;
+            };
+            varLines.push(`[${scope.name}]`);
+            for (const v of (varsRes?.variables ?? []).slice(0, 30)) {
+              varLines.push(`  ${v.name}${v.type ? ` (${v.type})` : ''} = ${v.value}`);
+            }
+          }
+          if (varLines.length > 0) {
+            variablesText = varLines.join('\n');
+          }
+        }
+      }
+    } catch {
+      // DAP adapter may not support scopes/variables while running; pass fallback notes
+    }
+
+    await this.deps.skillRunner.runInChat(
+      skill,
+      {
+        debug_session: `${session.name} (${session.type})`,
+        frame_name: frameName,
+        stack_trace: stackTraceText,
+        variables: variablesText,
+      },
+      `Отладчик: ${frameName}`,
+    );
+  }
+
+  /**
+   * Runs one of the text refinement skills (`text-correct-errors`, `text-improve-style`,
+   * `text-in-other-words`, `text-expand`) on the current editor selection.
+   */
+  public async refineSelectedText(skillName?: string): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || editor.selection.isEmpty) {
+      vscode.window.showInformationMessage('Выделите текст или комментарий в редакторе для обработки.');
+      return;
+    }
+    if (!(await this.ensureAuth())) {
+      return;
+    }
+
+    const chosenSkillName =
+      skillName ??
+      (
+        await vscode.window.showQuickPick(
+          [
+            { label: 'Исправить ошибки', description: 'text-correct-errors', id: 'text-correct-errors' },
+            { label: 'Улучшить стиль', description: 'text-improve-style', id: 'text-improve-style' },
+            { label: 'Перефразировать', description: 'text-in-other-words', id: 'text-in-other-words' },
+            { label: 'Развернуть подробнее', description: 'text-expand', id: 'text-expand' },
+          ],
+          { title: '1С:Напарник — Обработка выделенного текста' },
+        )
+      )?.id;
+
+    if (!chosenSkillName) {
+      return;
+    }
+
+    const workspaceRoot = this.getWorkspaceRoot();
+    const skill = await this.deps.skillRegistry.getSkill(chosenSkillName, workspaceRoot);
+    if (!skill) {
+      vscode.window.showErrorMessage(`Навык ${chosenSkillName} не найден.`);
+      return;
+    }
+
+    const selection = editor.selection;
+    const selectedText = editor.document.getText(selection);
+
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: `1С:Напарник: ${skill.name}...`,
+        cancellable: true,
+      },
+      async (_progress, token) => {
+        const ac = new AbortController();
+        const sub = token.onCancellationRequested(() => ac.abort());
+        try {
+          const result = await this.deps.skillRunner.runHeadless(
+            skill,
+            { selected_text: selectedText },
+            ac.signal,
+            2,
+          );
+          if (ac.signal.aborted || !result.trim()) {
+            return;
+          }
+          const clean = result.replace(/^```[^\n]*\r?\n|\r?\n```$/g, '');
+          await editor.edit((eb) => {
+            eb.replace(selection, clean);
+          });
+        } catch (err) {
+          if (!ac.signal.aborted) {
+            vscode.window.showErrorMessage(
+              `Ошибка обработки текста: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        } finally {
+          sub.dispose();
+        }
+      },
+    );
+  }
+
   private resolveDiagnosticTarget(
     uri?: vscode.Uri,
     diagnostic?: vscode.Diagnostic,
@@ -574,6 +783,18 @@ export class SkillCommands {
         }
         return;
       }
+      case 'explain-console-output':
+        await this.explainConsoleOutput();
+        return;
+      case 'explain-debug-stack-frame':
+        await this.explainDebugStackFrame();
+        return;
+      case 'text-correct-errors':
+      case 'text-improve-style':
+      case 'text-in-other-words':
+      case 'text-expand':
+        await this.refineSelectedText(picked.skill.name);
+        return;
     }
 
     if (!(await this.ensureAuth())) {
