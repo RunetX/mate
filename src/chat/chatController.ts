@@ -184,6 +184,25 @@ export class ChatController {
     await this.sendUserMessage(promptText, []);
   }
 
+  /**
+   * Executes a rendered SKILL.md prompt in the chat panel, optionally restricting tools to `allowedTools`
+   * and showing a concise user-facing label in the chat bubble.
+   */
+  public async sendSkillPrompt(options: {
+    prompt: string;
+    displayLabel?: string;
+    allowedTools?: string[];
+    startFresh?: boolean;
+  }): Promise<void> {
+    if (options.startFresh) {
+      this.startNewConversation();
+    }
+    await this.sendUserMessage(options.prompt, [], {
+      displayTextOverride: options.displayLabel,
+      allowedTools: options.allowedTools ? new Set(options.allowedTools) : undefined,
+    });
+  }
+
   public async refreshConversations(): Promise<void> {
     if (!(await this.tokenManager.hasToken())) {
       this.hasToken = false;
@@ -336,7 +355,14 @@ export class ChatController {
     });
   }
 
-  private async sendUserMessage(text: string, attachments: UiAttachment[]): Promise<void> {
+  private async sendUserMessage(
+    text: string,
+    attachments: UiAttachment[],
+    options?: {
+      displayTextOverride?: string;
+      allowedTools?: ReadonlySet<string>;
+    },
+  ): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) {
       return;
@@ -364,9 +390,10 @@ export class ChatController {
       : trimmed;
 
     const displayUserText =
-      attachments.length > 0
+      options?.displayTextOverride ??
+      (attachments.length > 0
         ? `${attachments.map((a) => `[${a.label}]`).join(' ')}\n\n${trimmed}`
-        : trimmed;
+        : trimmed);
 
     const isFirstMessage = this.activeConversationId === null;
 
@@ -392,9 +419,10 @@ export class ChatController {
         this.lastMessageUuid = null;
       }
 
-      const clientTools = cfg.enableTools
-        ? this.toolRegistry.getClientToolDefinitions()
+      const rawClientTools = cfg.enableTools
+        ? this.toolRegistry.getClientToolDefinitions(options?.allowedTools)
         : undefined;
+      const clientTools = rawClientTools && rawClientTools.length > 0 ? rawClientTools : undefined;
 
       let pendingToolCalls = await this.consumeStream(
         this.activeConversationId,
@@ -593,11 +621,12 @@ export class ChatController {
         continue;
       }
 
-      const isReadOnly = this.toolRegistry.isReadOnly(call.function.name);
+      const isReadOnly = this.toolRegistry.isCallReadOnly(call);
+      const isSelfConfirming = this.toolRegistry.isSelfConfirming(call.function.name);
       const needsConfirmation = !(isReadOnly && cfg.autoApproveReadOnlyTools);
 
-      if (needsConfirmation && call.function.name !== 'propose_edit') {
-        // Note: propose_edit already opens a diff confirmation dialog itself
+      if (needsConfirmation && !isSelfConfirming) {
+        // Self-confirming tools (edit_file, write_file, delete_file, propose_edit) show their own diff/modal dialog
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, false);
         if (!decision.approved) {

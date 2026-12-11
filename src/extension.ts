@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { NaparnikClient } from './api/client';
 import { TokenManager } from './auth/tokenManager';
@@ -8,8 +9,13 @@ import { NaparnikCodeActionProvider } from './editor/codeActionProvider';
 import { CodeCommands } from './editor/codeCommands';
 import { DiffPreviewManager } from './editor/diffPreview';
 import { NaparnikInlineCompletionProvider } from './editor/inlineCompletion';
+import { SkillCommands } from './skills/skillCommands';
+import { SkillRegistry } from './skills/skillRegistry';
+import { SkillRunner } from './skills/skillRunner';
 import { BudgetStatusBar } from './status/budgetStatusBar';
 import { createEditTools } from './tools/editTools';
+import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './tools/fileTracker';
+import { createGitTools } from './tools/gitTools';
 import { ToolRegistry } from './tools/registry';
 import { createWorkspaceTools } from './tools/workspaceTools';
 
@@ -22,12 +28,23 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const diffPreview = new DiffPreviewManager();
   const budgetStatusBar = new BudgetStatusBar(client, tokenManager);
+  const fileTracker = new FileModificationTracker();
+  const rollbackStack = new EditRollbackStack();
+  const readOnlyGuard = new ReadOnlyPathGuard(() => getConfig().readOnlyPaths);
 
   const toolRegistry = new ToolRegistry();
-  for (const tool of createWorkspaceTools()) {
+  for (const tool of createWorkspaceTools(fileTracker)) {
     toolRegistry.register(tool);
   }
-  for (const tool of createEditTools(diffPreview)) {
+  for (const tool of createEditTools({
+    diffPreview,
+    fileTracker,
+    rollbackStack,
+    readOnlyGuard,
+  })) {
+    toolRegistry.register(tool);
+  }
+  for (const tool of createGitTools()) {
     toolRegistry.register(tool);
   }
 
@@ -51,6 +68,21 @@ export function activate(context: vscode.ExtensionContext): void {
     chatViewProvider,
     diffPreview,
     onApiActivity: refreshBudgetSoon,
+  });
+
+  const skillRegistry = new SkillRegistry(path.join(context.extensionPath, 'media', 'skills'));
+  const skillRunner = new SkillRunner({
+    client,
+    toolRegistry,
+    chatController,
+    chatViewProvider,
+    onApiActivity: refreshBudgetSoon,
+  });
+  const skillCommands = new SkillCommands({
+    client,
+    tokenManager,
+    skillRegistry,
+    skillRunner,
   });
 
   const inlineProvider = new NaparnikInlineCompletionProvider(
@@ -124,6 +156,56 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('naparnik.triggerInlineCompletion', () =>
       inlineProvider.triggerManual(),
     ),
+    vscode.commands.registerCommand('naparnik.runSkill', () => skillCommands.runSkillPicker()),
+    vscode.commands.registerCommand(
+      'naparnik.gitGenerateCommitMessage',
+      (scm?: vscode.SourceControl) => skillCommands.generateCommitMessage(scm),
+    ),
+    vscode.commands.registerCommand('naparnik.gitReviewChanges', () =>
+      skillCommands.reviewGitChanges(),
+    ),
+    vscode.commands.registerCommand('naparnik.gitSecretsScan', () =>
+      skillCommands.scanGitSecrets(),
+    ),
+    vscode.commands.registerCommand('naparnik.gitImpactAnalysis', () =>
+      skillCommands.analyzeGitImpact(),
+    ),
+    vscode.commands.registerCommand('naparnik.gitBlameExplain', () =>
+      skillCommands.explainGitBlame(),
+    ),
+    vscode.commands.registerCommand(
+      'naparnik.gitCheckCommitMessage',
+      (scm?: vscode.SourceControl) => skillCommands.checkCommitMessage(scm),
+    ),
+    vscode.commands.registerCommand('naparnik.rollbackLastEdit', async () => {
+      const pending = rollbackStack.peek();
+      if (!pending) {
+        vscode.window.showInformationMessage('Нет применённых AI-правок для отката.');
+        return;
+      }
+      const confirm = await vscode.window.showWarningMessage(
+        `Откатить последнюю AI-правку для "${pending.relativePath}" (${pending.description})?`,
+        { modal: true },
+        'Откатить',
+      );
+      if (confirm !== 'Откатить') {
+        return;
+      }
+      const result = await rollbackStack.rollbackLast(fileTracker);
+      if (result.ok) {
+        vscode.window.showInformationMessage(result.message);
+        if (result.entry?.existedBefore) {
+          try {
+            const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(result.entry.fullPath));
+            await vscode.window.showTextDocument(doc, { preview: false });
+          } catch {
+            // File restored on disk; ignore editor reveal failure
+          }
+        }
+      } else {
+        vscode.window.showErrorMessage(result.message);
+      }
+    }),
   );
 }
 

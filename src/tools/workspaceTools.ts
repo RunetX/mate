@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { formatDiagnostics } from '../context/editorContext';
 import { formatProject1CSummary, inspect1CWorkspace } from '../context/workspaceContext';
+import { FileModificationTracker } from './fileTracker';
 import { resolveWorkspacePath } from './pathSafety';
 import { RegisteredTool } from './registry';
 
@@ -48,13 +49,13 @@ async function walkFiles(
   }
 }
 
-export function createWorkspaceTools(): RegisteredTool[] {
+export function createWorkspaceTools(fileTracker?: FileModificationTracker): RegisteredTool[] {
   const readFileTool: RegisteredTool = {
     readOnly: true,
     definition: {
       name: 'read_file',
       description:
-        'Читает содержимое файла в текущем рабочем пространстве. Можно указать диапазон строк start_line..end_line (1-based).',
+        'Читает содержимое файла в текущем рабочем пространстве. Можно указать диапазон строк start_line..end_line (1-based, по умолчанию до 1000 строк, максимум 2000).',
       parameters: {
         type: 'object',
         properties: {
@@ -81,10 +82,12 @@ export function createWorkspaceTools(): RegisteredTool[] {
       const relPath = String(args.path ?? '');
       const fullPath = resolveWorkspacePath(ctx.workspaceRoot, relPath);
       const raw = await fs.readFile(fullPath, 'utf8');
+      await fileTracker?.recordRead(fullPath, raw);
       const lines = raw.split(/\r?\n/);
 
       const start = Math.max(1, Number(args.start_line) || 1);
-      const end = Math.min(lines.length, Number(args.end_line) || Math.min(lines.length, start + 399));
+      const requestedEnd = Number(args.end_line) || start + 999;
+      const end = Math.min(lines.length, Math.min(requestedEnd, start + 1999));
 
       const slice = lines
         .slice(start - 1, end)

@@ -111,6 +111,51 @@
         "command": "naparnik.triggerInlineCompletion",
         "title": "Предложить автодополнение кода",
         "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.rollbackLastEdit",
+        "title": "Откатить последнюю AI-правку",
+        "category": "1С:Напарник",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "naparnik.runSkill",
+        "title": "Запустить навык (SKILL.md)...",
+        "category": "1С:Напарник",
+        "icon": "$(book)"
+      },
+      {
+        "command": "naparnik.gitGenerateCommitMessage",
+        "title": "Git: сгенерировать сообщение коммита",
+        "category": "1С:Напарник",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "naparnik.gitReviewChanges",
+        "title": "Git: провести ревью изменений",
+        "category": "1С:Напарник",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "naparnik.gitSecretsScan",
+        "title": "Git: проверить staged-изменения на секреты",
+        "category": "1С:Напарник",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "naparnik.gitImpactAnalysis",
+        "title": "Git: анализ влияния коммита (Impact Analysis)",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.gitBlameExplain",
+        "title": "Git: объяснить историю строк (Blame)",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.gitCheckCommitMessage",
+        "title": "Git: проверить черновик сообщения коммита",
+        "category": "1С:Напарник"
       }
     ],
     "submenus": [
@@ -130,6 +175,18 @@
           "command": "naparnik.setApiKey",
           "when": "view == naparnik.chatView",
           "group": "navigation"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "naparnik.gitGenerateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation@1"
+        },
+        {
+          "command": "naparnik.gitReviewChanges",
+          "when": "scmProvider == git",
+          "group": "navigation@2"
         }
       ],
       "editor/context": [
@@ -158,6 +215,10 @@
         {
           "command": "naparnik.explainCode",
           "group": "3_analyze@2"
+        },
+        {
+          "command": "naparnik.gitBlameExplain",
+          "group": "3_analyze@3"
         },
         {
           "command": "naparnik.triggerInlineCompletion",
@@ -247,6 +308,14 @@
           "minimum": 1,
           "maximum": 60,
           "description": "Интервал (в минутах) автоматического обновления индикатора лимитов в Status Bar."
+        },
+        "naparnik.readOnlyPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Список относительных путей или glob-шаблонов (например, 'src/CommonModules/БСП/**'), защищённых от записи, редактирования и удаления агентом."
         }
       }
     }

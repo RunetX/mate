@@ -13,6 +13,7 @@ export interface NaparnikConfig {
   inlineCompletionMode: InlineCompletionMode;
   inlineCompletionDebounceMs: number;
   budgetRefreshMinutes: number;
+  readOnlyPaths: string[];
 }
 
 export function getConfig(): NaparnikConfig {
@@ -38,5 +39,8 @@ export function getConfig(): NaparnikConfig {
       1,
       Math.min(60, cfg.get<number>('budgetRefreshMinutes', 5)),
     ),
+    readOnlyPaths: cfg
+      .get<string[]>('readOnlyPaths', [])
+      .filter((p): p is string => typeof p === 'string' && p.trim().length > 0),
   };
 }

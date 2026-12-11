@@ -1,0 +1,6 @@
+{
+  "name": "git",
+  "arguments": {
+    "args": ["log", "-n", "10", "--oneline"]
+  }
+}

@@ -8,6 +8,15 @@ export interface ToolExecutionContext {
 export interface RegisteredTool {
   definition: ClientTool;
   readOnly: boolean;
+  /**
+   * Optional fine-grained check for tools that support both read-only and mutating calls (e.g. `git`).
+   */
+  isReadOnlyArgs?: (args: Record<string, unknown>) => boolean;
+  /**
+   * True when the tool already asks for explicit user confirmation itself (e.g. diff preview or modal dialog),
+   * avoiding a duplicate approval card in chat.
+   */
+  selfConfirming?: boolean;
   execute: (
     args: Record<string, unknown>,
     ctx: ToolExecutionContext,
@@ -15,6 +24,21 @@ export interface RegisteredTool {
     status: 'ok' | 'rejected' | 'error';
     content: string;
   }>;
+}
+
+function parseArgsSafe(rawArguments?: string): Record<string, unknown> | null {
+  if (!rawArguments || rawArguments.trim().length === 0) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(rawArguments);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export class ToolRegistry {
@@ -36,8 +60,88 @@ export class ToolRegistry {
     return this.tools.get(name)?.readOnly ?? false;
   }
 
-  public getClientToolDefinitions(): ClientTool[] {
-    return [...this.tools.values()].map((t) => t.definition);
+  public isSelfConfirming(name: string): boolean {
+    return this.tools.get(name)?.selfConfirming ?? false;
+  }
+
+  public isCallReadOnly(call: ToolCall): boolean {
+    const tool = this.tools.get(call.function.name);
+    if (!tool) {
+      return false;
+    }
+    if (tool.readOnly) {
+      return true;
+    }
+    if (tool.isReadOnlyArgs) {
+      const parsed = parseArgsSafe(call.function.arguments);
+      return parsed !== null && tool.isReadOnlyArgs(parsed);
+    }
+    return false;
+  }
+
+  /**
+   * Returns registered tool definitions, optionally restricted to an explicit allowlist
+   * (e.g., from a skill's `allowed-tools`). Passing an empty Set returns `[]`.
+   */
+  public getClientToolDefinitions(allowedTools?: ReadonlySet<string>): ClientTool[] {
+    if (allowedTools === undefined) {
+      return [...this.tools.values()].map((t) => t.definition);
+    }
+    const lowerAllowed = new Set([...allowedTools].map((n) => n.toLowerCase()));
+    return [...this.tools.values()]
+      .filter((t) => lowerAllowed.has(t.definition.name.toLowerCase()))
+      .map((t) => t.definition);
+  }
+
+  /**
+   * Executes a strictly read-only tool call directly (used for SKILL.md `!tool()` pre-processing).
+   */
+  public async executeReadOnlyDirect(
+    toolName: string,
+    args: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+    timeoutMs = 20_000,
+  ): Promise<{ status: 'ok' | 'rejected' | 'error'; content: string }> {
+    const tool =
+      this.tools.get(toolName) ??
+      [...this.tools.values()].find(
+        (t) => t.definition.name.toLowerCase() === toolName.toLowerCase(),
+      );
+    if (!tool) {
+      return { status: 'error', content: `Инструмент "${toolName}" не зарегистрирован.` };
+    }
+    const allowedReadOnly = tool.readOnly || (tool.isReadOnlyArgs?.(args) ?? false);
+    if (!allowedReadOnly) {
+      return {
+        status: 'rejected',
+        content: `Вызов "${toolName}" запрещён на этапе препроцессинга !tool() — разрешены только read-only операции.`,
+      };
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        tool.execute(args, ctx),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('__TIMEOUT__')), timeoutMs);
+        }),
+      ]);
+    } catch (err) {
+      if (err instanceof Error && err.message === '__TIMEOUT__') {
+        return {
+          status: 'error',
+          content: `Превышено время выполнения ${toolName} (${Math.round(timeoutMs / 1000)}с).`,
+        };
+      }
+      return {
+        status: 'error',
+        content: err instanceof Error ? err.message : String(err),
+      };
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
   }
 
   public async executeToolCall(

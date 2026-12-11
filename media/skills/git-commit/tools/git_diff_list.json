@@ -1,0 +1,6 @@
+{
+  "name": "git",
+  "arguments": {
+    "args": ["diff", "--cached", "--name-status"]
+  }
+}
