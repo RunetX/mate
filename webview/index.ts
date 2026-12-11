@@ -47,10 +47,16 @@ let historyTab: 'active' | 'archived' = 'active';
 let historyFilter = '';
 let prevMessageCount = 0;
 let prevIsStreaming = false;
+let attachMenuOpen = false;
 let mentionOpen = false;
 let mentionFiles: string[] = [];
 let slashOpen = false;
 let slashQuery = '';
+
+const SEND_ICON_SVG =
+  '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2.5a.75.75 0 0 1 .53.22l4.25 4.25a.75.75 0 0 1-1.06 1.06L8.75 5.06V13a.75.75 0 0 1-1.5 0V5.06L4.28 8.03a.75.75 0 0 1-1.06-1.06l4.25-4.25A.75.75 0 0 1 8 2.5Z"/></svg>';
+const STOP_ICON_SVG =
+  '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg>';
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastState: { level: 'info' | 'error'; message: string } | null = null;
 const codeBlockRegistry = new Map<string, RenderedCodeBlock>();
@@ -121,31 +127,52 @@ function buildShell(): void {
       <div id="error-box" class="error-box hidden"></div>
 
       <footer id="composer" class="composer">
+        <div id="attach-popup" class="attach-popup hidden">
+          <button type="button" class="attach-menu-item" data-attach="file">
+            <span class="attach-menu-title">Текущий файл</span>
+            <span class="attach-menu-hint">Активный редактор</span>
+          </button>
+          <button type="button" class="attach-menu-item" data-attach="selection">
+            <span class="attach-menu-title">Выделенный код</span>
+            <span class="attach-menu-hint">Текущее выделение</span>
+          </button>
+          <button type="button" class="attach-menu-item" data-attach="diagnostics">
+            <span class="attach-menu-title">Ошибки редактора</span>
+            <span class="attach-menu-hint">Панель «Проблемы»</span>
+          </button>
+          <button type="button" class="attach-menu-item" id="btn-at-file">
+            <span class="attach-menu-title">Выбрать файл проекта</span>
+            <span class="attach-menu-hint">@</span>
+          </button>
+        </div>
         <div id="mention-popup" class="mention-popup hidden"></div>
         <div id="slash-popup" class="slash-popup hidden"></div>
-        <div class="attach-toolbar">
-          <button type="button" class="chip-btn" data-attach="file" title="Прикрепить текущий файл">+ Файл</button>
-          <button type="button" class="chip-btn" data-attach="selection" title="Прикрепить выделенный код">+ Выделение</button>
-          <button type="button" class="chip-btn" data-attach="diagnostics" title="Прикрепить ошибки редактора">+ Ошибки</button>
-          <button type="button" id="btn-at-file" class="chip-btn" title="Выбрать файл из проекта">@ Файл</button>
-          <button type="button" id="btn-slash-skill" class="chip-btn" title="Запустить навык SKILL.md">/ Навык</button>
-        </div>
-        <div class="composer-mode-bar">
-          <button type="button" id="btn-work-mode" class="work-mode-btn" title="Кликните, чтобы сменить режим (Shift+Tab)">ИСПОЛНЕНИЕ</button>
-          <label class="tool-mode-wrap" title="Режим подтверждения действий 1С:Кента">
-            <span class="tool-mode-label">Действия:</span>
-            <select id="sel-tool-mode" class="tool-mode-select">
-              <option value="confirm">Спрашивать всегда</option>
-              <option value="changes">Спрашивать при изменении</option>
-              <option value="auto">Не спрашивать (Авто)</option>
-              <option value="readonly">Разрешать только чтение</option>
-            </select>
-          </label>
-        </div>
-        <div id="attachments" class="attachments"></div>
-        <div class="input-row">
-          <textarea id="prompt-input" rows="2" placeholder="Спросите 1С:Кент... (@ — файл, / — навык SKILL.md, Enter — отправить)"></textarea>
-          <button type="button" id="btn-send" class="send-btn">Отправить</button>
+
+        <div class="composer-box">
+          <div id="attachments" class="attachments hidden"></div>
+          <textarea id="prompt-input" rows="1" placeholder="Спросите 1С:Кент… (@ файл, / навык)"></textarea>
+          <div class="composer-footer">
+            <div class="composer-tools">
+              <button type="button" id="btn-attach-menu" class="composer-icon-btn" title="Добавить контекст (файл, выделение, ошибки)" aria-label="Добавить контекст">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3a.75.75 0 0 1 .75.75v3.5h3.5a.75.75 0 0 1 0 1.5h-3.5v3.5a.75.75 0 0 1-1.5 0v-3.5h-3.5a.75.75 0 0 1 0-1.5h3.5v-3.5A.75.75 0 0 1 8 3Z"/></svg>
+              </button>
+              <button type="button" id="btn-slash-skill" class="composer-icon-btn" title="Запустить навык SKILL.md (/)" aria-label="Запустить навык">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.72 2.22a.75.75 0 0 1 .22 1.04l-4.5 9.5a.75.75 0 1 1-1.36-.64l4.5-9.5a.75.75 0 0 1 1.14-.4Z"/></svg>
+              </button>
+              <span class="composer-divider" aria-hidden="true"></span>
+              <button type="button" id="btn-work-mode" class="composer-pill-btn" title="Режим работы (Shift+Tab)">Исполнение</button>
+              <span class="composer-select-wrap" title="Режим подтверждения действий 1С:Кента">
+                <select id="sel-tool-mode" class="composer-select" aria-label="Режим подтверждения действий">
+                  <option value="confirm">Спрашивать всегда</option>
+                  <option value="changes">При изменении</option>
+                  <option value="auto">Авто</option>
+                  <option value="readonly">Только чтение</option>
+                </select>
+                <svg class="composer-select-chevron" width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06Z"/></svg>
+              </span>
+            </div>
+            <button type="button" id="btn-send" class="composer-send-btn" title="Отправить (Enter)" aria-label="Отправить">${SEND_ICON_SVG}</button>
+          </div>
         </div>
       </footer>
     </div>
@@ -176,29 +203,76 @@ function buildShell(): void {
     post({ type: 'requestRenameConversation', uuid: state.activeConversationId });
   });
 
+  const closeComposerPopups = (): void => {
+    if (attachMenuOpen) {
+      attachMenuOpen = false;
+      renderAttachMenu();
+    }
+    if (mentionOpen) {
+      mentionOpen = false;
+      renderMentionPopup();
+    }
+    if (slashOpen) {
+      slashOpen = false;
+      renderSlashPopup();
+    }
+  };
+
+  document.getElementById('btn-attach-menu')!.addEventListener('click', (e) => {
+    e.stopPropagation();
+    mentionOpen = false;
+    renderMentionPopup();
+    slashOpen = false;
+    renderSlashPopup();
+    attachMenuOpen = !attachMenuOpen;
+    renderAttachMenu();
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-attach]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const kind = btn.dataset.attach as 'file' | 'selection' | 'diagnostics';
+      attachMenuOpen = false;
+      renderAttachMenu();
       post({ type: 'requestAttachment', kind });
     });
   });
 
-  document.getElementById('btn-at-file')!.addEventListener('click', () => {
+  document.getElementById('btn-at-file')!.addEventListener('click', (e) => {
+    e.stopPropagation();
+    attachMenuOpen = false;
+    renderAttachMenu();
     slashOpen = false;
     renderSlashPopup();
-    mentionOpen = !mentionOpen;
-    if (mentionOpen) {
-      post({ type: 'searchWorkspaceFiles', query: '' });
-    }
+    mentionOpen = true;
+    post({ type: 'searchWorkspaceFiles', query: '' });
     renderMentionPopup();
   });
 
-  document.getElementById('btn-slash-skill')!.addEventListener('click', () => {
+  document.getElementById('btn-slash-skill')!.addEventListener('click', (e) => {
+    e.stopPropagation();
+    attachMenuOpen = false;
+    renderAttachMenu();
     mentionOpen = false;
     renderMentionPopup();
     slashOpen = !slashOpen;
     slashQuery = '';
     renderSlashPopup();
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) {
+      return;
+    }
+    if (
+      !target.closest('#attach-popup') &&
+      !target.closest('#mention-popup') &&
+      !target.closest('#slash-popup') &&
+      !target.closest('#btn-attach-menu') &&
+      !target.closest('#btn-slash-skill')
+    ) {
+      closeComposerPopups();
+    }
   });
 
   document.getElementById('btn-work-mode')!.addEventListener('click', () => {
@@ -223,20 +297,13 @@ function buildShell(): void {
       e.preventDefault();
       submitPrompt();
     } else if (e.key === 'Escape') {
-      if (mentionOpen) {
-        mentionOpen = false;
-        renderMentionPopup();
-      }
-      if (slashOpen) {
-        slashOpen = false;
-        renderSlashPopup();
-      }
+      closeComposerPopups();
     }
   });
 
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
-    const nextHeight = Math.min(160, Math.max(44, textarea.scrollHeight));
+    const nextHeight = Math.min(160, Math.max(36, textarea.scrollHeight));
     textarea.style.height = `${nextHeight}px`;
     textarea.style.overflowY = textarea.scrollHeight > 160 ? 'auto' : 'hidden';
 
@@ -358,9 +425,11 @@ function submitPrompt(): void {
   if (slashCmd && state.skills.some((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())) {
     const matched = state.skills.find((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())!;
     textarea.value = '';
-    textarea.style.height = '44px';
+    textarea.style.height = '36px';
     textarea.style.overflowY = 'hidden';
+    attachMenuOpen = false;
     slashOpen = false;
+    renderAttachMenu();
     renderSlashPopup();
     post({ type: 'runSkillFromChat', name: matched.name, extraInput: slashCmd[2]?.trim() });
     return;
@@ -368,11 +437,13 @@ function submitPrompt(): void {
 
   post({ type: 'sendMessage', text, attachments });
   textarea.value = '';
-  textarea.style.height = '44px';
+  textarea.style.height = '36px';
   textarea.style.overflowY = 'hidden';
   attachments = [];
+  attachMenuOpen = false;
   mentionOpen = false;
   slashOpen = false;
+  renderAttachMenu();
   renderAttachments();
   renderMentionPopup();
   renderSlashPopup();
@@ -606,12 +677,24 @@ function renderContextBar(): void {
   });
 }
 
+function renderAttachMenu(): void {
+  const popup = document.getElementById('attach-popup');
+  const btn = document.getElementById('btn-attach-menu');
+  if (!popup || !btn) {
+    return;
+  }
+  popup.classList.toggle('hidden', !attachMenuOpen);
+  btn.classList.toggle('active', attachMenuOpen);
+}
+
 function renderAttachments(): void {
   const container = document.getElementById('attachments')!;
   if (attachments.length === 0) {
     container.innerHTML = '';
+    container.classList.add('hidden');
     return;
   }
+  container.classList.remove('hidden');
   container.innerHTML = attachments
     .map(
       (a) =>
@@ -687,7 +770,7 @@ function renderSlashPopup(): void {
       const name = btn.dataset.runSkill!;
       const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
       textarea.value = '';
-      textarea.style.height = '44px';
+      textarea.style.height = '36px';
       textarea.style.overflowY = 'hidden';
       slashOpen = false;
       renderSlashPopup();
@@ -1015,28 +1098,30 @@ function renderAll(): void {
 
   const workModeBtn = document.getElementById('btn-work-mode') as HTMLButtonElement;
   const isPlan = state.workMode === 'plan';
-  workModeBtn.textContent = isPlan ? 'ПЛАНИРОВАНИЕ' : 'ИСПОЛНЕНИЕ';
+  workModeBtn.textContent = isPlan ? 'План' : 'Исполнение';
   workModeBtn.classList.toggle('plan-mode', isPlan);
   workModeBtn.title = isPlan
-    ? 'Режим планирования: только чтение и анализ (Shift+Tab — переключить на Исполнение)'
-    : 'Режим исполнения: чтение и внесение изменений (Shift+Tab — переключить на Планирование)';
+    ? 'Режим планирования: только чтение и анализ (Shift+Tab — Исполнение)'
+    : 'Режим исполнения: чтение и правки (Shift+Tab — План)';
 
   const toolModeSel = document.getElementById('sel-tool-mode') as HTMLSelectElement;
   if (isPlan) {
     toolModeSel.value = 'readonly';
     toolModeSel.disabled = true;
     toolModeSel.title =
-      'В режиме плана разрешено только чтение. Выйдите из PlanMode (Shift+Tab) для смены.';
+      'В режиме плана разрешено только чтение. Переключите на Исполнение (Shift+Tab), чтобы изменить.';
   } else {
     toolModeSel.value = state.chatAutoApproved ? 'auto' : state.toolApprovalMode;
     toolModeSel.disabled = false;
     toolModeSel.title = state.chatAutoApproved
-      ? 'Для этого диалога включено «Не спрашивать»'
+      ? 'Для этого диалога включено «Авто»'
       : 'Режим подтверждения действий 1С:Кента';
   }
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;
-  sendBtn.textContent = state.isStreaming ? 'Стоп' : 'Отправить';
+  sendBtn.innerHTML = state.isStreaming ? STOP_ICON_SVG : SEND_ICON_SVG;
+  sendBtn.title = state.isStreaming ? 'Остановить генерацию' : 'Отправить (Enter)';
+  sendBtn.setAttribute('aria-label', state.isStreaming ? 'Стоп' : 'Отправить');
   sendBtn.classList.toggle('stop-btn', state.isStreaming);
 
   renderHistory();
