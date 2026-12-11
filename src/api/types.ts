@@ -1,6 +1,8 @@
 export type UiLanguage = 'ru' | 'en';
 export type ScriptLanguage = 'ru' | 'en';
 export type MessageRole = 'user' | 'assistant' | 'tool';
+export type ApiMode = 'auto' | 'chat_api' | 'public_v1';
+export type ConversationSource = 'chat_api' | 'public_v1';
 
 export type ToolStatus =
   | 'ok'
@@ -15,11 +17,13 @@ export interface CreateConversationRequest {
   programming_language?: string;
   script_language?: ScriptLanguage;
   title?: string | null;
+  skill_name?: string;
 }
 
 export interface CreateConversationResponse {
   uuid: string;
   create_time: string;
+  source?: ConversationSource;
 }
 
 export interface ConversationSummary {
@@ -28,6 +32,13 @@ export interface ConversationSummary {
   title?: string | null;
   create_time: string;
   last_activity: string;
+  ui_group?: string;
+  parent_uuid?: string | null;
+  is_subagent?: boolean;
+  /** Folder name when this dialog belongs to an EDT / web chat folder */
+  folder_title?: string;
+  /** Backend API that returned/owns this dialog */
+  source?: ConversationSource;
 }
 
 export interface ListConversationsResponse {
@@ -82,11 +93,32 @@ export interface AssistantMessageContentDelta {
   name?: string | null;
 }
 
+export interface ChatApiCodeAttachment {
+  path?: string;
+  content?: string;
+}
+
+export interface ChatApiUserMessageContent {
+  content?: {
+    instruction?: string;
+    code?: ChatApiCodeAttachment[];
+  };
+  instruction?: string;
+  code?: ChatApiCodeAttachment[];
+  tools?: ClientTool[];
+}
+
 export interface ConversationMessage {
   uuid: string;
   parent_uuid: string | null;
   role: MessageRole;
-  content: string | AssistantMessageContent | ToolContent | ToolContent[] | null;
+  content:
+    | string
+    | ChatApiUserMessageContent
+    | AssistantMessageContent
+    | ToolContent
+    | ToolContent[]
+    | null;
   create_time?: string;
 }
 
@@ -95,12 +127,14 @@ export interface ConversationDetails {
   create_time: string;
   skill_name?: string;
   title?: string | null;
+  current_branch_uuid?: string | null;
   details?: {
     ui_language?: string;
     script_language?: string;
     programming_language?: string;
   };
   messages: ConversationMessage[];
+  source?: ConversationSource;
 }
 
 export interface SendMessageRequest {

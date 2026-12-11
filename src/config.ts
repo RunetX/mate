@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
-import { ScriptLanguage, UiLanguage } from './api/types';
+import { ApiMode, ScriptLanguage, UiLanguage } from './api/types';
 
 export type InlineCompletionMode = 'manual' | 'auto' | 'disabled';
 export type BackgroundReviewMode = 'manual' | 'onSave' | 'disabled';
 
 export interface NaparnikConfig {
   apiBaseUrl: string;
+  apiMode: ApiMode;
   uiLanguage: UiLanguage;
   scriptLanguage: ScriptLanguage;
   programmingLanguage: string;
@@ -21,6 +22,7 @@ export interface NaparnikConfig {
 
 export function getConfig(): NaparnikConfig {
   const cfg = vscode.workspace.getConfiguration('naparnik');
+  const apiModeRaw = cfg.get<string>('apiMode', 'auto');
   const uiLang = cfg.get<string>('uiLanguage', 'ru');
   const scriptLang = cfg.get<string>('scriptLanguage', 'ru');
   const inlineMode = cfg.get<string>('inlineCompletion.mode', 'manual');
@@ -28,6 +30,7 @@ export function getConfig(): NaparnikConfig {
 
   return {
     apiBaseUrl: cfg.get<string>('apiBaseUrl', 'https://code.1c.ai').trim() || 'https://code.1c.ai',
+    apiMode: apiModeRaw === 'chat_api' || apiModeRaw === 'public_v1' ? apiModeRaw : 'auto',
     uiLanguage: uiLang === 'en' ? 'en' : 'ru',
     scriptLanguage: scriptLang === 'en' ? 'en' : 'ru',
     programmingLanguage: cfg.get<string>('programmingLanguage', '1c') || '1c',

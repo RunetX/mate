@@ -198,6 +198,7 @@ export async function* interpretMessageStream(
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const accumulators = new Map<string, AssistantAccumulator>();
   let fallbackKeyCounter = 0;
+  let lastRole: SseRawPacket['role'] = null;
 
   for await (const packet of packets) {
     if (packet.error !== undefined || packet.error_type !== undefined) {
@@ -207,6 +208,11 @@ export async function* interpretMessageStream(
         packet.error ?? 'Ошибка потока генерации',
       );
     }
+
+    if (packet.role) {
+      lastRole = packet.role;
+    }
+    const effectiveRole = packet.role ?? lastRole;
 
     const uuid = packet.uuid ?? '';
     const finished = Boolean(packet.finished);
@@ -229,19 +235,19 @@ export async function* interpretMessageStream(
       finished &&
       packet.content == null &&
       packet.content_delta == null &&
-      (packet.role === 'user' || packet.role === 'tool')
+      (effectiveRole === 'user' || effectiveRole === 'tool')
     ) {
       yield {
         type: 'echo',
         uuid,
         parentUuid: packet.parent_uuid ?? null,
-        role: packet.role,
+        role: effectiveRole,
       };
       continue;
     }
 
     // 3. Server tool execution final result packet (role: 'tool', finished: true, content: ToolContent)
-    if (finished && packet.role === 'tool' && isToolContent(packet.content)) {
+    if (finished && effectiveRole === 'tool' && isToolContent(packet.content)) {
       yield {
         type: 'tool_result',
         uuid,
@@ -286,7 +292,7 @@ export async function* interpretMessageStream(
     }
 
     // 5. Assistant final packet (overrides accumulated deltas when content is present)
-    if (finished && (packet.role === 'assistant' || isAssistantContent(packet.content))) {
+    if (finished && (effectiveRole === 'assistant' || isAssistantContent(packet.content))) {
       const acc = accumulators.get(uuid) ?? accumulators.get(`__anon_${fallbackKeyCounter}`);
       if (uuid) {
         accumulators.delete(uuid);

@@ -2,7 +2,7 @@
   "name": "1c-naparnik",
   "displayName": "1С:Напарник",
   "description": "AI-помощник для разработки на языке 1С (BSL / OneScript) на базе публичного API code.1c.ai",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "mate-1c",
   "icon": "media/logo.png",
   "repository": {
@@ -316,7 +316,22 @@
         "naparnik.apiBaseUrl": {
           "type": "string",
           "default": "https://code.1c.ai",
-          "description": "Базовый URL публичного API 1С:Напарник."
+          "description": "Базовый URL API 1С:Напарник."
+        },
+        "naparnik.apiMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "chat_api",
+            "public_v1"
+          ],
+          "enumDescriptions": [
+            "Авто (рекомендуется): показывает и продолжает все диалоги из 1C:EDT / code.1c.ai/chat (/chat_api/v1) + диалоги Public API (/public/v1)",
+            "Только EDT / Web Chat API (/chat_api/v1) — общая история с 1C:EDT и code.1c.ai/chat",
+            "Только публичный API (/public/v1) — изолированные диалоги Public API"
+          ],
+          "default": "auto",
+          "description": "Режим работы с историей и диалогами 1С:Напарник."
         },
         "naparnik.uiLanguage": {
           "type": "string",

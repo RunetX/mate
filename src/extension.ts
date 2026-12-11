@@ -31,6 +31,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const client = new NaparnikClient({
     getBaseUrl: () => getConfig().apiBaseUrl,
     getToken: () => tokenManager.getToken(),
+    getApiMode: () => getConfig().apiMode,
+    getUiLanguage: () => getConfig().uiLanguage,
   });
 
   const diffPreview = new DiffPreviewManager();
@@ -176,6 +178,12 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       if (e.affectsConfiguration('naparnik.apiBaseUrl')) {
         void budgetStatusBar.refresh();
+      }
+      if (
+        e.affectsConfiguration('naparnik.apiMode') ||
+        e.affectsConfiguration('naparnik.apiBaseUrl')
+      ) {
+        void chatController.refreshConversations();
       }
     }),
     vscode.commands.registerCommand('naparnik.setApiKey', async () => {

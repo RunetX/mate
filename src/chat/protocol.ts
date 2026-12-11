@@ -46,7 +46,10 @@ export interface UiWorkmateRuleSummary {
 export interface ChatStateSnapshot {
   hasToken: boolean;
   conversations: ConversationSummary[];
+  archivedConversations: ConversationSummary[];
   isLoadingConversations: boolean;
+  isLoadingArchived: boolean;
+  archivedLoaded: boolean;
   activeConversationId: string | null;
   activeTitle: string | null;
   messages: UiMessage[];
@@ -82,6 +85,7 @@ export type WebviewToHostMessage =
   | { type: 'requestRenameConversation'; uuid: string }
   | { type: 'renameConversation'; uuid: string; title: string }
   | { type: 'refreshConversations' }
+  | { type: 'loadArchivedConversations' }
   | { type: 'sendMessage'; text: string; attachments: UiAttachment[] }
   | { type: 'cancelGeneration' }
   | { type: 'continueConversation' }

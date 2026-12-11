@@ -65,11 +65,11 @@ body,
 }
 
 .history-drawer {
-  max-height: 220px;
+  max-height: 280px;
   overflow-y: auto;
   border-bottom: 1px solid var(--vscode-panel-border);
   background: var(--vscode-editorWidget-background);
-  padding: 4px;
+  padding: 6px;
 }
 
 .history-empty {
@@ -881,4 +881,60 @@ body,
 
 .recent-all-btn:hover {
   background: var(--vscode-list-hoverBackground);
+}
+
+.history-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.history-tab {
+  flex: 1;
+  background: transparent;
+  border: 1px solid var(--vscode-panel-border);
+  color: var(--vscode-foreground);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.history-tab:hover {
+  opacity: 1;
+  background: var(--vscode-list-hoverBackground);
+}
+
+.history-tab.active {
+  opacity: 1;
+  font-weight: 600;
+  border-color: var(--vscode-textLink-foreground);
+  color: var(--vscode-textLink-foreground);
+  background: var(--vscode-editor-background);
+}
+
+.history-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.history-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-tag-muted {
+  opacity: 0.7;
 }

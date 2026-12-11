@@ -1,11 +1,16 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import {
+  extractUserMessageText,
+  selectActiveBranchMessages,
+} from '../api/chatApiHelpers';
 import { NaparnikClient } from '../api/client';
 import {
   AssistantMessageContent,
   ContextTokensResponse,
   ConversationMessage,
+  ConversationSource,
   ConversationSummary,
   NaparnikApiError,
   ToolCall,
@@ -47,8 +52,12 @@ interface PendingApprovalResolver {
 
 export class ChatController {
   private conversations: ConversationSummary[] = [];
+  private archivedConversations: ConversationSummary[] = [];
   private isLoadingConversations = false;
+  private isLoadingArchived = false;
+  private archivedLoaded = false;
   private activeConversationId: string | null = null;
+  private activeConversationSource: ConversationSource | undefined = undefined;
   private activeTitle: string | null = null;
   private lastMessageUuid: string | null = null;
   private messages: UiMessage[] = [];
@@ -85,7 +94,10 @@ export class ChatController {
         await this.refreshConversations();
       } else {
         this.conversations = [];
+        this.archivedConversations = [];
+        this.archivedLoaded = false;
         this.activeConversationId = null;
+        this.activeConversationSource = undefined;
         this.activeTitle = null;
         this.lastMessageUuid = null;
         this.messages = [];
@@ -118,7 +130,10 @@ export class ChatController {
       state: {
         hasToken: this.hasToken,
         conversations: this.conversations,
+        archivedConversations: this.archivedConversations,
         isLoadingConversations: this.isLoadingConversations,
+        isLoadingArchived: this.isLoadingArchived,
+        archivedLoaded: this.archivedLoaded,
         activeConversationId: this.activeConversationId,
         activeTitle: this.activeTitle,
         messages: this.messages,
@@ -195,6 +210,9 @@ export class ChatController {
       case 'refreshConversations':
         await this.refreshConversations();
         break;
+      case 'loadArchivedConversations':
+        await this.loadArchivedConversations();
+        break;
       case 'sendMessage':
         await this.sendUserMessage(msg.text, msg.attachments);
         break;
@@ -252,12 +270,23 @@ export class ChatController {
   public startNewConversation(): void {
     this.cancelGeneration();
     this.activeConversationId = null;
+    this.activeConversationSource = undefined;
     this.activeTitle = null;
     this.lastMessageUuid = null;
     this.messages = [];
     this.contextTokens = null;
     this.error = null;
     this.emitState();
+  }
+
+  private resolveConversationSource(uuid: string): ConversationSource | undefined {
+    if (this.activeConversationId === uuid && this.activeConversationSource) {
+      return this.activeConversationSource;
+    }
+    const found =
+      this.conversations.find((c) => c.uuid === uuid) ??
+      this.archivedConversations.find((c) => c.uuid === uuid);
+    return found?.source;
   }
 
   /**
@@ -316,16 +345,43 @@ export class ChatController {
     this.emitState();
   }
 
+  public async loadArchivedConversations(): Promise<void> {
+    if (!(await this.tokenManager.hasToken())) {
+      return;
+    }
+    this.isLoadingArchived = true;
+    this.emitState();
+    try {
+      this.archivedConversations = await this.client.listArchivedConversations();
+      this.archivedLoaded = true;
+    } catch (err) {
+      this.post({
+        type: 'toast',
+        level: 'error',
+        message: `Не удалось загрузить архив: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    } finally {
+      this.isLoadingArchived = false;
+    }
+    this.emitState();
+  }
+
   public async loadConversation(uuid: string): Promise<void> {
     this.cancelGeneration();
     this.error = null;
+    const knownSource = this.resolveConversationSource(uuid);
     try {
-      const details = await this.client.getConversation(uuid);
+      const details = await this.client.getConversation(uuid, undefined, knownSource);
       this.activeConversationId = details.uuid;
+      this.activeConversationSource = details.source ?? knownSource;
       this.activeTitle = details.title ?? null;
-      this.messages = this.convertHistoryToUiMessages(details.messages ?? []);
-      const last = details.messages?.[details.messages.length - 1];
-      this.lastMessageUuid = last?.uuid ?? null;
+      const linearMessages = selectActiveBranchMessages(
+        details.messages ?? [],
+        details.current_branch_uuid,
+      );
+      this.messages = this.convertHistoryToUiMessages(linearMessages);
+      const last = linearMessages[linearMessages.length - 1];
+      this.lastMessageUuid = last?.uuid ?? details.current_branch_uuid ?? null;
       this.emitState();
       await this.refreshContextTokens();
     } catch (err) {
@@ -335,9 +391,11 @@ export class ChatController {
   }
 
   public async deleteConversation(uuid: string): Promise<void> {
+    const knownSource = this.resolveConversationSource(uuid);
     try {
-      await this.client.deleteConversation(uuid);
+      await this.client.deleteConversation(uuid, undefined, knownSource);
       this.conversations = this.conversations.filter((c) => c.uuid !== uuid);
+      this.archivedConversations = this.archivedConversations.filter((c) => c.uuid !== uuid);
       if (this.activeConversationId === uuid) {
         this.startNewConversation();
       } else {
@@ -512,12 +570,15 @@ export class ChatController {
     if (!trimmed) {
       return;
     }
+    const knownSource = this.resolveConversationSource(uuid);
     try {
-      const res = await this.client.updateTitle(uuid, trimmed);
+      const res = await this.client.updateTitle(uuid, trimmed, undefined, knownSource);
       if (this.activeConversationId === uuid) {
         this.activeTitle = res.title;
       }
-      const item = this.conversations.find((c) => c.uuid === uuid);
+      const item =
+        this.conversations.find((c) => c.uuid === uuid) ??
+        this.archivedConversations.find((c) => c.uuid === uuid);
       if (item) {
         item.title = res.title;
       }
@@ -536,9 +597,14 @@ export class ChatController {
       return;
     }
     try {
-      const res = await this.client.compactConversation(this.activeConversationId, {
-        instruction: instruction?.trim() || '',
-      });
+      const res = await this.client.compactConversation(
+        this.activeConversationId,
+        {
+          instruction: instruction?.trim() || '',
+        },
+        undefined,
+        this.activeConversationSource,
+      );
       await this.refreshContextTokens();
       this.post({
         type: 'toast',
@@ -683,6 +749,7 @@ export class ChatController {
           signal,
         );
         this.activeConversationId = created.uuid;
+        this.activeConversationSource = created.source;
         this.lastMessageUuid = null;
       }
 
@@ -784,7 +851,12 @@ export class ChatController {
     let pendingToolCalls: ToolCall[] = [];
     const streamingByUuid = new Map<string, UiMessage>();
 
-    for await (const event of this.client.streamMessage(conversationUuid, request, signal)) {
+    for await (const event of this.client.streamMessage(
+      conversationUuid,
+      request,
+      signal,
+      this.activeConversationSource,
+    )) {
       if (event.type === 'echo') {
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;
@@ -996,7 +1068,11 @@ export class ChatController {
 
   private async tryGenerateTitle(conversationUuid: string): Promise<void> {
     try {
-      const res = await this.client.generateTitle(conversationUuid);
+      const res = await this.client.generateTitle(
+        conversationUuid,
+        undefined,
+        this.resolveConversationSource(conversationUuid),
+      );
       if (this.activeConversationId === conversationUuid) {
         this.activeTitle = res.title;
       }
@@ -1018,7 +1094,12 @@ export class ChatController {
       return;
     }
     try {
-      this.contextTokens = await this.client.getContextTokens(this.activeConversationId);
+      this.contextTokens = await this.client.getContextTokens(
+        this.activeConversationId,
+        'latest',
+        undefined,
+        this.activeConversationSource,
+      );
       this.emitState();
     } catch {
       // Ignore transient errors
@@ -1031,7 +1112,7 @@ export class ChatController {
 
     for (const m of rawMessages) {
       if (m.role === 'user') {
-        const rawText = typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '');
+        const rawText = extractUserMessageText(m.content);
         const cleanedText = rawText
           .replace(/<!-- WORKMATE_RULES -->[\s\S]*?<!-- \/WORKMATE_RULES -->\s*/g, '')
           .trim();
