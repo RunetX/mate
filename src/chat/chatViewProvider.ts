@@ -1,0 +1,79 @@
+import * as vscode from 'vscode';
+import { ChatController } from './chatController';
+import { WebviewToHostMessage } from './protocol';
+
+export class ChatViewProvider implements vscode.WebviewViewProvider {
+  public static readonly viewType = 'naparnik.chatView';
+  private view: vscode.WebviewView | undefined;
+
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly controller: ChatController,
+  ) {}
+
+  public resolveWebviewView(webviewView: vscode.WebviewView): void {
+    this.view = webviewView;
+
+    webviewView.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist')],
+    };
+
+    webviewView.webview.html = this.getHtmlForWebview(webviewView.webview);
+
+    this.controller.attachWebview((msg) => {
+      void webviewView.webview.postMessage(msg);
+    });
+
+    webviewView.webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
+      void this.controller.handleWebviewMessage(msg);
+    });
+
+    webviewView.onDidDispose(() => {
+      this.controller.detachWebview();
+      this.view = undefined;
+    });
+  }
+
+  public async reveal(): Promise<void> {
+    if (this.view) {
+      this.view.show?.(true);
+    } else {
+      await vscode.commands.executeCommand('naparnik.chatView.focus');
+    }
+  }
+
+  private getHtmlForWebview(webview: vscode.Webview): string {
+    const scriptUri = webview.asWebviewUri(
+      vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview.js'),
+    );
+    const styleUri = webview.asWebviewUri(
+      vscode.Uri.joinPath(this.extensionUri, 'dist', 'webview.css'),
+    );
+    const nonce = getNonce();
+
+    return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="${styleUri}" rel="stylesheet" />
+  <title>1С:Напарник</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+  }
+}
+
+function getNonce(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let text = '';
+  for (let i = 0; i < 32; i++) {
+    text += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return text;
+}

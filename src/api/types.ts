@@ -1,0 +1,233 @@
+export type UiLanguage = 'ru' | 'en';
+export type ScriptLanguage = 'ru' | 'en';
+export type MessageRole = 'user' | 'assistant' | 'tool';
+
+export type ToolStatus =
+  | 'ok'
+  | 'accepted'
+  | 'rejected'
+  | 'error'
+  | 'timeout'
+  | 'ignored';
+
+export interface CreateConversationRequest {
+  ui_language?: UiLanguage;
+  programming_language?: string;
+  script_language?: ScriptLanguage;
+  title?: string | null;
+}
+
+export interface CreateConversationResponse {
+  uuid: string;
+  create_time: string;
+}
+
+export interface ConversationSummary {
+  uuid: string;
+  skill_name?: string;
+  title?: string | null;
+  create_time: string;
+  last_activity: string;
+}
+
+export interface ListConversationsResponse {
+  conversations: ConversationSummary[];
+}
+
+export interface ClientTool {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface ToolCallFunction {
+  name: string;
+  arguments: string;
+}
+
+export interface ToolCall {
+  id: string;
+  function: ToolCallFunction;
+}
+
+export interface ToolCallDelta {
+  index?: number;
+  id?: string | null;
+  function?: {
+    name?: string | null;
+    arguments?: string | null;
+  } | null;
+}
+
+export interface ToolContent {
+  content?: string | null;
+  structured_content?: Record<string, unknown>;
+  details?: Record<string, unknown>;
+  tool_call_id: string;
+  status: ToolStatus;
+}
+
+export interface AssistantMessageContent {
+  content?: string | null;
+  reasoning_content?: string | null;
+  tool_calls?: ToolCall[] | null;
+}
+
+export interface AssistantMessageContentDelta {
+  content?: string | null;
+  reasoning_content?: string | null;
+  tool_calls?: ToolCallDelta[] | null;
+  /** Present on server tool progress packets (uuid === "") */
+  tool_call_id?: string | null;
+  name?: string | null;
+}
+
+export interface ConversationMessage {
+  uuid: string;
+  parent_uuid: string | null;
+  role: MessageRole;
+  content: string | AssistantMessageContent | ToolContent | ToolContent[] | null;
+  create_time?: string;
+}
+
+export interface ConversationDetails {
+  uuid: string;
+  create_time: string;
+  skill_name?: string;
+  title?: string | null;
+  details?: {
+    ui_language?: string;
+    script_language?: string;
+    programming_language?: string;
+  };
+  messages: ConversationMessage[];
+}
+
+export interface SendMessageRequest {
+  parent_uuid: string | null;
+  role: 'user' | 'tool';
+  content: string | ToolContent[];
+  tools?: ClientTool[];
+  no_generate?: boolean;
+}
+
+export interface SseRawPacket {
+  uuid?: string;
+  parent_uuid?: string | null;
+  role?: MessageRole | null;
+  content?: AssistantMessageContent | ToolContent | string | null;
+  content_delta?: AssistantMessageContentDelta | null;
+  finished?: boolean;
+  error?: string | Record<string, unknown>;
+  error_type?: string;
+}
+
+export interface ContextTokensResponse {
+  token_count: number;
+  max_context_length: number;
+}
+
+export interface CompactRequest {
+  instruction?: string;
+}
+
+export interface CompactResponse {
+  success: boolean;
+  result: {
+    status: 'compact_finished' | 'compact_limited';
+  };
+}
+
+export interface TitleResponse {
+  title: string;
+}
+
+export interface BudgetLimitWindow {
+  used_percent: number;
+  resets_at: string | null;
+}
+
+export interface BudgetResponse {
+  limits: {
+    sliding_5h: BudgetLimitWindow;
+    weekly: BudgetLimitWindow;
+  };
+}
+
+export interface ApiErrorResponse {
+  error: string | Record<string, unknown>;
+  error_type: string;
+}
+
+export class NaparnikApiError extends Error {
+  public readonly statusCode: number;
+  public readonly errorType: string;
+  public readonly rawError: string | Record<string, unknown>;
+
+  constructor(
+    statusCode: number,
+    errorType: string,
+    rawError: string | Record<string, unknown>,
+    message?: string,
+  ) {
+    super(message ?? formatApiErrorMessage(statusCode, errorType, rawError));
+    this.name = 'NaparnikApiError';
+    this.statusCode = statusCode;
+    this.errorType = errorType;
+    this.rawError = rawError;
+  }
+}
+
+export function formatApiErrorMessage(
+  statusCode: number,
+  errorType: string,
+  rawError: string | Record<string, unknown>,
+): string {
+  const details =
+    typeof rawError === 'string'
+      ? rawError
+      : rawError
+        ? JSON.stringify(rawError)
+        : '';
+
+  switch (errorType) {
+    case 'no_token':
+    case 'invalid_token':
+    case 'token_not_found':
+      return 'Недействительный или отсутствующий API-ключ 1С:Напарник. Проверьте ключ в команде «1С:Напарник: Задать API-ключ».';
+    case 'budget_exceeded':
+      return 'Исчерпан лимит использования 1С:Напарник (5-часовое окно или недельный лимит). Проверьте время сброса в Status Bar.';
+    case 'no_active_tariff':
+      return 'У API-ключа нет активного тарифа / опции 1С:Напарник.';
+    case 'access_denied':
+    case 'user_conversation_conflict':
+      return 'Нет доступа к указанному диалогу.';
+    case 'resource_not_found':
+      return 'Диалог или сообщение не найдено на сервере.';
+    case 'conflict':
+      return 'Конфликт состояния: возможно, генерация в этом диалоге ещё не завершена.';
+    case 'validation':
+      return `Ошибка валидации запроса${details ? `: ${details}` : ''}.`;
+    case 'insufficient_context':
+      return 'Недостаточно контекста для генерации заголовка диалога.';
+    case 'rate_limit_exceeded':
+      return 'Превышен лимит частоты запросов. Повторите попытку через несколько секунд.';
+    case 'llm':
+      return 'Сервис генерации 1С:Напарник временно недоступен. Попробуйте позже.';
+    case 'internal':
+    case 'connection':
+    case 'database':
+      return `Внутренняя ошибка сервера 1С:Напарник (${errorType}).`;
+    default:
+      if (statusCode === 401) {
+        return 'Ошибка авторизации (401). Проверьте API-ключ 1С:Напарник.';
+      }
+      if (statusCode === 402) {
+        return 'Ограничение тарифа или бюджета (402).';
+      }
+      if (statusCode === 429) {
+        return 'Слишком много запросов (429). Повторите попытку позже.';
+      }
+      return `Ошибка API 1С:Напарник (${statusCode}${errorType ? `, ${errorType}` : ''})${details ? `: ${details}` : ''}`;
+  }
+}

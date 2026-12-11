@@ -1,0 +1,262 @@
+{
+  "name": "1c-naparnik",
+  "displayName": "1С:Напарник",
+  "description": "AI-помощник для разработки на языке 1С (BSL / OneScript) на базе публичного API code.1c.ai",
+  "version": "0.1.0",
+  "publisher": "mate-1c",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning",
+    "Other"
+  ],
+  "keywords": [
+    "1c",
+    "bsl",
+    "onescript",
+    "naparnik",
+    "ai",
+    "assistant",
+    "edt"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "naparnik",
+          "title": "1С:Напарник",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "naparnik": [
+        {
+          "type": "webview",
+          "id": "naparnik.chatView",
+          "name": "Чат"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "naparnik.setApiKey",
+        "title": "Задать API-ключ",
+        "category": "1С:Напарник",
+        "icon": "$(key)"
+      },
+      {
+        "command": "naparnik.clearApiKey",
+        "title": "Удалить API-ключ",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.openChat",
+        "title": "Открыть чат",
+        "category": "1С:Напарник",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "naparnik.newConversation",
+        "title": "Новый диалог",
+        "category": "1С:Напарник",
+        "icon": "$(add)"
+      },
+      {
+        "command": "naparnik.refreshBudget",
+        "title": "Обновить статус лимитов",
+        "category": "1С:Напарник",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "naparnik.generateCode",
+        "title": "Сгенерировать код по описанию",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.generateDocComment",
+        "title": "Создать документирующий комментарий",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.codeReview",
+        "title": "Провести код-ревью",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.explainCode",
+        "title": "Объяснить код",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.refactorCode",
+        "title": "Изменить / исправить код по инструкции",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.triggerInlineCompletion",
+        "title": "Предложить автодополнение кода",
+        "category": "1С:Напарник"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "naparnik.editorMenu",
+        "label": "1С:Напарник"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "naparnik.newConversation",
+          "when": "view == naparnik.chatView",
+          "group": "navigation"
+        },
+        {
+          "command": "naparnik.setApiKey",
+          "when": "view == naparnik.chatView",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "naparnik.editorMenu",
+          "group": "navigation@100"
+        }
+      ],
+      "naparnik.editorMenu": [
+        {
+          "command": "naparnik.generateCode",
+          "group": "1_generate@1"
+        },
+        {
+          "command": "naparnik.generateDocComment",
+          "group": "1_generate@2"
+        },
+        {
+          "command": "naparnik.refactorCode",
+          "group": "2_modify@1"
+        },
+        {
+          "command": "naparnik.codeReview",
+          "group": "3_analyze@1"
+        },
+        {
+          "command": "naparnik.explainCode",
+          "group": "3_analyze@2"
+        },
+        {
+          "command": "naparnik.triggerInlineCompletion",
+          "group": "4_inline@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "naparnik.triggerInlineCompletion",
+        "key": "alt+\\",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "naparnik.refactorCode",
+        "key": "ctrl+shift+i",
+        "mac": "cmd+shift+i",
+        "when": "editorTextFocus && (editorLangId == bsl || editorLangId == os)"
+      }
+    ],
+    "configuration": {
+      "title": "1С:Напарник",
+      "properties": {
+        "naparnik.apiBaseUrl": {
+          "type": "string",
+          "default": "https://code.1c.ai",
+          "description": "Базовый URL публичного API 1С:Напарник."
+        },
+        "naparnik.uiLanguage": {
+          "type": "string",
+          "enum": [
+            "ru",
+            "en"
+          ],
+          "default": "ru",
+          "description": "Язык ответов ассистента (ui_language)."
+        },
+        "naparnik.scriptLanguage": {
+          "type": "string",
+          "enum": [
+            "ru",
+            "en"
+          ],
+          "default": "ru",
+          "description": "Язык комментариев и ключевых слов кода 1С (script_language)."
+        },
+        "naparnik.programmingLanguage": {
+          "type": "string",
+          "default": "1c",
+          "description": "Основной язык программирования для новых диалогов (programming_language)."
+        },
+        "naparnik.enableTools": {
+          "type": "boolean",
+          "default": true,
+          "description": "Разрешить ассистенту вызывать агентские инструменты рабочего пространства (чтение файлов, поиск, диагностики, метаданные 1С, правки)."
+        },
+        "naparnik.autoApproveReadOnlyTools": {
+          "type": "boolean",
+          "default": true,
+          "description": "Автоматически выполнять безопасные инструменты только для чтения (read_file, list_files, search_text, get_diagnostics, get_1c_metadata) без запроса подтверждения."
+        },
+        "naparnik.inlineCompletion.mode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "auto",
+            "disabled"
+          ],
+          "enumDescriptions": [
+            "Запускать только по горячей клавише Alt+\\ (экономит 5-часовой лимит)",
+            "Автоматически предлагать дополнения при паузе в наборе",
+            "Отключить встроенное автодополнение"
+          ],
+          "default": "manual",
+          "description": "Режим inline-автодополнения (ghost text) для файлов .bsl и .os."
+        },
+        "naparnik.inlineCompletion.debounceMs": {
+          "type": "number",
+          "default": 600,
+          "minimum": 200,
+          "maximum": 3000,
+          "description": "Задержка (мс) перед запросом автодополнения в автоматическом режиме."
+        },
+        "naparnik.budgetRefreshMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Интервал (в минутах) автоматического обновления индикатора лимитов в Status Bar."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,42 @@
+import * as vscode from 'vscode';
+import { ScriptLanguage, UiLanguage } from './api/types';
+
+export type InlineCompletionMode = 'manual' | 'auto' | 'disabled';
+
+export interface NaparnikConfig {
+  apiBaseUrl: string;
+  uiLanguage: UiLanguage;
+  scriptLanguage: ScriptLanguage;
+  programmingLanguage: string;
+  enableTools: boolean;
+  autoApproveReadOnlyTools: boolean;
+  inlineCompletionMode: InlineCompletionMode;
+  inlineCompletionDebounceMs: number;
+  budgetRefreshMinutes: number;
+}
+
+export function getConfig(): NaparnikConfig {
+  const cfg = vscode.workspace.getConfiguration('naparnik');
+  const uiLang = cfg.get<string>('uiLanguage', 'ru');
+  const scriptLang = cfg.get<string>('scriptLanguage', 'ru');
+  const inlineMode = cfg.get<string>('inlineCompletion.mode', 'manual');
+
+  return {
+    apiBaseUrl: cfg.get<string>('apiBaseUrl', 'https://code.1c.ai').trim() || 'https://code.1c.ai',
+    uiLanguage: uiLang === 'en' ? 'en' : 'ru',
+    scriptLanguage: scriptLang === 'en' ? 'en' : 'ru',
+    programmingLanguage: cfg.get<string>('programmingLanguage', '1c') || '1c',
+    enableTools: cfg.get<boolean>('enableTools', true),
+    autoApproveReadOnlyTools: cfg.get<boolean>('autoApproveReadOnlyTools', true),
+    inlineCompletionMode:
+      inlineMode === 'auto' || inlineMode === 'disabled' ? inlineMode : 'manual',
+    inlineCompletionDebounceMs: Math.max(
+      200,
+      Math.min(3000, cfg.get<number>('inlineCompletion.debounceMs', 600)),
+    ),
+    budgetRefreshMinutes: Math.max(
+      1,
+      Math.min(60, cfg.get<number>('budgetRefreshMinutes', 5)),
+    ),
+  };
+}
