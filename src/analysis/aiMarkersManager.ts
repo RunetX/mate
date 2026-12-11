@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 import { resolveWorkspacePath } from '../tools/pathSafety';
 import { RegisteredTool } from '../tools/registry';
 
-export const AI_MARKER_SOURCE = '1С:Напарник AI';
+export const AI_MARKER_SOURCE = '1С:Кент AI';
 const MAX_MARKERS_PER_FILE = 32;
 
 export type AiMarkerSeverity = 'error' | 'warning' | 'info';
@@ -56,7 +56,7 @@ export class AiMarkersManager implements vscode.Disposable {
   private readonly byFile = new Map<string, AiMarkerRecord[]>();
 
   constructor() {
-    this.collection = vscode.languages.createDiagnosticCollection('1c-naparnik-ai');
+    this.collection = vscode.languages.createDiagnosticCollection('1c-mate-ai');
   }
 
   public dispose(): void {
@@ -219,7 +219,7 @@ export class AiMarkersManager implements vscode.Disposable {
       definition: {
         name: 'get_markers',
         description:
-          'Возвращает текущие AI-маркеры 1С:Напарника (и при необходимости диагностики редактора) для файла или проекта.',
+          'Возвращает текущие AI-маркеры 1С:Кента (и при необходимости диагностики редактора) для файла или проекта.',
         parameters: {
           type: 'object',
           properties: {

@@ -102,7 +102,7 @@ export class BackgroundReviewService implements vscode.Disposable {
 
     if (!(await this.deps.tokenManager.hasToken())) {
       if (!silent) {
-        vscode.window.showWarningMessage('Для фонового AI-анализа необходимо задать API-ключ 1С:Напарник.');
+        vscode.window.showWarningMessage('Для фонового AI-анализа необходимо задать API-ключ 1С:Кент.');
       }
       return;
     }
@@ -157,7 +157,7 @@ export class BackgroundReviewService implements vscode.Disposable {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `1С:Напарник: AI-анализ изменений ${relPath}...`,
+            title: `1С:Кент: AI-анализ изменений ${relPath}...`,
             cancellable: true,
           },
           async (_progress, token) => {

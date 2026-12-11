@@ -31,7 +31,7 @@ async function readIfNonEmpty(filePath: string): Promise<string | undefined> {
 }
 
 export function getDefaultGlobalRulesPath(homeDir = os.homedir()): string {
-  return path.join(homeDir, '.naparnik', 'WORKMATE.md');
+  return path.join(homeDir, '.mate', 'WORKMATE.md');
 }
 
 export function getDefaultWorkspaceRulesPath(workspaceRoot: string): string {
@@ -39,10 +39,9 @@ export function getDefaultWorkspaceRulesPath(workspaceRoot: string): string {
 }
 
 /**
- * Loads hierarchical `WORKMATE.md` rules matching 1C:EDT's `IdeApiHandler.getCommonRules` /
- * `getWorkspaceRules` / `getProjectRules`:
- * 1. Global: `~/.naparnik/WORKMATE.md` (fallback `~/.1c-workmate/WORKMATE.md`)
- * 2. Workspace: `<workspace>/WORKMATE.md` and/or `<workspace>/.naparnik/WORKMATE.md`
+ * Loads hierarchical `WORKMATE.md` rules:
+ * 1. Global: `~/.mate/WORKMATE.md` (fallbacks: `~/.naparnik/WORKMATE.md`, `~/.1c-workmate/WORKMATE.md`)
+ * 2. Workspace: `<workspace>/WORKMATE.md` and/or `<workspace>/.mate/WORKMATE.md` (fallback `.naparnik/WORKMATE.md`)
  */
 export async function loadWorkmateRules(
   workspaceRoot?: string,
@@ -51,6 +50,7 @@ export async function loadWorkmateRules(
   const files: WorkmateRuleFile[] = [];
 
   const globalCandidates = [
+    path.join(homeDir, '.mate', 'WORKMATE.md'),
     path.join(homeDir, '.naparnik', 'WORKMATE.md'),
     path.join(homeDir, '.1c-workmate', 'WORKMATE.md'),
   ];
@@ -65,6 +65,7 @@ export async function loadWorkmateRules(
   if (workspaceRoot) {
     const wsCandidates = [
       path.join(workspaceRoot, 'WORKMATE.md'),
+      path.join(workspaceRoot, '.mate', 'WORKMATE.md'),
       path.join(workspaceRoot, '.naparnik', 'WORKMATE.md'),
     ];
     for (const candidate of wsCandidates) {

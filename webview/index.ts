@@ -132,7 +132,7 @@ function buildShell(): void {
         </div>
         <div class="composer-mode-bar">
           <button type="button" id="btn-work-mode" class="work-mode-btn" title="Кликните, чтобы сменить режим (Shift+Tab)">ИСПОЛНЕНИЕ</button>
-          <label class="tool-mode-wrap" title="Режим подтверждения действий Напарника">
+          <label class="tool-mode-wrap" title="Режим подтверждения действий 1С:Кента">
             <span class="tool-mode-label">Действия:</span>
             <select id="sel-tool-mode" class="tool-mode-select">
               <option value="confirm">Спрашивать всегда</option>
@@ -144,7 +144,7 @@ function buildShell(): void {
         </div>
         <div id="attachments" class="attachments"></div>
         <div class="input-row">
-          <textarea id="prompt-input" rows="2" placeholder="Спросите 1С:Напарник... (@ — файл, / — навык SKILL.md, Enter — отправить)"></textarea>
+          <textarea id="prompt-input" rows="2" placeholder="Спросите 1С:Кент... (@ — файл, / — навык SKILL.md, Enter — отправить)"></textarea>
           <button type="button" id="btn-send" class="send-btn">Отправить</button>
         </div>
       </footer>
@@ -782,7 +782,7 @@ function renderMessages(): void {
   if (!state.hasToken) {
     container.innerHTML = `
       <div class="empty-state">
-        <h3>Добро пожаловать в 1С:Напарник</h3>
+        <h3>Добро пожаловать в 1С:Кент</h3>
         <p>Для начала работы укажите ваш API-ключ из раздела «Ключи доступа» на <strong>code.1c.ai</strong>. Ключ хранится локально в защищённом хранилище VS Code.</p>
         <button type="button" id="btn-onboarding-key" class="btn-primary">Задать API-ключ</button>
       </div>
@@ -801,7 +801,7 @@ function renderMessages(): void {
 
     container.innerHTML = `
       <div class="empty-state">
-        <h3>1С:Напарник</h3>
+        <h3>1С:Кент</h3>
         <p>Задайте вопрос по коду 1С / BSL. Введите <code>@</code> для выбора файла, <code>/</code> для навыка или нажмите <code>Shift+Tab</code> для режима планирования.</p>
         ${listBtnHtml}
       </div>
@@ -890,7 +890,7 @@ function renderMessages(): void {
       <div class="msg msg-assistant ${msg.streaming ? 'streaming' : ''}">
         <div class="msg-header">
           <span class="msg-role-wrap">
-            <span class="msg-role">1С:Напарник</span>
+            <span class="msg-role">1С:Кент</span>
             ${streamingHeaderBadge}
           </span>
         </div>
@@ -919,7 +919,7 @@ function renderMessages(): void {
       <div class="msg msg-assistant thinking-card">
         <div class="msg-header">
           <span class="msg-role-wrap">
-            <span class="msg-role">1С:Напарник</span>
+            <span class="msg-role">1С:Кент</span>
           </span>
         </div>
         <div class="thinking-inline">
@@ -1027,7 +1027,7 @@ function renderAll(): void {
     toolModeSel.disabled = false;
     toolModeSel.title = state.chatAutoApproved
       ? 'Для этого диалога включено «Не спрашивать»'
-      : 'Режим подтверждения действий Напарника';
+      : 'Режим подтверждения действий 1С:Кента';
   }
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;

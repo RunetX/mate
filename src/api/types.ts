@@ -243,11 +243,11 @@ export function formatApiErrorMessage(
     case 'no_token':
     case 'invalid_token':
     case 'token_not_found':
-      return 'Недействительный или отсутствующий API-ключ 1С:Напарник. Проверьте ключ в команде «1С:Напарник: Задать API-ключ».';
+      return 'Недействительный или отсутствующий API-ключ 1С:Кент. Проверьте ключ в команде «1С:Кент: Задать API-ключ».';
     case 'budget_exceeded':
-      return 'Исчерпан лимит использования 1С:Напарник (5-часовое окно или недельный лимит). Проверьте время сброса в Status Bar.';
+      return 'Исчерпан лимит использования 1С:Кент (5-часовое окно или недельный лимит). Проверьте время сброса в Status Bar.';
     case 'no_active_tariff':
-      return 'У API-ключа нет активного тарифа / опции 1С:Напарник.';
+      return 'У API-ключа нет активного тарифа / опции 1С:Кент.';
     case 'access_denied':
     case 'user_conversation_conflict':
       return 'Нет доступа к указанному диалогу.';
@@ -262,14 +262,14 @@ export function formatApiErrorMessage(
     case 'rate_limit_exceeded':
       return 'Превышен лимит частоты запросов. Повторите попытку через несколько секунд.';
     case 'llm':
-      return 'Сервис генерации 1С:Напарник временно недоступен. Попробуйте позже.';
+      return 'Сервис генерации 1С:Кент временно недоступен. Попробуйте позже.';
     case 'internal':
     case 'connection':
     case 'database':
-      return `Внутренняя ошибка сервера 1С:Напарник (${errorType}).`;
+      return `Внутренняя ошибка сервера 1С:Кент (${errorType}).`;
     default:
       if (statusCode === 401) {
-        return 'Ошибка авторизации (401). Проверьте API-ключ 1С:Напарник.';
+        return 'Ошибка авторизации (401). Проверьте API-ключ 1С:Кент.';
       }
       if (statusCode === 402) {
         return 'Ограничение тарифа или бюджета (402).';
@@ -277,6 +277,6 @@ export function formatApiErrorMessage(
       if (statusCode === 429) {
         return 'Слишком много запросов (429). Повторите попытку позже.';
       }
-      return `Ошибка API 1С:Напарник (${statusCode}${errorType ? `, ${errorType}` : ''})${details ? `: ${details}` : ''}`;
+      return `Ошибка API 1С:Кент (${statusCode}${errorType ? `, ${errorType}` : ''})${details ? `: ${details}` : ''}`;
   }
 }

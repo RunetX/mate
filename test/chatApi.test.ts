@@ -12,7 +12,7 @@ function makeJsonResponse(body: unknown, status = 200): Response {
 
 describe('chatApiHelpers', () => {
   it('extracts user text from both public_v1 strings and chat_api nested content objects', () => {
-    expect(extractUserMessageText('Привет, Напарник!')).toBe('Привет, Напарник!');
+    expect(extractUserMessageText('Привет, Кент!')).toBe('Привет, Кент!');
 
     expect(
       extractUserMessageText({

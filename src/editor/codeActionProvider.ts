@@ -21,26 +21,26 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
 
       const quickFix = new vscode.CodeAction(
         isAiMarker
-          ? '1С:Напарник: Применить AI-исправление по маркеру'
-          : '1С:Напарник: Исправить проблему',
+          ? '1С:Кент: Применить AI-исправление по маркеру'
+          : '1С:Кент: Исправить проблему',
         vscode.CodeActionKind.QuickFix,
       );
       quickFix.isPreferred = isAiMarker;
       quickFix.diagnostics = [primary];
       quickFix.command = {
-        command: 'naparnik.quickFixDiagnostic',
+        command: 'mate1c.quickFixDiagnostic',
         title: quickFix.title,
         arguments: [document.uri, primary],
       };
       actions.push(quickFix);
 
       const explainDiag = new vscode.CodeAction(
-        '1С:Напарник: Объяснить проблему',
+        '1С:Кент: Объяснить проблему',
         vscode.CodeActionKind.QuickFix,
       );
       explainDiag.diagnostics = [primary];
       explainDiag.command = {
-        command: 'naparnik.explainDiagnostic',
+        command: 'mate1c.explainDiagnostic',
         title: explainDiag.title,
         arguments: [document.uri, primary],
       };
@@ -48,12 +48,12 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
 
       if (isAiMarker) {
         const dismiss = new vscode.CodeAction(
-          '1С:Напарник: Снять AI-маркер',
+          '1С:Кент: Снять AI-маркер',
           vscode.CodeActionKind.QuickFix,
         );
         dismiss.diagnostics = [primary];
         dismiss.command = {
-          command: 'naparnik.dismissAiMarker',
+          command: 'mate1c.dismissAiMarker',
           title: dismiss.title,
           arguments: [document.uri, primary],
         };
@@ -62,45 +62,45 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
     }
 
     const refactorAction = new vscode.CodeAction(
-      '1С:Напарник: Изменить / исправить код по инструкции',
+      '1С:Кент: Изменить / исправить код по инструкции',
       context.diagnostics.length > 0
         ? vscode.CodeActionKind.QuickFix
         : vscode.CodeActionKind.Refactor,
     );
     refactorAction.command = {
-      command: 'naparnik.refactorCode',
-      title: '1С:Напарник: Изменить / исправить код по инструкции',
+      command: 'mate1c.refactorCode',
+      title: '1С:Кент: Изменить / исправить код по инструкции',
     };
     actions.push(refactorAction);
 
     const docAction = new vscode.CodeAction(
-      '1С:Напарник: Создать документирующий комментарий',
+      '1С:Кент: Создать документирующий комментарий',
       vscode.CodeActionKind.Refactor,
     );
     docAction.command = {
-      command: 'naparnik.generateDocComment',
-      title: '1С:Напарник: Создать документирующий комментарий',
+      command: 'mate1c.generateDocComment',
+      title: '1С:Кент: Создать документирующий комментарий',
     };
     actions.push(docAction);
 
     if (!range.isEmpty) {
       const explainAction = new vscode.CodeAction(
-        '1С:Напарник: Объяснить выделенный код',
+        '1С:Кент: Объяснить выделенный код',
         vscode.CodeActionKind.Refactor,
       );
       explainAction.command = {
-        command: 'naparnik.explainCode',
-        title: '1С:Напарник: Объяснить код',
+        command: 'mate1c.explainCode',
+        title: '1С:Кент: Объяснить код',
       };
       actions.push(explainAction);
 
       const reviewAction = new vscode.CodeAction(
-        '1С:Напарник: Провести код-ревью выделения',
+        '1С:Кент: Провести код-ревью выделения',
         vscode.CodeActionKind.Refactor,
       );
       reviewAction.command = {
-        command: 'naparnik.codeReview',
-        title: '1С:Напарник: Провести код-ревью',
+        command: 'mate1c.codeReview',
+        title: '1С:Кент: Провести код-ревью',
       };
       actions.push(reviewAction);
     }

@@ -3,7 +3,7 @@ import { ChatController } from './chatController';
 import { WebviewToHostMessage } from './protocol';
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
-  public static readonly viewType = 'naparnik.chatView';
+  public static readonly viewType = 'mate1c.chatView';
   private view: vscode.WebviewView | undefined;
 
   constructor(
@@ -45,7 +45,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     if (this.view) {
       this.view.show?.(true);
     } else {
-      await vscode.commands.executeCommand('naparnik.chatView.focus');
+      await vscode.commands.executeCommand('mate1c.chatView.focus');
     }
   }
 
@@ -65,7 +65,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="${styleUri}" rel="stylesheet" />
-  <title>1С:Напарник</title>
+  <title>1С:Кент</title>
 </head>
 <body>
   <div id="app"></div>

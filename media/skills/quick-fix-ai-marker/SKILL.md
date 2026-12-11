@@ -1,6 +1,6 @@
 ---
 name: quick-fix-ai-marker
-description: Применяет исправление по AI-маркеру 1С:Напарника (из фонового анализа) через edit_file и снимает маркер.
+description: Применяет исправление по AI-маркеру 1С:Кента (из фонового анализа) через edit_file и снимает маркер.
 allowed-tools: read_file edit_file delete_markers 1c_get_object
 ---
 

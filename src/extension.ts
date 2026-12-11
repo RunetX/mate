@@ -173,27 +173,27 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.languages.registerInlineCompletionItemProvider(bslSelector, inlineProvider),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('naparnik.budgetRefreshMinutes')) {
+      if (e.affectsConfiguration('mate1c.budgetRefreshMinutes')) {
         budgetStatusBar.restartTimer();
       }
-      if (e.affectsConfiguration('naparnik.apiBaseUrl')) {
+      if (e.affectsConfiguration('mate1c.apiBaseUrl')) {
         void budgetStatusBar.refresh();
       }
       if (
-        e.affectsConfiguration('naparnik.apiMode') ||
-        e.affectsConfiguration('naparnik.apiBaseUrl')
+        e.affectsConfiguration('mate1c.apiMode') ||
+        e.affectsConfiguration('mate1c.apiBaseUrl')
       ) {
         void chatController.refreshConversations();
       }
       if (
-        e.affectsConfiguration('naparnik.toolApprovalMode') ||
-        e.affectsConfiguration('naparnik.autoApproveAllTools') ||
-        e.affectsConfiguration('naparnik.autoApproveReadOnlyTools')
+        e.affectsConfiguration('mate1c.toolApprovalMode') ||
+        e.affectsConfiguration('mate1c.autoApproveAllTools') ||
+        e.affectsConfiguration('mate1c.autoApproveReadOnlyTools')
       ) {
         chatController.syncConfig();
       }
     }),
-    vscode.commands.registerCommand('naparnik.setApiKey', async () => {
+    vscode.commands.registerCommand('mate1c.setApiKey', async () => {
       const ok = await tokenManager.promptForToken(async () => {
         await client.getBudget();
       });
@@ -201,57 +201,57 @@ export function activate(context: vscode.ExtensionContext): void {
         await budgetStatusBar.refresh();
       }
     }),
-    vscode.commands.registerCommand('naparnik.clearApiKey', async () => {
+    vscode.commands.registerCommand('mate1c.clearApiKey', async () => {
       await tokenManager.clearToken();
-      vscode.window.showInformationMessage('API-ключ 1С:Напарник удалён.');
+      vscode.window.showInformationMessage('API-ключ 1С:Кент удалён.');
     }),
-    vscode.commands.registerCommand('naparnik.openChat', async () => {
+    vscode.commands.registerCommand('mate1c.openChat', async () => {
       await chatViewProvider.reveal();
     }),
-    vscode.commands.registerCommand('naparnik.newConversation', async () => {
+    vscode.commands.registerCommand('mate1c.newConversation', async () => {
       await chatViewProvider.reveal();
       chatController.startNewConversation();
     }),
-    vscode.commands.registerCommand('naparnik.refreshBudget', async () => {
+    vscode.commands.registerCommand('mate1c.refreshBudget', async () => {
       const budget = await budgetStatusBar.refresh();
       if (budget) {
         vscode.window.showInformationMessage(
-          `1С:Напарник — 5ч: ${budget.limits.sliding_5h.used_percent.toFixed(1)}%, неделя: ${budget.limits.weekly.used_percent.toFixed(1)}%`,
+          `1С:Кент — 5ч: ${budget.limits.sliding_5h.used_percent.toFixed(1)}%, неделя: ${budget.limits.weekly.used_percent.toFixed(1)}%`,
         );
       }
     }),
-    vscode.commands.registerCommand('naparnik.generateCode', () => codeCommands.generateCode()),
-    vscode.commands.registerCommand('naparnik.generateDocComment', () =>
+    vscode.commands.registerCommand('mate1c.generateCode', () => codeCommands.generateCode()),
+    vscode.commands.registerCommand('mate1c.generateDocComment', () =>
       codeCommands.generateDocComment(),
     ),
-    vscode.commands.registerCommand('naparnik.codeReview', () => codeCommands.codeReview()),
-    vscode.commands.registerCommand('naparnik.explainCode', () => codeCommands.explainCode()),
-    vscode.commands.registerCommand('naparnik.refactorCode', () => codeCommands.refactorCode()),
-    vscode.commands.registerCommand('naparnik.triggerInlineCompletion', () =>
+    vscode.commands.registerCommand('mate1c.codeReview', () => codeCommands.codeReview()),
+    vscode.commands.registerCommand('mate1c.explainCode', () => codeCommands.explainCode()),
+    vscode.commands.registerCommand('mate1c.refactorCode', () => codeCommands.refactorCode()),
+    vscode.commands.registerCommand('mate1c.triggerInlineCompletion', () =>
       inlineProvider.triggerManual(),
     ),
-    vscode.commands.registerCommand('naparnik.runSkill', () => skillCommands.runSkillPicker()),
+    vscode.commands.registerCommand('mate1c.runSkill', () => skillCommands.runSkillPicker()),
     vscode.commands.registerCommand(
-      'naparnik.gitGenerateCommitMessage',
+      'mate1c.gitGenerateCommitMessage',
       (scm?: vscode.SourceControl) => skillCommands.generateCommitMessage(scm),
     ),
-    vscode.commands.registerCommand('naparnik.gitReviewChanges', () =>
+    vscode.commands.registerCommand('mate1c.gitReviewChanges', () =>
       skillCommands.reviewGitChanges(),
     ),
-    vscode.commands.registerCommand('naparnik.gitSecretsScan', () =>
+    vscode.commands.registerCommand('mate1c.gitSecretsScan', () =>
       skillCommands.scanGitSecrets(),
     ),
-    vscode.commands.registerCommand('naparnik.gitImpactAnalysis', () =>
+    vscode.commands.registerCommand('mate1c.gitImpactAnalysis', () =>
       skillCommands.analyzeGitImpact(),
     ),
-    vscode.commands.registerCommand('naparnik.gitBlameExplain', () =>
+    vscode.commands.registerCommand('mate1c.gitBlameExplain', () =>
       skillCommands.explainGitBlame(),
     ),
     vscode.commands.registerCommand(
-      'naparnik.gitCheckCommitMessage',
+      'mate1c.gitCheckCommitMessage',
       (scm?: vscode.SourceControl) => skillCommands.checkCommitMessage(scm),
     ),
-    vscode.commands.registerCommand('naparnik.reviewRecentChanges', async () => {
+    vscode.commands.registerCommand('mate1c.reviewRecentChanges', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
         vscode.window.showInformationMessage('Откройте файл для AI-анализа последних изменений.');
@@ -259,49 +259,49 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       await backgroundReview.reviewDocument(editor.document);
     }),
-    vscode.commands.registerCommand('naparnik.clearAiMarkers', () => {
+    vscode.commands.registerCommand('mate1c.clearAiMarkers', () => {
       aiMarkers.clearAll();
-      vscode.window.showInformationMessage('Все AI-маркеры 1С:Напарника очищены.');
+      vscode.window.showInformationMessage('Все AI-маркеры 1С:Кента очищены.');
     }),
-    vscode.commands.registerCommand('naparnik.triageProblems', () =>
+    vscode.commands.registerCommand('mate1c.triageProblems', () =>
       skillCommands.triageProblems(),
     ),
-    vscode.commands.registerCommand('naparnik.explain1CObject', () =>
+    vscode.commands.registerCommand('mate1c.explain1CObject', () =>
       skillCommands.explain1CObject(),
     ),
     vscode.commands.registerCommand(
-      'naparnik.explainDiagnostic',
+      'mate1c.explainDiagnostic',
       (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
         skillCommands.explainDiagnostic(uri, diagnostic),
     ),
     vscode.commands.registerCommand(
-      'naparnik.quickFixDiagnostic',
+      'mate1c.quickFixDiagnostic',
       (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
         skillCommands.quickFixDiagnostic(uri, diagnostic),
     ),
     vscode.commands.registerCommand(
-      'naparnik.dismissAiMarker',
+      'mate1c.dismissAiMarker',
       (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
         skillCommands.dismissAiMarker(uri, diagnostic),
     ),
-    vscode.commands.registerCommand('naparnik.explainConsoleOutput', () =>
+    vscode.commands.registerCommand('mate1c.explainConsoleOutput', () =>
       skillCommands.explainConsoleOutput(),
     ),
-    vscode.commands.registerCommand('naparnik.explainDebugStackFrame', () =>
+    vscode.commands.registerCommand('mate1c.explainDebugStackFrame', () =>
       skillCommands.explainDebugStackFrame(),
     ),
-    vscode.commands.registerCommand('naparnik.textRefine', () =>
+    vscode.commands.registerCommand('mate1c.textRefine', () =>
       skillCommands.refineSelectedText(),
     ),
-    vscode.commands.registerCommand('naparnik.openWorkmateRules', () =>
+    vscode.commands.registerCommand('mate1c.openWorkmateRules', () =>
       chatController.openWorkmateRules(),
     ),
-    vscode.commands.registerCommand('naparnik.addSelectionToChat', async () => {
+    vscode.commands.registerCommand('mate1c.addSelectionToChat', async () => {
       await chatViewProvider.reveal();
       await chatController.addSelectionToChat();
     }),
     vscode.commands.registerCommand(
-      'naparnik.addFilesToChat',
+      'mate1c.addFilesToChat',
       async (uri?: vscode.Uri, selectedUris?: vscode.Uri[]) => {
         const list =
           selectedUris && selectedUris.length > 0 ? selectedUris : uri ? [uri] : [];
@@ -312,7 +312,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await chatController.addFilesToChat(list);
       },
     ),
-    vscode.commands.registerCommand('naparnik.rollbackLastEdit', async () => {
+    vscode.commands.registerCommand('mate1c.rollbackLastEdit', async () => {
       const pending = rollbackStack.peek();
       if (!pending) {
         vscode.window.showInformationMessage('Нет применённых AI-правок для отката.');

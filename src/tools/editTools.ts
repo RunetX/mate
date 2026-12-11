@@ -51,7 +51,7 @@ async function applyFullFileWrite(
       targetUri,
       originalContent,
       proposedContent,
-      title: `1С:Напарник — ${description} (${relPath})`,
+      title: `1С:Кент — ${description} (${relPath})`,
       applyLabel: fileExists ? 'Применить изменения' : 'Создать файл',
     });
 
@@ -177,7 +177,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
           targetUri,
           originalContent,
           proposedContent: replaceResult.newContent,
-          title: `1С:Напарник — ${description} (${relPath})`,
+          title: `1С:Кент — ${description} (${relPath})`,
           applyLabel: 'Применить правку',
         });
 
@@ -330,7 +330,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
 
       if (!ctx.autoApprove) {
         const choice = await vscode.window.showWarningMessage(
-          `1С:Напарник запрашивает удаление файла "${relPath}" (${description}).`,
+          `1С:Кент запрашивает удаление файла "${relPath}" (${description}).`,
           { modal: true },
           'Удалить файл',
         );

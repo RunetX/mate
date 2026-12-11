@@ -1,8 +1,8 @@
 {
-  "name": "1c-naparnik",
-  "displayName": "1С:Напарник",
-  "description": "AI-помощник для разработки на языке 1С (BSL / OneScript) на базе публичного API code.1c.ai",
-  "version": "0.2.4",
+  "name": "1c-mate",
+  "displayName": "1С:Кент",
+  "description": "1C:Mate (1С:Кент) — AI-помощник для разработки на языке 1С (BSL / OneScript) в VS Code (API code.1c.ai)",
+  "version": "0.3.0",
   "publisher": "mate-1c",
   "icon": "media/logo.png",
   "repository": {
@@ -22,7 +22,9 @@
     "1c",
     "bsl",
     "onescript",
-    "naparnik",
+    "mate",
+    "1c-mate",
+    "kent",
     "ai",
     "assistant",
     "edt"
@@ -42,283 +44,283 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "naparnik",
-          "title": "1С:Напарник",
+          "id": "mate1c",
+          "title": "1С:Кент",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "naparnik": [
+      "mate1c": [
         {
           "type": "webview",
-          "id": "naparnik.chatView",
+          "id": "mate1c.chatView",
           "name": "Чат"
         }
       ]
     },
     "commands": [
       {
-        "command": "naparnik.setApiKey",
+        "command": "mate1c.setApiKey",
         "title": "Задать API-ключ",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(key)"
       },
       {
-        "command": "naparnik.clearApiKey",
+        "command": "mate1c.clearApiKey",
         "title": "Удалить API-ключ",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.openChat",
+        "command": "mate1c.openChat",
         "title": "Открыть чат",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(comment-discussion)"
       },
       {
-        "command": "naparnik.newConversation",
+        "command": "mate1c.newConversation",
         "title": "Новый диалог",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(add)"
       },
       {
-        "command": "naparnik.refreshBudget",
+        "command": "mate1c.refreshBudget",
         "title": "Обновить статус лимитов",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(refresh)"
       },
       {
-        "command": "naparnik.generateCode",
+        "command": "mate1c.generateCode",
         "title": "Сгенерировать код по описанию",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.generateDocComment",
+        "command": "mate1c.generateDocComment",
         "title": "Создать документирующий комментарий",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.codeReview",
+        "command": "mate1c.codeReview",
         "title": "Провести код-ревью",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.explainCode",
+        "command": "mate1c.explainCode",
         "title": "Объяснить код",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.refactorCode",
+        "command": "mate1c.refactorCode",
         "title": "Изменить / исправить код по инструкции",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.triggerInlineCompletion",
+        "command": "mate1c.triggerInlineCompletion",
         "title": "Предложить автодополнение кода",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.rollbackLastEdit",
+        "command": "mate1c.rollbackLastEdit",
         "title": "Откатить последнюю AI-правку",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(discard)"
       },
       {
-        "command": "naparnik.runSkill",
+        "command": "mate1c.runSkill",
         "title": "Запустить навык (SKILL.md)...",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(book)"
       },
       {
-        "command": "naparnik.gitGenerateCommitMessage",
+        "command": "mate1c.gitGenerateCommitMessage",
         "title": "Git: сгенерировать сообщение коммита",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(sparkle)"
       },
       {
-        "command": "naparnik.gitReviewChanges",
+        "command": "mate1c.gitReviewChanges",
         "title": "Git: провести ревью изменений",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(checklist)"
       },
       {
-        "command": "naparnik.gitSecretsScan",
+        "command": "mate1c.gitSecretsScan",
         "title": "Git: проверить staged-изменения на секреты",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(shield)"
       },
       {
-        "command": "naparnik.gitImpactAnalysis",
+        "command": "mate1c.gitImpactAnalysis",
         "title": "Git: анализ влияния коммита (Impact Analysis)",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.gitBlameExplain",
+        "command": "mate1c.gitBlameExplain",
         "title": "Git: объяснить историю строк (Blame)",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.gitCheckCommitMessage",
+        "command": "mate1c.gitCheckCommitMessage",
         "title": "Git: проверить черновик сообщения коммита",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.reviewRecentChanges",
+        "command": "mate1c.reviewRecentChanges",
         "title": "Проверить последние изменения (AI-маркеры)",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(search-fuzzy)"
       },
       {
-        "command": "naparnik.clearAiMarkers",
+        "command": "mate1c.clearAiMarkers",
         "title": "Очистить все AI-маркеры",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.triageProblems",
+        "command": "mate1c.triageProblems",
         "title": "Приоритизировать проблемы проекта (Triage)",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.explain1CObject",
+        "command": "mate1c.explain1CObject",
         "title": "Объяснить объект конфигурации 1С...",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.explainConsoleOutput",
+        "command": "mate1c.explainConsoleOutput",
         "title": "Объяснить вывод консоли / лог ошибки",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.explainDebugStackFrame",
+        "command": "mate1c.explainDebugStackFrame",
         "title": "Объяснить текущий стек отладчика",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.textRefine",
+        "command": "mate1c.textRefine",
         "title": "Улучшить / исправить выделенный текст...",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.openWorkmateRules",
+        "command": "mate1c.openWorkmateRules",
         "title": "Открыть / создать правила WORKMATE.md",
-        "category": "1С:Напарник",
+        "category": "1С:Кент",
         "icon": "$(law)"
       },
       {
-        "command": "naparnik.addSelectionToChat",
+        "command": "mate1c.addSelectionToChat",
         "title": "Добавить выделенный код в чат",
-        "category": "1С:Напарник"
+        "category": "1С:Кент"
       },
       {
-        "command": "naparnik.addFilesToChat",
-        "title": "Добавить файл(ы) в чат 1С:Напарник",
-        "category": "1С:Напарник"
+        "command": "mate1c.addFilesToChat",
+        "title": "Добавить файл(ы) в чат 1С:Кент",
+        "category": "1С:Кент"
       }
     ],
     "submenus": [
       {
-        "id": "naparnik.editorMenu",
-        "label": "1С:Напарник"
+        "id": "mate1c.editorMenu",
+        "label": "1С:Кент"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "naparnik.newConversation",
-          "when": "view == naparnik.chatView",
+          "command": "mate1c.newConversation",
+          "when": "view == mate1c.chatView",
           "group": "navigation"
         },
         {
-          "command": "naparnik.setApiKey",
-          "when": "view == naparnik.chatView",
+          "command": "mate1c.setApiKey",
+          "when": "view == mate1c.chatView",
           "group": "navigation"
         }
       ],
       "scm/title": [
         {
-          "command": "naparnik.gitGenerateCommitMessage",
+          "command": "mate1c.gitGenerateCommitMessage",
           "when": "scmProvider == git",
           "group": "navigation@1"
         },
         {
-          "command": "naparnik.gitReviewChanges",
+          "command": "mate1c.gitReviewChanges",
           "when": "scmProvider == git",
           "group": "navigation@2"
         }
       ],
       "explorer/context": [
         {
-          "command": "naparnik.addFilesToChat",
+          "command": "mate1c.addFilesToChat",
           "group": "navigation@100"
         }
       ],
       "editor/context": [
         {
-          "submenu": "naparnik.editorMenu",
+          "submenu": "mate1c.editorMenu",
           "group": "navigation@100"
         }
       ],
-      "naparnik.editorMenu": [
+      "mate1c.editorMenu": [
         {
-          "command": "naparnik.generateCode",
+          "command": "mate1c.generateCode",
           "group": "1_generate@1"
         },
         {
-          "command": "naparnik.generateDocComment",
+          "command": "mate1c.generateDocComment",
           "group": "1_generate@2"
         },
         {
-          "command": "naparnik.refactorCode",
+          "command": "mate1c.refactorCode",
           "group": "2_modify@1"
         },
         {
-          "command": "naparnik.textRefine",
+          "command": "mate1c.textRefine",
           "group": "2_modify@2"
         },
         {
-          "command": "naparnik.codeReview",
+          "command": "mate1c.codeReview",
           "group": "3_analyze@1"
         },
         {
-          "command": "naparnik.explainCode",
+          "command": "mate1c.explainCode",
           "group": "3_analyze@2"
         },
         {
-          "command": "naparnik.gitBlameExplain",
+          "command": "mate1c.gitBlameExplain",
           "group": "3_analyze@3"
         },
         {
-          "command": "naparnik.addSelectionToChat",
+          "command": "mate1c.addSelectionToChat",
           "group": "4_chat@1"
         },
         {
-          "command": "naparnik.triggerInlineCompletion",
+          "command": "mate1c.triggerInlineCompletion",
           "group": "5_inline@1"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "naparnik.triggerInlineCompletion",
+        "command": "mate1c.triggerInlineCompletion",
         "key": "alt+\\",
         "when": "editorTextFocus"
       },
       {
-        "command": "naparnik.refactorCode",
+        "command": "mate1c.refactorCode",
         "key": "ctrl+shift+i",
         "mac": "cmd+shift+i",
         "when": "editorTextFocus && (editorLangId == bsl || editorLangId == os)"
       }
     ],
     "configuration": {
-      "title": "1С:Напарник",
+      "title": "1С:Кент",
       "properties": {
-        "naparnik.apiBaseUrl": {
+        "mate1c.apiBaseUrl": {
           "type": "string",
           "default": "https://code.1c.ai",
-          "description": "Базовый URL API 1С:Напарник."
+          "description": "Базовый URL API 1С:Кент."
         },
-        "naparnik.apiMode": {
+        "mate1c.apiMode": {
           "type": "string",
           "enum": [
             "auto",
@@ -331,9 +333,9 @@
             "Только публичный API (/public/v1) — изолированные диалоги Public API"
           ],
           "default": "auto",
-          "description": "Режим работы с историей и диалогами 1С:Напарник."
+          "description": "Режим работы с историей и диалогами 1С:Кент."
         },
-        "naparnik.uiLanguage": {
+        "mate1c.uiLanguage": {
           "type": "string",
           "enum": [
             "ru",
@@ -342,7 +344,7 @@
           "default": "ru",
           "description": "Язык ответов ассистента (ui_language)."
         },
-        "naparnik.scriptLanguage": {
+        "mate1c.scriptLanguage": {
           "type": "string",
           "enum": [
             "ru",
@@ -351,17 +353,17 @@
           "default": "ru",
           "description": "Язык комментариев и ключевых слов кода 1С (script_language)."
         },
-        "naparnik.programmingLanguage": {
+        "mate1c.programmingLanguage": {
           "type": "string",
           "default": "1c",
           "description": "Основной язык программирования для новых диалогов (programming_language)."
         },
-        "naparnik.enableTools": {
+        "mate1c.enableTools": {
           "type": "boolean",
           "default": true,
           "description": "Разрешить ассистенту вызывать агентские инструменты рабочего пространства (чтение файлов, поиск, диагностики, метаданные 1С, правки)."
         },
-        "naparnik.toolApprovalMode": {
+        "mate1c.toolApprovalMode": {
           "type": "string",
           "enum": [
             "confirm",
@@ -376,19 +378,19 @@
             "Разрешать только чтение — автоматически выполнять чтение, блокировать изменяющие действия"
           ],
           "default": "changes",
-          "description": "Режим подтверждения действий 1С:Напарника (как в 1C:EDT)."
+          "description": "Режим подтверждения действий 1С:Кента (как в 1C:EDT)."
         },
-        "naparnik.autoApproveReadOnlyTools": {
+        "mate1c.autoApproveReadOnlyTools": {
           "type": "boolean",
           "default": true,
           "description": "Автоматически выполнять безопасные инструменты только для чтения (read_file, list_files, search_text, get_diagnostics, get_1c_metadata) без запроса подтверждения."
         },
-        "naparnik.autoApproveAllTools": {
+        "mate1c.autoApproveAllTools": {
           "type": "boolean",
           "default": false,
           "description": "Авто-режим без подтверждений: автоматически выполнять все инструменты (включая правки файлов, метаданных, Git и серверные инструменты) без запроса подтверждения. Изменения файлов всё равно сохраняются в стеке отката."
         },
-        "naparnik.inlineCompletion.mode": {
+        "mate1c.inlineCompletion.mode": {
           "type": "string",
           "enum": [
             "manual",
@@ -403,21 +405,21 @@
           "default": "manual",
           "description": "Режим inline-автодополнения (ghost text) для файлов .bsl и .os."
         },
-        "naparnik.inlineCompletion.debounceMs": {
+        "mate1c.inlineCompletion.debounceMs": {
           "type": "number",
           "default": 600,
           "minimum": 200,
           "maximum": 3000,
           "description": "Задержка (мс) перед запросом автодополнения в автоматическом режиме."
         },
-        "naparnik.budgetRefreshMinutes": {
+        "mate1c.budgetRefreshMinutes": {
           "type": "number",
           "default": 5,
           "minimum": 1,
           "maximum": 60,
           "description": "Интервал (в минутах) автоматического обновления индикатора лимитов в Status Bar."
         },
-        "naparnik.readOnlyPaths": {
+        "mate1c.readOnlyPaths": {
           "type": "array",
           "items": {
             "type": "string"
@@ -425,7 +427,7 @@
           "default": [],
           "description": "Список относительных путей или glob-шаблонов (например, 'src/CommonModules/БСП/**'), защищённых от записи, редактирования и удаления агентом."
         },
-        "naparnik.backgroundReview.mode": {
+        "mate1c.backgroundReview.mode": {
           "type": "string",
           "enum": [
             "manual",
@@ -440,7 +442,7 @@
           "default": "manual",
           "description": "Режим фонового AI-анализа последних изменений с выводом маркеров в панель «Проблемы»."
         },
-        "naparnik.chat.maxAutoContinues": {
+        "mate1c.chat.maxAutoContinues": {
           "type": "number",
           "default": 2,
           "minimum": 0,

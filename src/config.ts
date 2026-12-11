@@ -23,7 +23,7 @@ export interface NaparnikConfig {
 }
 
 export function getConfig(): NaparnikConfig {
-  const cfg = vscode.workspace.getConfiguration('naparnik');
+  const cfg = vscode.workspace.getConfiguration('mate1c');
   const apiModeRaw = cfg.get<string>('apiMode', 'auto');
   const uiLang = cfg.get<string>('uiLanguage', 'ru');
   const scriptLang = cfg.get<string>('scriptLanguage', 'ru');

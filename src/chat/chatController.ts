@@ -140,7 +140,7 @@ export class ChatController {
       this.chatAutoApproved = false;
     }
     try {
-      const cfg = vscode.workspace.getConfiguration('naparnik');
+      const cfg = vscode.workspace.getConfiguration('mate1c');
       await cfg.update('toolApprovalMode', mode, vscode.ConfigurationTarget.Global);
       await cfg.update('autoApproveAllTools', mode === 'auto', vscode.ConfigurationTarget.Global);
     } catch {
@@ -261,7 +261,7 @@ export class ChatController {
         await this.initialize();
         break;
       case 'setApiKey':
-        await vscode.commands.executeCommand('naparnik.setApiKey');
+        await vscode.commands.executeCommand('mate1c.setApiKey');
         break;
       case 'newConversation':
         this.startNewConversation();
@@ -501,7 +501,7 @@ export class ChatController {
       (this.activeConversationId === uuid ? this.activeTitle : '') ??
       '';
     const next = await vscode.window.showInputBox({
-      title: '1С:Напарник — Переименовать диалог',
+      title: '1С:Кент — Переименовать диалог',
       prompt: 'Введите новое название диалога',
       value: current,
       ignoreFocusOut: true,
@@ -538,7 +538,7 @@ export class ChatController {
     }
     if (!loaded.files.some((f) => f.scope === 'global')) {
       items.push({
-        label: '+ Создать глобальный ~/.naparnik/WORKMATE.md',
+        label: '+ Создать глобальный ~/.mate/WORKMATE.md',
         description: getDefaultGlobalRulesPath(),
         targetPath: getDefaultGlobalRulesPath(),
         create: true,
@@ -546,7 +546,7 @@ export class ChatController {
     }
 
     const picked = await vscode.window.showQuickPick(items, {
-      title: '1С:Напарник — Правила WORKMATE.md',
+      title: '1С:Кент — Правила WORKMATE.md',
       placeHolder: 'Выберите существующий файл правил или создайте новый',
     });
     if (!picked) {
@@ -556,7 +556,7 @@ export class ChatController {
     if (picked.create) {
       await fs.mkdir(path.dirname(picked.targetPath), { recursive: true });
       const template = [
-        '# Правила 1С:Напарник (WORKMATE.md)',
+        '# Правила 1С:Кент (WORKMATE.md)',
         '',
         'Эти правила автоматически передаются ассистенту в начале каждого нового диалога.',
         '',
@@ -873,7 +873,7 @@ export class ChatController {
 
     if (!(await this.tokenManager.hasToken())) {
       this.hasToken = false;
-      this.error = 'Сначала задайте API-ключ 1С:Напарник.';
+      this.error = 'Сначала задайте API-ключ 1С:Кент.';
       this.emitState();
       return;
     }
@@ -1533,7 +1533,7 @@ export class ChatController {
       entry.previousContent ?? '',
       entry.newContent ?? '',
       fileName,
-      `1С:Напарник — ${entry.description} (${entry.relativePath})`,
+      `1С:Кент — ${entry.description} (${entry.relativePath})`,
     );
   }
 
@@ -1612,7 +1612,7 @@ export class ChatController {
         original,
         code,
         fileName,
-        `1С:Напарник — Сравнение с ${fileName}`,
+        `1С:Кент — Сравнение с ${fileName}`,
       );
     }
   }

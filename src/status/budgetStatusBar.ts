@@ -51,23 +51,23 @@ export class BudgetStatusBar implements vscode.Disposable {
 
   public async refresh(): Promise<BudgetResponse | undefined> {
     if (!(await this.tokenManager.hasToken())) {
-      this.item.text = '$(sparkle) 1С:Напарник: нет ключа';
-      this.item.tooltip = 'Нажмите, чтобы задать API-ключ 1С:Напарник';
-      this.item.command = 'naparnik.setApiKey';
+      this.item.text = '$(sparkle) 1С:Кент: нет ключа';
+      this.item.tooltip = 'Нажмите, чтобы задать API-ключ 1С:Кент';
+      this.item.command = 'mate1c.setApiKey';
       this.item.backgroundColor = undefined;
       return undefined;
     }
 
-    this.item.command = 'naparnik.refreshBudget';
+    this.item.command = 'mate1c.refreshBudget';
     try {
       const budget = await this.client.getBudget();
       const p5h = Math.round(budget.limits.sliding_5h.used_percent);
       const pWeek = Math.round(budget.limits.weekly.used_percent);
 
-      this.item.text = `$(sparkle) Напарник: 5ч ${p5h}% | нед ${pWeek}%`;
+      this.item.text = `$(sparkle) 1С:Кент: 5ч ${p5h}% | нед ${pWeek}%`;
       this.item.tooltip = new vscode.MarkdownString(
         [
-          '**1С:Напарник — Лимиты использования**',
+          '**1С:Кент — Лимиты использования**',
           '',
           `- **5-часовое окно:** ${budget.limits.sliding_5h.used_percent.toFixed(1)}% (сброс: ${formatResetTime(budget.limits.sliding_5h.resets_at)})`,
           `- **Недельный лимит:** ${budget.limits.weekly.used_percent.toFixed(1)}% (сброс: ${formatResetTime(budget.limits.weekly.resets_at)})`,
@@ -85,12 +85,12 @@ export class BudgetStatusBar implements vscode.Disposable {
       return budget;
     } catch (err) {
       if (err instanceof NaparnikApiError && err.statusCode === 401) {
-        this.item.text = '$(warning) 1С:Напарник: неверный ключ';
+        this.item.text = '$(warning) 1С:Кент: неверный ключ';
         this.item.tooltip = err.message;
-        this.item.command = 'naparnik.setApiKey';
+        this.item.command = 'mate1c.setApiKey';
         this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
       } else {
-        this.item.text = '$(sparkle) Напарник: ошибка сети';
+        this.item.text = '$(sparkle) 1С:Кент: ошибка сети';
         this.item.tooltip = err instanceof Error ? err.message : String(err);
         this.item.backgroundColor = undefined;
       }

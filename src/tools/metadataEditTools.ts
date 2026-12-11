@@ -129,7 +129,7 @@ export function createMetadataEditTools(deps: EditToolsDeps): RegisteredTool[] {
           targetUri,
           originalContent: plan.originalContent,
           proposedContent: plan.proposedContent,
-          title: `1С:Напарник — ${plan.summary} (${plan.targetRelativePath})`,
+          title: `1С:Кент — ${plan.summary} (${plan.targetRelativePath})`,
           applyLabel: plan.existedBefore ? 'Применить изменение метаданных' : 'Создать модуль',
         });
 

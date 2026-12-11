@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-const DIFF_SCHEME = 'naparnik-diff';
+const DIFF_SCHEME = 'mate1c-diff';
 
 class DiffContentProvider implements vscode.TextDocumentContentProvider {
   private readonly contents = new Map<string, string>();

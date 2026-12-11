@@ -37,7 +37,7 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource): Promise<
 
 /**
  * Loads built-in skills from `<extension>/media/skills/` and optional project overrides
- * from `<workspaceRoot>/.naparnik/skills/`.
+ * from `<workspaceRoot>/.mate/skills/` (with backward-compatible fallback to `.naparnik/skills/`).
  */
 export class SkillRegistry {
   constructor(private readonly builtinSkillsDir: string) {}
@@ -51,10 +51,15 @@ export class SkillRegistry {
     }
 
     if (workspaceRoot) {
-      const workspaceDir = path.join(workspaceRoot, '.naparnik', 'skills');
-      const custom = await loadSkillsFromDir(workspaceDir, 'workspace');
-      for (const skill of custom) {
-        map.set(skill.name, skill);
+      for (const relDir of [
+        path.join('.naparnik', 'skills'),
+        path.join('.mate', 'skills'),
+      ]) {
+        const workspaceDir = path.join(workspaceRoot, relDir);
+        const custom = await loadSkillsFromDir(workspaceDir, 'workspace');
+        for (const skill of custom) {
+          map.set(skill.name, skill);
+        }
       }
     }
 

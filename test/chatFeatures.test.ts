@@ -13,7 +13,7 @@ describe('WORKMATE.md hierarchical rules loader', () => {
     try {
       const fakeHome = path.join(tmpDir, 'home');
       const ws = path.join(tmpDir, 'project');
-      await fs.mkdir(path.join(fakeHome, '.naparnik'), { recursive: true });
+      await fs.mkdir(path.join(fakeHome, '.mate'), { recursive: true });
       await fs.mkdir(ws, { recursive: true });
 
       const empty = await loadWorkmateRules(ws, fakeHome);
@@ -21,7 +21,7 @@ describe('WORKMATE.md hierarchical rules loader', () => {
       expect(empty.combinedPromptBlock).toBe('');
 
       await fs.writeFile(
-        path.join(fakeHome, '.naparnik', 'WORKMATE.md'),
+        path.join(fakeHome, '.mate', 'WORKMATE.md'),
         '- Всегда пиши комментарии на русском.',
         'utf8',
       );
