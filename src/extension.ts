@@ -185,6 +185,9 @@ export function activate(context: vscode.ExtensionContext): void {
       ) {
         void chatController.refreshConversations();
       }
+      if (e.affectsConfiguration('naparnik.autoApproveAllTools')) {
+        chatController.syncConfig();
+      }
     }),
     vscode.commands.registerCommand('naparnik.setApiKey', async () => {
       const ok = await tokenManager.promptForToken(async () => {

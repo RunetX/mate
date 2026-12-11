@@ -26,6 +26,8 @@ let state: ChatStateSnapshot = {
   activeTitle: null,
   messages: [],
   isStreaming: false,
+  activityStatus: null,
+  autoApproveAll: false,
   toolProgress: null,
   contextTokens: null,
   error: null,
@@ -109,6 +111,7 @@ function buildShell(): void {
 
       <main id="messages" class="messages"></main>
 
+      <div id="activity-bar" class="activity-bar hidden"></div>
       <div id="approval-box" class="approval-box hidden"></div>
       <div id="error-box" class="error-box hidden"></div>
 
@@ -121,6 +124,13 @@ function buildShell(): void {
           <button type="button" class="chip-btn" data-attach="diagnostics" title="Прикрепить ошибки редактора">+ Ошибки</button>
           <button type="button" id="btn-at-file" class="chip-btn" title="Выбрать файл из проекта">@ Файл</button>
           <button type="button" id="btn-slash-skill" class="chip-btn" title="Запустить навык SKILL.md">/ Навык</button>
+        </div>
+        <div class="composer-mode-bar">
+          <label class="auto-approve-toggle" id="auto-approve-label" title="Выполнять все действия и инструменты (включая правки файлов, Git и серверные инструменты) без запроса подтверждения. Правки файлов сохраняются в стеке отката.">
+            <input type="checkbox" id="chk-auto-approve" />
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span class="toggle-text">Без подтверждений</span>
+          </label>
         </div>
         <div id="attachments" class="attachments"></div>
         <div class="input-row">
@@ -178,6 +188,11 @@ function buildShell(): void {
     slashOpen = !slashOpen;
     slashQuery = '';
     renderSlashPopup();
+  });
+
+  const autoApproveChk = document.getElementById('chk-auto-approve') as HTMLInputElement;
+  autoApproveChk.addEventListener('change', () => {
+    post({ type: 'setAutoApproveAll', enabled: autoApproveChk.checked });
   });
 
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
@@ -671,11 +686,13 @@ function renderToolCard(t: UiToolExecution): string {
     }
   }
 
+  const runningSpinner = t.status === 'running' ? `<span class="spinner spinner-xs" aria-hidden="true"></span>` : '';
+
   return `
     <details class="tool-card tool-status-${escapeHtml(t.status)}">
       <summary>
         <span class="tool-name">${escapeHtml(t.name)}${t.filePath ? ` · <span class="tool-file-label">${escapeHtml(t.filePath)}</span>` : ''}</span>
-        <span class="tool-badge">${escapeHtml(formatToolStatus(t.status))}</span>
+        <span class="tool-badge">${runningSpinner}${escapeHtml(formatToolStatus(t.status))}</span>
       </summary>
       ${actions.length > 0 ? `<div class="tool-card-actions">${actions.join('')}</div>` : ''}
       ${t.arguments ? `<pre class="tool-pre">${escapeHtml(t.arguments)}</pre>` : ''}
@@ -809,9 +826,10 @@ function renderMessages(): void {
       codeBlockRegistry.set(k, v);
     }
 
+    const isThinkingNow = Boolean(msg.streaming && msg.reasoningContent && !msg.content);
     const reasoningHtml = msg.reasoningContent
-      ? `<details class="reasoning-box">
-           <summary>Размышления</summary>
+      ? `<details class="reasoning-box ${isThinkingNow ? 'reasoning-active' : ''}"${isThinkingNow ? ' open' : ''}>
+           <summary>${isThinkingNow ? '<span class="spinner spinner-xs" aria-hidden="true"></span> Размышляет…' : 'Размышления'}</summary>
            <div class="reasoning-body">${escapeHtml(msg.reasoningContent).replace(/\n/g, '<br/>')}</div>
          </details>`
       : '';
@@ -835,10 +853,23 @@ function renderMessages(): void {
       }
     }
 
+    const streamingHeaderBadge = msg.streaming
+      ? `<span class="streaming-badge"><span class="spinner spinner-xs" aria-hidden="true"></span>${escapeHtml(isThinkingNow ? 'Размышляет…' : msg.content ? 'Готовит ответ…' : 'Думает…')}</span>`
+      : '';
+
+    const bodyInner = rendered.html
+      ? `${rendered.html}${msg.streaming ? '<span class="streaming-cursor" aria-hidden="true"></span>' : ''}`
+      : msg.streaming
+        ? `<div class="thinking-inline"><span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span><span>${escapeHtml(isThinkingNow ? 'Анализирует задачу…' : 'Готовит ответ…')}</span></div>`
+        : '';
+
     parts.push(`
       <div class="msg msg-assistant ${msg.streaming ? 'streaming' : ''}">
         <div class="msg-header">
-          <span class="msg-role">1С:Напарник</span>
+          <span class="msg-role-wrap">
+            <span class="msg-role">1С:Напарник</span>
+            ${streamingHeaderBadge}
+          </span>
           ${
             !msg.streaming && msg.content
               ? `<button type="button" class="msg-copy-btn" data-copy-msg="${escapeHtml(msg.id)}" title="Копировать ответ">Копировать</button>`
@@ -846,17 +877,38 @@ function renderMessages(): void {
           }
         </div>
         ${reasoningHtml}
-        <div class="msg-body">${rendered.html || (msg.streaming ? '<span class="typing">Генерация...</span>' : '')}</div>
+        <div class="msg-body">${bodyInner}</div>
         ${toolsHtml}
         ${footerActions.length > 0 ? `<div class="msg-footer-actions">${footerActions.join('')}</div>` : ''}
       </div>
     `);
   }
 
+  const lastMessage = state.messages[state.messages.length - 1];
+  const hasStreamingAssistantBubble = Boolean(
+    lastMessage && lastMessage.role === 'assistant' && lastMessage.streaming,
+  );
+
   if (state.toolProgress) {
     parts.push(`
       <div class="tool-progress">
-        Выполняется серверный инструмент: <code>${escapeHtml(state.toolProgress.name)}</code>...
+        <span class="spinner spinner-sm" aria-hidden="true"></span>
+        <span>Выполняется серверный инструмент: <code>${escapeHtml(state.toolProgress.name)}</code>…</span>
+      </div>
+    `);
+  } else if (state.isStreaming && !hasStreamingAssistantBubble && !state.pendingApproval) {
+    parts.push(`
+      <div class="msg msg-assistant thinking-card">
+        <div class="msg-header">
+          <span class="msg-role-wrap">
+            <span class="msg-role">1С:Напарник</span>
+          </span>
+        </div>
+        <div class="thinking-inline">
+          <span class="spinner spinner-sm" aria-hidden="true"></span>
+          <span>${escapeHtml(state.activityStatus || 'Думает…')}</span>
+          <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </div>
       </div>
     `);
   }
@@ -895,6 +947,24 @@ function renderAll(): void {
   } else {
     errorBox.classList.add('hidden');
   }
+
+  const activityBar = document.getElementById('activity-bar')!;
+  if (state.isStreaming && state.activityStatus) {
+    activityBar.classList.remove('hidden');
+    activityBar.innerHTML = `
+      <span class="spinner spinner-sm" aria-hidden="true"></span>
+      <span class="activity-text">${escapeHtml(state.activityStatus)}</span>
+      <span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    `;
+  } else {
+    activityBar.classList.add('hidden');
+    activityBar.innerHTML = '';
+  }
+
+  const autoApproveChk = document.getElementById('chk-auto-approve') as HTMLInputElement;
+  autoApproveChk.checked = state.autoApproveAll;
+  const autoApproveLabel = document.getElementById('auto-approve-label')!;
+  autoApproveLabel.classList.toggle('active', state.autoApproveAll);
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;
   sendBtn.textContent = state.isStreaming ? 'Стоп' : 'Отправить';

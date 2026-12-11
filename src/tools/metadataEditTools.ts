@@ -124,19 +124,21 @@ export function createMetadataEditTools(deps: EditToolsDeps): RegisteredTool[] {
       }
 
       const targetUri = vscode.Uri.file(plan.targetFullPath);
-      const approved = await deps.diffPreview.previewAndConfirm({
-        targetUri,
-        originalContent: plan.originalContent,
-        proposedContent: plan.proposedContent,
-        title: `1С:Напарник — ${plan.summary} (${plan.targetRelativePath})`,
-        applyLabel: plan.existedBefore ? 'Применить изменение метаданных' : 'Создать модуль',
-      });
+      if (!ctx.autoApprove) {
+        const approved = await deps.diffPreview.previewAndConfirm({
+          targetUri,
+          originalContent: plan.originalContent,
+          proposedContent: plan.proposedContent,
+          title: `1С:Напарник — ${plan.summary} (${plan.targetRelativePath})`,
+          applyLabel: plan.existedBefore ? 'Применить изменение метаданных' : 'Создать модуль',
+        });
 
-      if (!approved) {
-        return {
-          status: 'rejected',
-          content: `Пользователь отклонил изменение метаданных: ${plan.summary}.`,
-        };
+        if (!approved) {
+          return {
+            status: 'rejected',
+            content: `Пользователь отклонил изменение метаданных: ${plan.summary}.`,
+          };
+        }
       }
 
       await fs.mkdir(path.dirname(plan.targetFullPath), { recursive: true });

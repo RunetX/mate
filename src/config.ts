@@ -12,6 +12,7 @@ export interface NaparnikConfig {
   programmingLanguage: string;
   enableTools: boolean;
   autoApproveReadOnlyTools: boolean;
+  autoApproveAllTools: boolean;
   inlineCompletionMode: InlineCompletionMode;
   inlineCompletionDebounceMs: number;
   budgetRefreshMinutes: number;
@@ -36,6 +37,7 @@ export function getConfig(): NaparnikConfig {
     programmingLanguage: cfg.get<string>('programmingLanguage', '1c') || '1c',
     enableTools: cfg.get<boolean>('enableTools', true),
     autoApproveReadOnlyTools: cfg.get<boolean>('autoApproveReadOnlyTools', true),
+    autoApproveAllTools: cfg.get<boolean>('autoApproveAllTools', false),
     inlineCompletionMode:
       inlineMode === 'auto' || inlineMode === 'disabled' ? inlineMode : 'manual',
     inlineCompletionDebounceMs: Math.max(

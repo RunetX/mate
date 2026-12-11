@@ -2,7 +2,7 @@
   "name": "1c-naparnik",
   "displayName": "1С:Напарник",
   "description": "AI-помощник для разработки на языке 1С (BSL / OneScript) на базе публичного API code.1c.ai",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "mate-1c",
   "icon": "media/logo.png",
   "repository": {
@@ -365,6 +365,11 @@
           "type": "boolean",
           "default": true,
           "description": "Автоматически выполнять безопасные инструменты только для чтения (read_file, list_files, search_text, get_diagnostics, get_1c_metadata) без запроса подтверждения."
+        },
+        "naparnik.autoApproveAllTools": {
+          "type": "boolean",
+          "default": false,
+          "description": "Авто-режим без подтверждений: автоматически выполнять все инструменты (включая правки файлов, метаданных, Git и серверные инструменты) без запроса подтверждения. Изменения файлов всё равно сохраняются в стеке отката."
         },
         "naparnik.inlineCompletion.mode": {
           "type": "string",

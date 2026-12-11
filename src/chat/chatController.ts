@@ -62,6 +62,7 @@ export class ChatController {
   private lastMessageUuid: string | null = null;
   private messages: UiMessage[] = [];
   private isStreaming = false;
+  private autoApproveAll = false;
   private toolProgress: { toolCallId: string; name: string } | null = null;
   private contextTokens: ContextTokensResponse | null = null;
   private error: string | null = null;
@@ -88,6 +89,7 @@ export class ChatController {
       skillRegistry?: SkillRegistry;
     },
   ) {
+    this.autoApproveAll = getConfig().autoApproveAllTools;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
       this.hasToken = hasToken;
       if (hasToken) {
@@ -123,6 +125,53 @@ export class ChatController {
     this.skillInvoker = fn;
   }
 
+  public syncConfig(): void {
+    this.autoApproveAll = getConfig().autoApproveAllTools;
+    this.emitState();
+  }
+
+  public async setAutoApproveAll(enabled: boolean): Promise<void> {
+    this.autoApproveAll = enabled;
+    try {
+      await vscode.workspace
+        .getConfiguration('naparnik')
+        .update('autoApproveAllTools', enabled, vscode.ConfigurationTarget.Global);
+    } catch {
+      // Keep in-memory state even if settings update fails
+    }
+    if (enabled && this.pendingApproval) {
+      this.resolveToolApproval(this.pendingApproval.requestId, true);
+      return;
+    }
+    this.emitState();
+  }
+
+  private computeActivityStatus(): string | null {
+    if (!this.isStreaming) {
+      return null;
+    }
+    if (this.pendingApproval) {
+      return `Ожидает подтверждения: ${this.pendingApproval.name}…`;
+    }
+    if (this.toolProgress) {
+      return `Выполняется серверный инструмент: ${this.toolProgress.name}…`;
+    }
+    const lastMsg = this.messages[this.messages.length - 1];
+    const runningTool = lastMsg?.toolExecutions?.find((t) => t.status === 'running');
+    if (runningTool) {
+      return `Выполняется инструмент: ${runningTool.name}…`;
+    }
+    if (lastMsg?.role === 'assistant' && lastMsg.streaming) {
+      if (lastMsg.reasoningContent && !lastMsg.content) {
+        return 'Размышляет…';
+      }
+      if (lastMsg.content) {
+        return 'Готовит ответ…';
+      }
+    }
+    return 'Думает…';
+  }
+
   public emitState(): void {
     const lastMsg = this.messages[this.messages.length - 1];
     this.post({
@@ -138,6 +187,8 @@ export class ChatController {
         activeTitle: this.activeTitle,
         messages: this.messages,
         isStreaming: this.isStreaming,
+        activityStatus: this.computeActivityStatus(),
+        autoApproveAll: this.autoApproveAll,
         toolProgress: this.toolProgress,
         contextTokens: this.contextTokens,
         error: this.error,
@@ -234,6 +285,9 @@ export class ChatController {
         break;
       case 'resolveToolApproval':
         this.resolveToolApproval(msg.requestId, msg.approved, msg.comment);
+        break;
+      case 'setAutoApproveAll':
+        await this.setAutoApproveAll(Boolean(msg.enabled));
         break;
       case 'requestAttachment':
         this.attachContextFromEditor(msg.kind);
@@ -968,9 +1022,23 @@ export class ChatController {
         continue;
       }
 
+      const autoApproveAll = this.autoApproveAll || cfg.autoApproveAllTools;
       const isClientTool = this.toolRegistry.has(call.function.name);
 
       if (!isClientTool) {
+        if (autoApproveAll) {
+          this.updateToolExecutionStatus(
+            call.id,
+            'accepted',
+            'Автоматически одобрено (режим без подтверждений)',
+          );
+          results.push({
+            tool_call_id: call.id,
+            status: 'accepted',
+            content: null,
+          });
+          continue;
+        }
         // Server tool (MCP / system) — requires user confirmation: accepted | rejected
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, true);
@@ -994,7 +1062,7 @@ export class ChatController {
 
       const isReadOnly = this.toolRegistry.isCallReadOnly(call);
       const isSelfConfirming = this.toolRegistry.isSelfConfirming(call.function.name);
-      const needsConfirmation = !(isReadOnly && cfg.autoApproveReadOnlyTools);
+      const needsConfirmation = !autoApproveAll && !(isReadOnly && cfg.autoApproveReadOnlyTools);
 
       if (needsConfirmation && !isSelfConfirming) {
         // Self-confirming tools (edit_file, write_file, delete_file, propose_edit) show their own diff/modal dialog
@@ -1015,6 +1083,7 @@ export class ChatController {
       const { toolContent, meta } = await this.toolRegistry.executeToolCallWithMeta(call, {
         workspaceRoot,
         signal,
+        autoApprove: autoApproveAll,
       });
       this.updateToolExecutionStatus(
         call.id,

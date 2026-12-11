@@ -54,6 +54,8 @@ export interface ChatStateSnapshot {
   activeTitle: string | null;
   messages: UiMessage[];
   isStreaming: boolean;
+  activityStatus: string | null;
+  autoApproveAll: boolean;
   toolProgress: { toolCallId: string; name: string } | null;
   contextTokens: ContextTokensResponse | null;
   error: string | null;
@@ -93,6 +95,7 @@ export type WebviewToHostMessage =
   | { type: 'copyMessage'; text: string }
   | { type: 'compactConversation'; instruction?: string }
   | { type: 'resolveToolApproval'; requestId: string; approved: boolean; comment?: string }
+  | { type: 'setAutoApproveAll'; enabled: boolean }
   | { type: 'requestAttachment'; kind: 'file' | 'selection' | 'diagnostics' }
   | { type: 'attachWorkspaceFile'; path: string }
   | { type: 'searchWorkspaceFiles'; query: string }

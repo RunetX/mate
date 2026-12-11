@@ -20,6 +20,7 @@ async function applyFullFileWrite(
   relPath: string,
   proposedContent: string,
   description: string,
+  autoApprove = false,
 ): Promise<{ status: 'ok' | 'rejected' | 'error'; content: string; meta?: ToolExecutionMeta }> {
   const fullPath = resolveWorkspacePath(workspaceRoot, relPath);
   deps.readOnlyGuard.assertWritable(workspaceRoot, fullPath);
@@ -45,19 +46,21 @@ async function applyFullFileWrite(
     }
   }
 
-  const approved = await deps.diffPreview.previewAndConfirm({
-    targetUri,
-    originalContent,
-    proposedContent,
-    title: `1С:Напарник — ${description} (${relPath})`,
-    applyLabel: fileExists ? 'Применить изменения' : 'Создать файл',
-  });
+  if (!autoApprove) {
+    const approved = await deps.diffPreview.previewAndConfirm({
+      targetUri,
+      originalContent,
+      proposedContent,
+      title: `1С:Напарник — ${description} (${relPath})`,
+      applyLabel: fileExists ? 'Применить изменения' : 'Создать файл',
+    });
 
-  if (!approved) {
-    return {
-      status: 'rejected',
-      content: `Пользователь отклонил изменения в файле ${relPath}.`,
-    };
+    if (!approved) {
+      return {
+        status: 'rejected',
+        content: `Пользователь отклонил изменения в файле ${relPath}.`,
+      };
+    }
   }
 
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
@@ -169,19 +172,21 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
       }
 
       const targetUri = vscode.Uri.file(fullPath);
-      const approved = await deps.diffPreview.previewAndConfirm({
-        targetUri,
-        originalContent,
-        proposedContent: replaceResult.newContent,
-        title: `1С:Напарник — ${description} (${relPath})`,
-        applyLabel: 'Применить правку',
-      });
+      if (!ctx.autoApprove) {
+        const approved = await deps.diffPreview.previewAndConfirm({
+          targetUri,
+          originalContent,
+          proposedContent: replaceResult.newContent,
+          title: `1С:Напарник — ${description} (${relPath})`,
+          applyLabel: 'Применить правку',
+        });
 
-      if (!approved) {
-        return {
-          status: 'rejected',
-          content: `Пользователь отклонил правку файла ${relPath}.`,
-        };
+        if (!approved) {
+          return {
+            status: 'rejected',
+            content: `Пользователь отклонил правку файла ${relPath}.`,
+          };
+        }
       }
 
       await fs.writeFile(fullPath, replaceResult.newContent, 'utf8');
@@ -254,7 +259,14 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
           ? args.description.trim()
           : `Запись файла ${relPath}`;
 
-      return applyFullFileWrite(deps, ctx.workspaceRoot, relPath, proposedContent, description);
+      return applyFullFileWrite(
+        deps,
+        ctx.workspaceRoot,
+        relPath,
+        proposedContent,
+        description,
+        Boolean(ctx.autoApprove),
+      );
     },
   };
 
@@ -316,16 +328,18 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
         return { status: 'error', content: check.reason };
       }
 
-      const choice = await vscode.window.showWarningMessage(
-        `1С:Напарник запрашивает удаление файла "${relPath}" (${description}).`,
-        { modal: true },
-        'Удалить файл',
-      );
-      if (choice !== 'Удалить файл') {
-        return {
-          status: 'rejected',
-          content: `Пользователь отклонил удаление файла ${relPath}.`,
-        };
+      if (!ctx.autoApprove) {
+        const choice = await vscode.window.showWarningMessage(
+          `1С:Напарник запрашивает удаление файла "${relPath}" (${description}).`,
+          { modal: true },
+          'Удалить файл',
+        );
+        if (choice !== 'Удалить файл') {
+          return {
+            status: 'rejected',
+            content: `Пользователь отклонил удаление файла ${relPath}.`,
+          };
+        }
       }
 
       await fs.unlink(fullPath);
@@ -390,7 +404,14 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
           ? args.description.trim()
           : `Правка файла ${relPath}`;
 
-      return applyFullFileWrite(deps, ctx.workspaceRoot, relPath, proposedContent, description);
+      return applyFullFileWrite(
+        deps,
+        ctx.workspaceRoot,
+        relPath,
+        proposedContent,
+        description,
+        Boolean(ctx.autoApprove),
+      );
     },
   };
 

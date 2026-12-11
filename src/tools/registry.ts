@@ -3,6 +3,8 @@ import { ClientTool, ToolCall, ToolContent } from '../api/types';
 export interface ToolExecutionContext {
   workspaceRoot: string | undefined;
   signal?: AbortSignal;
+  /** When true, self-confirming tools apply changes directly without modal/diff confirmation prompts (rollback stack is still recorded). */
+  autoApprove?: boolean;
 }
 
 export interface ToolExecutionMeta {

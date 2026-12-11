@@ -46,6 +46,31 @@ describe('Path safety & ToolRegistry', () => {
     );
     expect(badJson.status).toBe('error');
   });
+
+  it('forwards autoApprove flag in ToolExecutionContext to self-confirming tools', async () => {
+    const registry = new ToolRegistry();
+    let receivedAutoApprove: boolean | undefined;
+    registry.register({
+      readOnly: false,
+      selfConfirming: true,
+      definition: {
+        name: 'mock_write',
+        description: 'Mock write tool',
+        parameters: { type: 'object', properties: {} },
+      },
+      execute: async (_args, ctx) => {
+        receivedAutoApprove = ctx.autoApprove;
+        return { status: 'ok', content: 'written' };
+      },
+    });
+
+    const res = await registry.executeToolCallWithMeta(
+      { id: 'c3', function: { name: 'mock_write', arguments: '{}' } },
+      { workspaceRoot: undefined, autoApprove: true },
+    );
+    expect(res.toolContent.status).toBe('ok');
+    expect(receivedAutoApprove).toBe(true);
+  });
 });
 
 describe('1C workspace metadata inspector', () => {
