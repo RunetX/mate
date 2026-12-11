@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { ApiMode, ScriptLanguage, UiLanguage } from './api/types';
+import { ApiMode, ScriptLanguage, ToolApprovalMode, UiLanguage } from './api/types';
 
 export type InlineCompletionMode = 'manual' | 'auto' | 'disabled';
 export type BackgroundReviewMode = 'manual' | 'onSave' | 'disabled';
@@ -11,6 +11,7 @@ export interface NaparnikConfig {
   scriptLanguage: ScriptLanguage;
   programmingLanguage: string;
   enableTools: boolean;
+  toolApprovalMode: ToolApprovalMode;
   autoApproveReadOnlyTools: boolean;
   autoApproveAllTools: boolean;
   inlineCompletionMode: InlineCompletionMode;
@@ -29,6 +30,25 @@ export function getConfig(): NaparnikConfig {
   const inlineMode = cfg.get<string>('inlineCompletion.mode', 'manual');
   const bgReviewMode = cfg.get<string>('backgroundReview.mode', 'manual');
 
+  const autoApproveReadOnly = cfg.get<boolean>('autoApproveReadOnlyTools', true);
+  const autoApproveAll = cfg.get<boolean>('autoApproveAllTools', false);
+  const rawToolMode = cfg.get<string>('toolApprovalMode');
+  let toolApprovalMode: ToolApprovalMode;
+  if (
+    rawToolMode === 'confirm' ||
+    rawToolMode === 'changes' ||
+    rawToolMode === 'auto' ||
+    rawToolMode === 'readonly'
+  ) {
+    toolApprovalMode = rawToolMode;
+  } else if (autoApproveAll) {
+    toolApprovalMode = 'auto';
+  } else if (!autoApproveReadOnly) {
+    toolApprovalMode = 'confirm';
+  } else {
+    toolApprovalMode = 'changes';
+  }
+
   return {
     apiBaseUrl: cfg.get<string>('apiBaseUrl', 'https://code.1c.ai').trim() || 'https://code.1c.ai',
     apiMode: apiModeRaw === 'chat_api' || apiModeRaw === 'public_v1' ? apiModeRaw : 'auto',
@@ -36,8 +56,9 @@ export function getConfig(): NaparnikConfig {
     scriptLanguage: scriptLang === 'en' ? 'en' : 'ru',
     programmingLanguage: cfg.get<string>('programmingLanguage', '1c') || '1c',
     enableTools: cfg.get<boolean>('enableTools', true),
-    autoApproveReadOnlyTools: cfg.get<boolean>('autoApproveReadOnlyTools', true),
-    autoApproveAllTools: cfg.get<boolean>('autoApproveAllTools', false),
+    toolApprovalMode,
+    autoApproveReadOnlyTools: autoApproveReadOnly,
+    autoApproveAllTools: toolApprovalMode === 'auto',
     inlineCompletionMode:
       inlineMode === 'auto' || inlineMode === 'disabled' ? inlineMode : 'manual',
     inlineCompletionDebounceMs: Math.max(

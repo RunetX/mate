@@ -1,4 +1,11 @@
-import { ContextTokensResponse, ConversationSummary, ToolCall, ToolStatus } from '../api/types';
+import {
+  ChatWorkMode,
+  ContextTokensResponse,
+  ConversationSummary,
+  ToolApprovalMode,
+  ToolCall,
+  ToolStatus,
+} from '../api/types';
 
 export interface UiToolExecution {
   toolCallId: string;
@@ -17,12 +24,14 @@ export interface UiToolExecution {
 
 export interface UiMessage {
   id: string;
+  parentUuid?: string | null;
   role: 'user' | 'assistant';
   content: string;
   reasoningContent?: string;
   toolCalls?: ToolCall[];
   toolExecutions?: UiToolExecution[];
   streaming?: boolean;
+  like?: boolean | null;
 }
 
 export interface UiAttachment {
@@ -55,14 +64,16 @@ export interface ChatStateSnapshot {
   messages: UiMessage[];
   isStreaming: boolean;
   activityStatus: string | null;
-  autoApproveAll: boolean;
+  toolApprovalMode: ToolApprovalMode;
+  chatAutoApproved: boolean;
+  workMode: ChatWorkMode;
   toolProgress: { toolCallId: string; name: string } | null;
   contextTokens: ContextTokensResponse | null;
   error: string | null;
   workmateRules: UiWorkmateRuleSummary[];
   skills: UiSkillSummary[];
-  canContinue: boolean;
-  canRetry: boolean;
+  supportsFeedback: boolean;
+  canRetryError: boolean;
   pendingApproval: {
     requestId: string;
     toolCallId: string;
@@ -90,12 +101,20 @@ export type WebviewToHostMessage =
   | { type: 'loadArchivedConversations' }
   | { type: 'sendMessage'; text: string; attachments: UiAttachment[] }
   | { type: 'cancelGeneration' }
-  | { type: 'continueConversation' }
+  | { type: 'regenerateMessage'; messageId: string }
+  | { type: 'likeMessage'; messageId: string; score: 1 | -1 | 0 }
   | { type: 'retryLastMessage' }
   | { type: 'copyMessage'; text: string }
   | { type: 'compactConversation'; instruction?: string }
-  | { type: 'resolveToolApproval'; requestId: string; approved: boolean; comment?: string }
-  | { type: 'setAutoApproveAll'; enabled: boolean }
+  | {
+      type: 'resolveToolApproval';
+      requestId: string;
+      approved: boolean;
+      dontAskInChat?: boolean;
+      comment?: string;
+    }
+  | { type: 'setToolApprovalMode'; mode: ToolApprovalMode }
+  | { type: 'setWorkMode'; mode: ChatWorkMode }
   | { type: 'requestAttachment'; kind: 'file' | 'selection' | 'diagnostics' }
   | { type: 'attachWorkspaceFile'; path: string }
   | { type: 'searchWorkspaceFiles'; query: string }

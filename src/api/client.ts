@@ -544,6 +544,20 @@ export class NaparnikClient {
     );
   }
 
+  public async likeMessage(
+    conversationUuid: string,
+    messageUuid: string,
+    score: 1 | -1 | 0,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await this.requestJson<unknown>(
+      'chat_api',
+      'POST',
+      `/chat_api/v1/feedbacks/${encodeURIComponent(conversationUuid)}/${encodeURIComponent(messageUuid)}/like`,
+      { body: { score }, signal },
+    );
+  }
+
   public async getBudget(signal?: AbortSignal): Promise<BudgetResponse> {
     return this.requestJson<BudgetResponse>('public_v1', 'GET', '/public/v1/budget', { signal });
   }
@@ -553,7 +567,20 @@ export class NaparnikClient {
     request: SendMessageRequest,
   ): Record<string, unknown> {
     if (source === 'public_v1') {
-      return request as unknown as Record<string, unknown>;
+      return {
+        parent_uuid: request.parent_uuid,
+        role: request.role ?? 'user',
+        content: request.content ?? '',
+        ...(request.tools ? { tools: request.tools } : {}),
+        ...(request.no_generate !== undefined ? { no_generate: request.no_generate } : {}),
+      };
+    }
+
+    if (request.regenerate) {
+      return {
+        parent_uuid: request.parent_uuid,
+        regenerate: true,
+      };
     }
 
     if (request.role === 'user') {
@@ -565,6 +592,7 @@ export class NaparnikClient {
             instruction: typeof request.content === 'string' ? request.content : '',
           },
           tools: request.tools ?? [],
+          ...(request.mode ? { mode: request.mode } : {}),
         },
       };
     }

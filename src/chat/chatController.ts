@@ -8,11 +8,13 @@ import {
 import { NaparnikClient } from '../api/client';
 import {
   AssistantMessageContent,
+  ChatWorkMode,
   ContextTokensResponse,
   ConversationMessage,
   ConversationSource,
   ConversationSummary,
   NaparnikApiError,
+  ToolApprovalMode,
   ToolCall,
   ToolContent,
 } from '../api/types';
@@ -62,7 +64,9 @@ export class ChatController {
   private lastMessageUuid: string | null = null;
   private messages: UiMessage[] = [];
   private isStreaming = false;
-  private autoApproveAll = false;
+  private toolApprovalMode: ToolApprovalMode = 'changes';
+  private chatAutoApproved = false;
+  private workMode: ChatWorkMode = 'build';
   private toolProgress: { toolCallId: string; name: string } | null = null;
   private contextTokens: ContextTokensResponse | null = null;
   private error: string | null = null;
@@ -89,7 +93,7 @@ export class ChatController {
       skillRegistry?: SkillRegistry;
     },
   ) {
-    this.autoApproveAll = getConfig().autoApproveAllTools;
+    this.toolApprovalMode = getConfig().toolApprovalMode;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
       this.hasToken = hasToken;
       if (hasToken) {
@@ -126,24 +130,42 @@ export class ChatController {
   }
 
   public syncConfig(): void {
-    this.autoApproveAll = getConfig().autoApproveAllTools;
+    this.toolApprovalMode = getConfig().toolApprovalMode;
     this.emitState();
   }
 
-  public async setAutoApproveAll(enabled: boolean): Promise<void> {
-    this.autoApproveAll = enabled;
+  public async setToolApprovalMode(mode: ToolApprovalMode): Promise<void> {
+    this.toolApprovalMode = mode;
+    if (mode !== 'auto') {
+      this.chatAutoApproved = false;
+    }
     try {
-      await vscode.workspace
-        .getConfiguration('naparnik')
-        .update('autoApproveAllTools', enabled, vscode.ConfigurationTarget.Global);
+      const cfg = vscode.workspace.getConfiguration('naparnik');
+      await cfg.update('toolApprovalMode', mode, vscode.ConfigurationTarget.Global);
+      await cfg.update('autoApproveAllTools', mode === 'auto', vscode.ConfigurationTarget.Global);
     } catch {
       // Keep in-memory state even if settings update fails
     }
-    if (enabled && this.pendingApproval) {
+    if (mode === 'auto' && this.pendingApproval && this.workMode !== 'plan') {
       this.resolveToolApproval(this.pendingApproval.requestId, true);
       return;
     }
     this.emitState();
+  }
+
+  public setWorkMode(mode: ChatWorkMode): void {
+    this.workMode = mode;
+    this.emitState();
+  }
+
+  private getEffectiveToolMode(): ToolApprovalMode {
+    if (this.workMode === 'plan') {
+      return 'readonly';
+    }
+    if (this.chatAutoApproved) {
+      return 'auto';
+    }
+    return this.toolApprovalMode;
   }
 
   private computeActivityStatus(): string | null {
@@ -173,7 +195,6 @@ export class ChatController {
   }
 
   public emitState(): void {
-    const lastMsg = this.messages[this.messages.length - 1];
     this.post({
       type: 'state',
       state: {
@@ -188,17 +209,16 @@ export class ChatController {
         messages: this.messages,
         isStreaming: this.isStreaming,
         activityStatus: this.computeActivityStatus(),
-        autoApproveAll: this.autoApproveAll,
+        toolApprovalMode: this.toolApprovalMode,
+        chatAutoApproved: this.chatAutoApproved,
+        workMode: this.workMode,
         toolProgress: this.toolProgress,
         contextTokens: this.contextTokens,
         error: this.error,
         workmateRules: this.workmateRules,
         skills: this.skills,
-        canContinue:
-          !this.isStreaming &&
-          Boolean(this.activeConversationId) &&
-          lastMsg?.role === 'assistant',
-        canRetry: !this.isStreaming && this.lastUserSubmission !== null,
+        supportsFeedback: this.activeConversationSource !== 'public_v1',
+        canRetryError: !this.isStreaming && Boolean(this.error) && this.lastUserSubmission !== null,
         pendingApproval: this.pendingApproval,
       },
     });
@@ -270,24 +290,33 @@ export class ChatController {
       case 'cancelGeneration':
         this.cancelGeneration();
         break;
-      case 'continueConversation':
-        await this.continueActiveConversation();
+      case 'regenerateMessage':
+        await this.regenerateMessage(msg.messageId);
+        break;
+      case 'likeMessage':
+        await this.likeMessage(msg.messageId, msg.score);
         break;
       case 'retryLastMessage':
         await this.retryLastMessage();
         break;
       case 'copyMessage':
         await vscode.env.clipboard.writeText(msg.text);
-        this.post({ type: 'toast', level: 'info', message: 'Ответ скопирован в буфер обмена.' });
+        this.post({ type: 'toast', level: 'info', message: 'Скопировано' });
         break;
       case 'compactConversation':
         await this.compactActiveConversation(msg.instruction);
         break;
       case 'resolveToolApproval':
+        if (msg.approved && msg.dontAskInChat) {
+          this.chatAutoApproved = true;
+        }
         this.resolveToolApproval(msg.requestId, msg.approved, msg.comment);
         break;
-      case 'setAutoApproveAll':
-        await this.setAutoApproveAll(Boolean(msg.enabled));
+      case 'setToolApprovalMode':
+        await this.setToolApprovalMode(msg.mode);
+        break;
+      case 'setWorkMode':
+        this.setWorkMode(msg.mode);
         break;
       case 'requestAttachment':
         this.attachContextFromEditor(msg.kind);
@@ -327,6 +356,7 @@ export class ChatController {
     this.activeConversationSource = undefined;
     this.activeTitle = null;
     this.lastMessageUuid = null;
+    this.chatAutoApproved = false;
     this.messages = [];
     this.contextTokens = null;
     this.error = null;
@@ -429,6 +459,7 @@ export class ChatController {
       this.activeConversationId = details.uuid;
       this.activeConversationSource = details.source ?? knownSource;
       this.activeTitle = details.title ?? null;
+      this.chatAutoApproved = false;
       const linearMessages = selectActiveBranchMessages(
         details.messages ?? [],
         details.current_branch_uuid,
@@ -598,14 +629,111 @@ export class ChatController {
     }
   }
 
-  public async continueActiveConversation(): Promise<void> {
+  public async regenerateMessage(messageId: string): Promise<void> {
     if (!this.activeConversationId || this.isStreaming) {
       return;
     }
-    await this.sendUserMessage('Продолжай.', [], {
-      displayTextOverride: 'Продолжай',
-      skipRememberRetry: true,
-    });
+    const idx = this.messages.findIndex((m) => m.id === messageId && m.role === 'assistant');
+    if (idx < 0) {
+      return;
+    }
+    const target = this.messages[idx];
+    const parentUuid = target.parentUuid;
+    if (!parentUuid) {
+      this.post({
+        type: 'toast',
+        level: 'error',
+        message: 'Невозможно перегенерировать ответ: отсутствует ссылка на исходное сообщение.',
+      });
+      return;
+    }
+
+    if (this.activeConversationSource === 'public_v1') {
+      this.post({
+        type: 'toast',
+        level: 'info',
+        message: 'Перегенерация «Заново» доступна для диалогов 1C:EDT / chat_api.',
+      });
+      return;
+    }
+
+    this.error = null;
+    this.isStreaming = true;
+    this.activeAbortController = new AbortController();
+    const signal = this.activeAbortController.signal;
+
+    // Trim the regenerated message and everything after it, mirroring EDT branching
+    this.messages = this.messages.slice(0, idx);
+    this.lastMessageUuid = parentUuid;
+    this.emitState();
+
+    try {
+      let pendingToolCalls = await this.consumeStream(
+        this.activeConversationId,
+        {
+          parent_uuid: parentUuid,
+          regenerate: true,
+        },
+        signal,
+      );
+
+      let loopGuard = 0;
+      while (pendingToolCalls.length > 0 && !signal.aborted && loopGuard < 15) {
+        loopGuard += 1;
+        const toolResults = await this.executeToolCalls(pendingToolCalls, signal);
+        if (signal.aborted) {
+          break;
+        }
+        pendingToolCalls = await this.consumeStream(
+          this.activeConversationId,
+          {
+            parent_uuid: this.lastMessageUuid,
+            role: 'tool',
+            content: toolResults,
+          },
+          signal,
+        );
+      }
+
+      await this.refreshContextTokens();
+      this.onTurnCompleted?.();
+    } catch (err) {
+      if (!signal.aborted) {
+        this.error = err instanceof Error ? err.message : String(err);
+      }
+    } finally {
+      this.isStreaming = false;
+      this.toolProgress = null;
+      this.activeAbortController = null;
+      for (const m of this.messages) {
+        m.streaming = false;
+      }
+      this.emitState();
+    }
+  }
+
+  public async likeMessage(messageId: string, score: 1 | -1 | 0): Promise<void> {
+    if (!this.activeConversationId || this.activeConversationSource === 'public_v1') {
+      return;
+    }
+    const msg = this.messages.find((m) => m.id === messageId && m.role === 'assistant');
+    if (!msg) {
+      return;
+    }
+    const prev = msg.like;
+    msg.like = score === 1 ? true : score === -1 ? false : null;
+    this.emitState();
+    try {
+      await this.client.likeMessage(this.activeConversationId, messageId, score);
+    } catch (err) {
+      msg.like = prev;
+      this.emitState();
+      this.post({
+        type: 'toast',
+        level: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   public async retryLastMessage(): Promise<void> {
@@ -845,6 +973,7 @@ export class ChatController {
         role: 'user',
         content: fullPrompt,
         tools: clientTools,
+        mode: this.workMode,
       });
 
       // EDT-style AutoContinuePolicy: automatically continue if the assistant stopped on a lead-in phrase
@@ -871,6 +1000,7 @@ export class ChatController {
           role: 'user',
           content: 'Продолжай выполнение задачи. Если нужен инструмент — вызови его.',
           tools: clientTools,
+          mode: this.workMode,
         });
       }
 
@@ -979,6 +1109,7 @@ export class ChatController {
           }
         }
         msg.id = event.uuid || msg.id;
+        msg.parentUuid = event.parentUuid ?? msg.parentUuid;
         msg.content = event.content;
         msg.reasoningContent = event.reasoningContent || undefined;
         msg.toolCalls = event.toolCalls.length > 0 ? event.toolCalls : undefined;
@@ -1008,7 +1139,6 @@ export class ChatController {
     calls: ToolCall[],
     signal: AbortSignal,
   ): Promise<ToolContent[]> {
-    const cfg = getConfig();
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const results: ToolContent[] = [];
 
@@ -1022,15 +1152,28 @@ export class ChatController {
         continue;
       }
 
-      const autoApproveAll = this.autoApproveAll || cfg.autoApproveAllTools;
+      const mode = this.getEffectiveToolMode();
       const isClientTool = this.toolRegistry.has(call.function.name);
 
       if (!isClientTool) {
-        if (autoApproveAll) {
+        if (mode === 'readonly') {
+          const reason =
+            this.workMode === 'plan'
+              ? 'В режиме «Планирование» разрешено только чтение.'
+              : 'В режиме «Разрешать только чтение» вызов серверных инструментов отключён.';
+          this.updateToolExecutionStatus(call.id, 'rejected', reason);
+          results.push({
+            tool_call_id: call.id,
+            status: 'rejected',
+            content: reason,
+          });
+          continue;
+        }
+        if (mode === 'auto') {
           this.updateToolExecutionStatus(
             call.id,
             'accepted',
-            'Автоматически одобрено (режим без подтверждений)',
+            'Выполнено автоматически (режим «Не спрашивать»)',
           );
           results.push({
             tool_call_id: call.id,
@@ -1062,10 +1205,25 @@ export class ChatController {
 
       const isReadOnly = this.toolRegistry.isCallReadOnly(call);
       const isSelfConfirming = this.toolRegistry.isSelfConfirming(call.function.name);
-      const needsConfirmation = !autoApproveAll && !(isReadOnly && cfg.autoApproveReadOnlyTools);
+
+      if (mode === 'readonly' && !isReadOnly) {
+        const reason =
+          this.workMode === 'plan'
+            ? 'В режиме «Планирование» разрешено только чтение. Изменяющие действия заблокированы.'
+            : 'В режиме «Разрешать только чтение» изменяющие действия заблокированы.';
+        this.updateToolExecutionStatus(call.id, 'rejected', reason);
+        results.push({
+          tool_call_id: call.id,
+          status: 'rejected',
+          content: reason,
+        });
+        continue;
+      }
+
+      const needsConfirmation =
+        mode === 'confirm' || (mode === 'changes' && !isReadOnly);
 
       if (needsConfirmation && !isSelfConfirming) {
-        // Self-confirming tools (edit_file, write_file, delete_file, propose_edit) show their own diff/modal dialog
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, false);
         if (!decision.approved) {
@@ -1083,7 +1241,7 @@ export class ChatController {
       const { toolContent, meta } = await this.toolRegistry.executeToolCallWithMeta(call, {
         workspaceRoot,
         signal,
-        autoApprove: autoApproveAll,
+        autoApprove: mode === 'auto',
       });
       this.updateToolExecutionStatus(
         call.id,
@@ -1187,6 +1345,7 @@ export class ChatController {
           .trim();
         result.push({
           id: m.uuid,
+          parentUuid: m.parent_uuid,
           role: 'user',
           content: cleanedText || rawText,
         });
@@ -1209,13 +1368,23 @@ export class ChatController {
           return exec;
         });
 
+        const likeFeedback = (m.feedbacks ?? []).find((f) => f.type === 'like');
+        const likeVal =
+          likeFeedback?.content?.score === 1
+            ? true
+            : likeFeedback?.content?.score === -1
+              ? false
+              : undefined;
+
         result.push({
           id: m.uuid,
+          parentUuid: m.parent_uuid,
           role: 'assistant',
           content: contentObj.content ?? '',
           reasoningContent: contentObj.reasoning_content ?? undefined,
           toolCalls,
           toolExecutions,
+          like: likeVal,
         });
       } else if (m.role === 'tool') {
         const toolItems: ToolContent[] = Array.isArray(m.content)

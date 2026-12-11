@@ -212,4 +212,44 @@ describe('NaparnikClient chat_api/v1 & auto mode', () => {
     expect(archived[0].ui_group).toBe('archived');
     expect(archived[0].source).toBe('chat_api');
   });
+
+  it('sends server-side regenerate payload and like feedback to /chat_api/v1', async () => {
+    const sseBody =
+      'data: {"uuid":"m-asst-2","parent_uuid":"m-user","role":"assistant","finished":true,"content":{"content":"Новый вариант"}}\n\n';
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(sseBody, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+      )
+      .mockResolvedValueOnce(makeJsonResponse({ ok: true }));
+
+    const client = new NaparnikClient({
+      getBaseUrl: () => 'https://code.1c.ai',
+      getToken: async () => 'tok-xyz',
+      getApiMode: () => 'chat_api',
+      fetchImpl: mockFetch,
+    });
+
+    const events = [];
+    for await (const ev of client.streamMessage(
+      'conv-1',
+      { parent_uuid: 'm-user', regenerate: true },
+      undefined,
+      'chat_api',
+    )) {
+      events.push(ev);
+    }
+
+    expect(events[0]).toMatchObject({ type: 'assistant_final', content: 'Новый вариант' });
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1]?.body))).toEqual({
+      parent_uuid: 'm-user',
+      regenerate: true,
+    });
+
+    await client.likeMessage('conv-1', 'm-asst-2', 1);
+    expect(String(mockFetch.mock.calls[1][0])).toBe(
+      'https://code.1c.ai/chat_api/v1/feedbacks/conv-1/m-asst-2/like',
+    );
+    expect(JSON.parse(String(mockFetch.mock.calls[1][1]?.body))).toEqual({ score: 1 });
+  });
 });

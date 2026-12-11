@@ -1119,79 +1119,107 @@ body,
   color: var(--vscode-textLink-foreground);
 }
 
-/* === Auto-approve (No-Confirmation) Mode Toggle === */
+/* === EDT-original Mode Bar, Feedback & Grouped History === */
 .composer-mode-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 1px 0;
+  padding: 2px 0;
 }
 
-.auto-approve-toggle {
+.work-mode-btn {
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-panel-border);
+  color: var(--vscode-foreground);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.work-mode-btn:hover {
+  border-color: var(--vscode-textLink-foreground);
+}
+
+.work-mode-btn.plan-mode {
+  border-color: var(--vscode-textLink-foreground);
+  color: var(--vscode-textLink-foreground);
+  background: color-mix(in srgb, var(--vscode-textLink-foreground) 12%, var(--vscode-editor-background));
+}
+
+.tool-mode-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  user-select: none;
+  gap: 5px;
   font-size: 11px;
-  padding: 2px 7px 2px 4px;
-  border-radius: 12px;
-  border: 1px solid var(--vscode-panel-border);
-  background: var(--vscode-editor-background);
-  color: var(--vscode-foreground);
-  opacity: 0.85;
-  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
 }
 
-.auto-approve-toggle:hover {
-  opacity: 1;
+.tool-mode-label {
+  opacity: 0.8;
+  white-space: nowrap;
 }
 
-.auto-approve-toggle input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+.tool-mode-select {
+  background: var(--vscode-dropdown-background, var(--vscode-input-background));
+  color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-panel-border));
+  border-radius: 3px;
+  padding: 2px 5px;
+  font-size: 11px;
+  max-width: 195px;
+  cursor: pointer;
 }
 
-.toggle-track {
-  position: relative;
-  width: 26px;
-  height: 14px;
-  border-radius: 10px;
-  background: rgba(128, 128, 128, 0.35);
-  transition: background-color 0.18s ease;
+.tool-mode-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.error-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.error-text {
+  flex: 1;
+}
+
+.error-retry-btn {
   flex-shrink: 0;
+  padding: 3px 8px;
+  font-size: 11px;
 }
 
-.toggle-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--vscode-foreground);
-  transition: transform 0.18s ease, background-color 0.18s ease;
+.msg-feedback-btn.active {
+  border-color: var(--vscode-textLink-foreground);
+  background: color-mix(in srgb, var(--vscode-textLink-foreground) 16%, transparent);
 }
 
-.auto-approve-toggle.active {
-  opacity: 1;
-  border-color: var(--vscode-charts-orange, #d97706);
-  background: color-mix(in srgb, var(--vscode-charts-orange, #d97706) 14%, var(--vscode-editor-background));
+.history-group-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.65;
+  padding: 8px 6px 3px;
 }
 
-.auto-approve-toggle.active .toggle-track {
-  background: var(--vscode-charts-orange, #d97706);
-}
-
-.auto-approve-toggle.active .toggle-thumb {
-  transform: translateX(12px);
-  background: #ffffff;
-}
-
-.toggle-text {
-  font-weight: 500;
+.empty-list-btn {
+  margin-top: 6px;
 }

@@ -1,3 +1,4 @@
+import { ChatWorkMode, ToolApprovalMode } from '../src/api/types';
 import {
   ChatStateSnapshot,
   HostToWebviewMessage,
@@ -27,14 +28,16 @@ let state: ChatStateSnapshot = {
   messages: [],
   isStreaming: false,
   activityStatus: null,
-  autoApproveAll: false,
+  toolApprovalMode: 'changes',
+  chatAutoApproved: false,
+  workMode: 'build',
   toolProgress: null,
   contextTokens: null,
   error: null,
   workmateRules: [],
   skills: [],
-  canContinue: false,
-  canRetry: false,
+  supportsFeedback: true,
+  canRetryError: false,
   pendingApproval: null,
 };
 
@@ -128,10 +131,15 @@ function buildShell(): void {
           <button type="button" id="btn-slash-skill" class="chip-btn" title="Запустить навык SKILL.md">/ Навык</button>
         </div>
         <div class="composer-mode-bar">
-          <label class="auto-approve-toggle" id="auto-approve-label" title="Выполнять все действия и инструменты (включая правки файлов, Git и серверные инструменты) без запроса подтверждения. Правки файлов сохраняются в стеке отката.">
-            <input type="checkbox" id="chk-auto-approve" />
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            <span class="toggle-text">Без подтверждений</span>
+          <button type="button" id="btn-work-mode" class="work-mode-btn" title="Кликните, чтобы сменить режим (Shift+Tab)">ИСПОЛНЕНИЕ</button>
+          <label class="tool-mode-wrap" title="Режим подтверждения действий Напарника">
+            <span class="tool-mode-label">Действия:</span>
+            <select id="sel-tool-mode" class="tool-mode-select">
+              <option value="confirm">Спрашивать всегда</option>
+              <option value="changes">Спрашивать при изменении</option>
+              <option value="auto">Не спрашивать (Авто)</option>
+              <option value="readonly">Разрешать только чтение</option>
+            </select>
           </label>
         </div>
         <div id="attachments" class="attachments"></div>
@@ -193,13 +201,24 @@ function buildShell(): void {
     renderSlashPopup();
   });
 
-  const autoApproveChk = document.getElementById('chk-auto-approve') as HTMLInputElement;
-  autoApproveChk.addEventListener('change', () => {
-    post({ type: 'setAutoApproveAll', enabled: autoApproveChk.checked });
+  document.getElementById('btn-work-mode')!.addEventListener('click', () => {
+    const next: ChatWorkMode = state.workMode === 'plan' ? 'build' : 'plan';
+    post({ type: 'setWorkMode', mode: next });
+  });
+
+  const toolModeSel = document.getElementById('sel-tool-mode') as HTMLSelectElement;
+  toolModeSel.addEventListener('change', () => {
+    post({ type: 'setToolApprovalMode', mode: toolModeSel.value as ToolApprovalMode });
   });
 
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
   textarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      const next: ChatWorkMode = state.workMode === 'plan' ? 'build' : 'plan';
+      post({ type: 'setWorkMode', mode: next });
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submitPrompt();
@@ -299,37 +318,17 @@ function buildShell(): void {
       return;
     }
 
-    if (el.closest('[data-continue-conv]')) {
-      post({ type: 'continueConversation' });
+    const regenBtn = el.closest<HTMLButtonElement>('[data-regen-msg]');
+    if (regenBtn) {
+      post({ type: 'regenerateMessage', messageId: regenBtn.dataset.regenMsg! });
       return;
     }
 
-    if (el.closest('[data-retry-msg]')) {
-      post({ type: 'retryLastMessage' });
-      return;
-    }
-
-    const quickSkillBtn = el.closest<HTMLButtonElement>('[data-quick-skill]');
-    if (quickSkillBtn) {
-      post({ type: 'runSkillFromChat', name: quickSkillBtn.dataset.quickSkill! });
-      return;
-    }
-
-    if (el.closest('[data-open-rules]')) {
-      post({ type: 'openWorkmateRules' });
-      return;
-    }
-
-    const recentDelBtn = el.closest<HTMLButtonElement>('[data-recent-del]');
-    if (recentDelBtn) {
-      e.stopPropagation();
-      post({ type: 'deleteConversation', uuid: recentDelBtn.dataset.recentDel! });
-      return;
-    }
-
-    const recentRow = el.closest<HTMLElement>('[data-recent-conv]');
-    if (recentRow) {
-      post({ type: 'selectConversation', uuid: recentRow.dataset.recentConv! });
+    const likeBtn = el.closest<HTMLButtonElement>('[data-like-msg]');
+    if (likeBtn) {
+      const messageId = likeBtn.dataset.likeMsg!;
+      const score = Number(likeBtn.dataset.likeScore) as 1 | -1 | 0;
+      post({ type: 'likeMessage', messageId, score });
       return;
     }
 
@@ -338,10 +337,6 @@ function buildShell(): void {
       post({ type: 'refreshConversations' });
       renderAll();
       return;
-    }
-
-    if (el.closest('[data-refresh-history]')) {
-      post({ type: 'refreshConversations' });
     }
   });
 }
@@ -400,6 +395,75 @@ function renderHistoryBadge(conv: ChatStateSnapshot['conversations'][number]): s
   return badges.join('');
 }
 
+function groupConversations(
+  items: ChatStateSnapshot['conversations'],
+  isArchivedTab: boolean,
+): Array<{ label: string; items: ChatStateSnapshot['conversations'] }> {
+  if (isArchivedTab) {
+    return items.length > 0 ? [{ label: '', items }] : [];
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+  const startOfWeek = startOfToday - 7 * 24 * 60 * 60 * 1000;
+
+  const pinned: ChatStateSnapshot['conversations'] = [];
+  const today: ChatStateSnapshot['conversations'] = [];
+  const yesterday: ChatStateSnapshot['conversations'] = [];
+  const week: ChatStateSnapshot['conversations'] = [];
+  const earlier: ChatStateSnapshot['conversations'] = [];
+
+  for (const conv of items) {
+    if (conv.ui_group === 'pinned') {
+      pinned.push(conv);
+      continue;
+    }
+    const ts = Date.parse(conv.last_activity || conv.create_time || '');
+    if (!Number.isFinite(ts) || ts < startOfWeek) {
+      earlier.push(conv);
+    } else if (ts >= startOfToday) {
+      today.push(conv);
+    } else if (ts >= startOfYesterday) {
+      yesterday.push(conv);
+    } else {
+      week.push(conv);
+    }
+  }
+
+  const groups: Array<{ label: string; items: ChatStateSnapshot['conversations'] }> = [];
+  if (pinned.length > 0) groups.push({ label: 'Закреплённые', items: pinned });
+  if (today.length > 0) groups.push({ label: 'Сегодня', items: today });
+  if (yesterday.length > 0) groups.push({ label: 'Вчера', items: yesterday });
+  if (week.length > 0) groups.push({ label: 'Последние 7 дней', items: week });
+  if (earlier.length > 0) groups.push({ label: 'Ранее', items: earlier });
+  return groups;
+}
+
+function renderHistoryRow(conv: ChatStateSnapshot['conversations'][number]): string {
+  const activeClass = conv.uuid === state.activeConversationId ? 'active' : '';
+  const title = conv.title?.trim() || 'Без имени';
+  const dateStr = conv.last_activity
+    ? new Date(conv.last_activity).toLocaleDateString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+      })
+    : '';
+  const badgesHtml = renderHistoryBadge(conv);
+  return `
+    <div class="history-item ${activeClass}" data-select-conv="${escapeHtml(conv.uuid)}">
+      <span class="history-left">
+        <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+        ${badgesHtml}
+      </span>
+      <span class="history-right">
+        ${dateStr ? `<span class="history-date">${escapeHtml(dateStr)}</span>` : ''}
+        <button type="button" class="history-del" data-del-conv="${escapeHtml(conv.uuid)}" title="Удалить">✕</button>
+      </span>
+    </div>
+  `;
+}
+
 function renderHistory(): void {
   const drawer = document.getElementById('history-drawer')!;
   if (!showHistory) {
@@ -416,47 +480,33 @@ function renderHistory(): void {
   const filtered = q
     ? sourceList.filter(
         (c) =>
-          (c.title ?? 'Без названия').toLowerCase().includes(q) ||
+          (c.title ?? 'Без имени').toLowerCase().includes(q) ||
           (c.folder_title ?? '').toLowerCase().includes(q),
       )
     : sourceList;
 
-  const listHtml =
-    isLoadingList && sourceList.length === 0
-      ? `<div class="history-empty">Загрузка истории диалогов...</div>`
-      : filtered.length === 0
-        ? `<div class="history-empty">${
-            q
-              ? 'Совпадений не найдено.'
-              : historyTab === 'archived'
-                ? 'Архивных диалогов нет.'
-                : 'Диалогов пока нет.'
-          }</div>`
-        : filtered
-            .map((conv) => {
-              const activeClass = conv.uuid === state.activeConversationId ? 'active' : '';
-              const title = conv.title?.trim() || 'Без названия';
-              const dateStr = conv.last_activity
-                ? new Date(conv.last_activity).toLocaleDateString('ru-RU', {
-                    day: '2-digit',
-                    month: '2-digit',
-                  })
-                : '';
-              const badgesHtml = renderHistoryBadge(conv);
-              return `
-                <div class="history-item ${activeClass}" data-select-conv="${escapeHtml(conv.uuid)}">
-                  <span class="history-left">
-                    <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
-                    ${badgesHtml}
-                  </span>
-                  <span class="history-right">
-                    ${dateStr ? `<span class="history-date">${escapeHtml(dateStr)}</span>` : ''}
-                    <button type="button" class="history-del" data-del-conv="${escapeHtml(conv.uuid)}" title="Удалить диалог">✕</button>
-                  </span>
-                </div>
-              `;
-            })
-            .join('');
+  let listHtml: string;
+  if (isLoadingList && sourceList.length === 0) {
+    listHtml = `<div class="history-empty">Загрузка истории диалогов…</div>`;
+  } else if (filtered.length === 0) {
+    listHtml = `<div class="history-empty">${
+      q
+        ? 'Ничего не найдено'
+        : historyTab === 'archived'
+          ? 'Архивных диалогов нет.'
+          : 'Диалогов пока нет.'
+    }</div>`;
+  } else {
+    const groups = groupConversations(filtered, historyTab === 'archived');
+    listHtml = groups
+      .map(
+        (g) => `
+        ${g.label ? `<div class="history-group-title">${escapeHtml(g.label)}</div>` : ''}
+        ${g.items.map(renderHistoryRow).join('')}
+      `,
+      )
+      .join('');
+  }
 
   drawer.innerHTML = `
     <div class="history-header-actions">
@@ -467,8 +517,8 @@ function renderHistory(): void {
       <button type="button" class="history-tab ${historyTab === 'archived' ? 'active' : ''}" data-history-tab="archived">Архив${state.archivedLoaded ? ` (${state.archivedConversations.length})` : ''}</button>
     </div>
     <div class="history-toolbar">
-      <input type="text" id="history-search" class="history-search" placeholder="Поиск по диалогам (${sourceList.length})..." value="${escapeHtml(historyFilter)}" />
-      <button type="button" id="btn-refresh-history" class="icon-btn" title="Обновить список диалогов">↻</button>
+      <input type="text" id="history-search" class="history-search" placeholder="Поиск диалогов…" value="${escapeHtml(historyFilter)}" />
+      <button type="button" id="btn-refresh-history" class="icon-btn" title="Обновить">↻</button>
     </div>
     <div class="history-list">${listHtml}</div>
   `;
@@ -651,19 +701,28 @@ function renderApprovalBox(): void {
   box.classList.remove('hidden');
   box.innerHTML = `
     <div class="approval-title">
-      ${req.isServerTool ? 'Серверный инструмент (MCP/system)' : 'Инструмент рабочего пространства'}:
+      ${req.isServerTool ? 'Серверный инструмент' : 'Действие'}:
       <code>${escapeHtml(req.name)}</code>
     </div>
     ${req.arguments ? `<pre class="approval-args">${escapeHtml(req.arguments)}</pre>` : ''}
-    <input id="approval-comment" type="text" class="approval-input" placeholder="Опциональный комментарий при отклонении..." />
+    <input id="approval-comment" type="text" class="approval-input" placeholder="Комментарий при отклонении (необязательно)..." />
     <div class="approval-actions">
-      <button type="button" id="btn-approve-tool" class="btn-primary">Разрешить</button>
+      <button type="button" id="btn-approve-tool" class="btn-primary">Разрешить выполнение</button>
+      <button type="button" id="btn-approve-chat" class="btn-secondary" title="Автоматически разрешать действия в текущем диалоге">Не спрашивать в этом диалоге</button>
       <button type="button" id="btn-reject-tool" class="btn-secondary">Отклонить</button>
     </div>
   `;
 
   document.getElementById('btn-approve-tool')!.addEventListener('click', () => {
     post({ type: 'resolveToolApproval', requestId: req.requestId, approved: true });
+  });
+  document.getElementById('btn-approve-chat')!.addEventListener('click', () => {
+    post({
+      type: 'resolveToolApproval',
+      requestId: req.requestId,
+      approved: true,
+      dontAskInChat: true,
+    });
   });
   document.getElementById('btn-reject-tool')!.addEventListener('click', () => {
     const comment = (document.getElementById('approval-comment') as HTMLInputElement).value;
@@ -735,72 +794,16 @@ function renderMessages(): void {
   }
 
   if (state.messages.length === 0) {
-    const recentHtml = state.isLoadingConversations && state.conversations.length === 0
-      ? `<div class="recent-section"><div class="recent-header"><span>Последние диалоги</span></div><div class="history-empty">Загрузка истории...</div></div>`
-      : state.conversations.length > 0
-        ? `
-          <div class="recent-section">
-            <div class="recent-header">
-              <span>Последние диалоги (${state.conversations.length})</span>
-              <button type="button" class="recent-refresh" data-refresh-history="1" title="Обновить">↻</button>
-            </div>
-            <div class="recent-list">
-              ${state.conversations
-                .slice(0, 8)
-                .map((conv) => {
-                  const title = conv.title?.trim() || 'Без названия';
-                  const dateStr = conv.last_activity
-                    ? new Date(conv.last_activity).toLocaleDateString('ru-RU', {
-                        day: '2-digit',
-                        month: '2-digit',
-                      })
-                    : '';
-                  const badgesHtml = renderHistoryBadge(conv);
-                  return `
-                    <div class="recent-item" data-recent-conv="${escapeHtml(conv.uuid)}">
-                      <span class="history-left">
-                        <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
-                        ${badgesHtml}
-                      </span>
-                      <span class="history-right">
-                        ${dateStr ? `<span class="history-date">${escapeHtml(dateStr)}</span>` : ''}
-                        <button type="button" class="history-del" data-recent-del="${escapeHtml(conv.uuid)}" title="Удалить диалог">✕</button>
-                      </span>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
-            ${
-              state.conversations.length > 8
-                ? `<button type="button" class="recent-all-btn" data-open-all-history="1">Показать все диалоги (${state.conversations.length})</button>`
-                : ''
-            }
-          </div>
-        `
-        : `
-          <div class="recent-section">
-            <div class="recent-header">
-              <span>История диалогов</span>
-              <button type="button" class="recent-refresh" data-refresh-history="1" title="Обновить">↻</button>
-            </div>
-            <div class="history-empty">
-              Диалогов пока нет.
-            </div>
-          </div>
-        `;
+    const listBtnHtml =
+      state.conversations.length > 0
+        ? `<button type="button" class="btn-secondary empty-list-btn" data-open-all-history="1">← К списку диалогов (${state.conversations.length})</button>`
+        : '';
 
     container.innerHTML = `
       <div class="empty-state">
-        <h3>1С:Напарник готов к работе</h3>
-        <p>Задайте вопрос по 1С / BSL, введите <code>@</code> для выбора файла или <code>/</code> для запуска навыка <code>SKILL.md</code>.</p>
-        <div class="quick-chips">
-          <button type="button" class="quick-chip" data-quick-skill="git-review">/git-review — Ревью изменений</button>
-          <button type="button" class="quick-chip" data-quick-skill="triage-problems">/triage-problems — Приоритет проблем</button>
-          <button type="button" class="quick-chip" data-quick-skill="explain-object">/explain-object — Обзор объекта 1С</button>
-          <button type="button" class="quick-chip" data-open-rules="1">Правила WORKMATE.md</button>
-        </div>
-        ${recentHtml}
+        <h3>1С:Напарник</h3>
+        <p>Задайте вопрос по коду 1С / BSL. Введите <code>@</code> для выбора файла, <code>/</code> для навыка или нажмите <code>Shift+Tab</code> для режима планирования.</p>
+        ${listBtnHtml}
       </div>
     `;
     return;
@@ -810,9 +813,7 @@ function renderMessages(): void {
   assistantMessageRegistry.clear();
   const parts: string[] = [];
 
-  for (let idx = 0; idx < state.messages.length; idx++) {
-    const msg = state.messages[idx];
-    const isLast = idx === state.messages.length - 1;
+  for (const msg of state.messages) {
 
     if (msg.role === 'user') {
       let userBodyHtml: string;
@@ -854,15 +855,23 @@ function renderMessages(): void {
         : '';
 
     const footerActions: string[] = [];
-    if (isLast && !msg.streaming) {
-      if (state.canContinue) {
+    if (!msg.streaming) {
+      if (msg.content) {
         footerActions.push(
-          `<button type="button" class="msg-action-btn" data-continue-conv="1" title="Продолжить ответ">Продолжить</button>`,
+          `<button type="button" class="msg-action-btn" data-copy-msg="${escapeHtml(msg.id)}" title="Копировать">Копировать</button>`,
         );
       }
-      if (state.canRetry) {
+      if (!state.isStreaming && state.supportsFeedback && msg.parentUuid) {
         footerActions.push(
-          `<button type="button" class="msg-action-btn" data-retry-msg="1" title="Повторить последний запрос">Повторить</button>`,
+          `<button type="button" class="msg-action-btn" data-regen-msg="${escapeHtml(msg.id)}" title="Заново">↻ Заново</button>`,
+        );
+      }
+      if (state.supportsFeedback && !msg.id.startsWith('stream-') && !msg.id.startsWith('final-')) {
+        const upScore = msg.like === true ? 0 : 1;
+        const downScore = msg.like === false ? 0 : -1;
+        footerActions.push(
+          `<button type="button" class="msg-action-btn msg-feedback-btn ${msg.like === true ? 'active' : ''}" data-like-msg="${escapeHtml(msg.id)}" data-like-score="${upScore}" title="Помогло">👍</button>`,
+          `<button type="button" class="msg-action-btn msg-feedback-btn ${msg.like === false ? 'active' : ''}" data-like-msg="${escapeHtml(msg.id)}" data-like-score="${downScore}" title="Не то">👎</button>`,
         );
       }
     }
@@ -884,11 +893,6 @@ function renderMessages(): void {
             <span class="msg-role">1С:Напарник</span>
             ${streamingHeaderBadge}
           </span>
-          ${
-            !msg.streaming && msg.content
-              ? `<button type="button" class="msg-copy-btn" data-copy-msg="${escapeHtml(msg.id)}" title="Копировать ответ">Копировать</button>`
-              : ''
-          }
         </div>
         ${reasoningHtml}
         <div class="msg-body">${bodyInner}</div>
@@ -977,9 +981,18 @@ function renderAll(): void {
   const errorBox = document.getElementById('error-box')!;
   if (state.error) {
     errorBox.classList.remove('hidden');
-    errorBox.textContent = state.error;
+    errorBox.innerHTML = `
+      <div class="error-row">
+        <span class="error-text">${escapeHtml(state.error)}</span>
+        ${state.canRetryError ? `<button type="button" id="btn-error-retry" class="btn-secondary error-retry-btn">Повторить</button>` : ''}
+      </div>
+    `;
+    document.getElementById('btn-error-retry')?.addEventListener('click', () => {
+      post({ type: 'retryLastMessage' });
+    });
   } else {
     errorBox.classList.add('hidden');
+    errorBox.innerHTML = '';
   }
 
   const activityBar = document.getElementById('activity-bar')!;
@@ -995,10 +1008,27 @@ function renderAll(): void {
     activityBar.innerHTML = '';
   }
 
-  const autoApproveChk = document.getElementById('chk-auto-approve') as HTMLInputElement;
-  autoApproveChk.checked = state.autoApproveAll;
-  const autoApproveLabel = document.getElementById('auto-approve-label')!;
-  autoApproveLabel.classList.toggle('active', state.autoApproveAll);
+  const workModeBtn = document.getElementById('btn-work-mode') as HTMLButtonElement;
+  const isPlan = state.workMode === 'plan';
+  workModeBtn.textContent = isPlan ? 'ПЛАНИРОВАНИЕ' : 'ИСПОЛНЕНИЕ';
+  workModeBtn.classList.toggle('plan-mode', isPlan);
+  workModeBtn.title = isPlan
+    ? 'Режим планирования: только чтение и анализ (Shift+Tab — переключить на Исполнение)'
+    : 'Режим исполнения: чтение и внесение изменений (Shift+Tab — переключить на Планирование)';
+
+  const toolModeSel = document.getElementById('sel-tool-mode') as HTMLSelectElement;
+  if (isPlan) {
+    toolModeSel.value = 'readonly';
+    toolModeSel.disabled = true;
+    toolModeSel.title =
+      'В режиме плана разрешено только чтение. Выйдите из PlanMode (Shift+Tab) для смены.';
+  } else {
+    toolModeSel.value = state.chatAutoApproved ? 'auto' : state.toolApprovalMode;
+    toolModeSel.disabled = false;
+    toolModeSel.title = state.chatAutoApproved
+      ? 'Для этого диалога включено «Не спрашивать»'
+      : 'Режим подтверждения действий Напарника';
+  }
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;
   sendBtn.textContent = state.isStreaming ? 'Стоп' : 'Отправить';

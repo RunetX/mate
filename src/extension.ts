@@ -185,7 +185,11 @@ export function activate(context: vscode.ExtensionContext): void {
       ) {
         void chatController.refreshConversations();
       }
-      if (e.affectsConfiguration('naparnik.autoApproveAllTools')) {
+      if (
+        e.affectsConfiguration('naparnik.toolApprovalMode') ||
+        e.affectsConfiguration('naparnik.autoApproveAllTools') ||
+        e.affectsConfiguration('naparnik.autoApproveReadOnlyTools')
+      ) {
         chatController.syncConfig();
       }
     }),

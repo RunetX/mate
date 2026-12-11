@@ -3,6 +3,8 @@ export type ScriptLanguage = 'ru' | 'en';
 export type MessageRole = 'user' | 'assistant' | 'tool';
 export type ApiMode = 'auto' | 'chat_api' | 'public_v1';
 export type ConversationSource = 'chat_api' | 'public_v1';
+export type ToolApprovalMode = 'confirm' | 'changes' | 'auto' | 'readonly';
+export type ChatWorkMode = 'build' | 'plan';
 
 export type ToolStatus =
   | 'ok'
@@ -108,6 +110,14 @@ export interface ChatApiUserMessageContent {
   tools?: ClientTool[];
 }
 
+export interface ConversationFeedback {
+  type: string;
+  content?: {
+    score?: number;
+    comment?: string;
+  };
+}
+
 export interface ConversationMessage {
   uuid: string;
   parent_uuid: string | null;
@@ -120,6 +130,7 @@ export interface ConversationMessage {
     | ToolContent[]
     | null;
   create_time?: string;
+  feedbacks?: ConversationFeedback[];
 }
 
 export interface ConversationDetails {
@@ -139,10 +150,14 @@ export interface ConversationDetails {
 
 export interface SendMessageRequest {
   parent_uuid: string | null;
-  role: 'user' | 'tool';
-  content: string | ToolContent[];
+  role?: 'user' | 'tool';
+  content?: string | ToolContent[];
   tools?: ClientTool[];
   no_generate?: boolean;
+  /** True for `/chat_api/v1` server-side answer regeneration (`{ parent_uuid, regenerate: true }`) */
+  regenerate?: boolean;
+  /** Optional EDT work mode (`build` | `plan`) sent on `/chat_api/v1` user messages */
+  mode?: ChatWorkMode;
 }
 
 export interface SseRawPacket {
