@@ -5,14 +5,38 @@
 html,
 body,
 #app {
-  margin: 0;
-  padding: 0;
+  margin: 0 !important;
+  padding: 0 !important;
   height: 100%;
   width: 100%;
+  overflow: hidden !important;
   background: var(--vscode-sideBar-background);
   color: var(--vscode-foreground);
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
+}
+
+/* Native thin scrollbars matching VS Code theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: var(--vscode-scrollbarSlider-activeBackground);
 }
 
 .hidden {
@@ -22,25 +46,39 @@ body,
 .shell {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 .topbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   padding: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-bottom: 1px solid var(--vscode-panel-border);
   background: var(--vscode-sideBarSectionHeader-background);
 }
 
-.topbar-left,
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
 .conv-title {
@@ -65,8 +103,10 @@ body,
 }
 
 .history-drawer {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--vscode-sideBar-background);
@@ -74,6 +114,7 @@ body,
 }
 
 .history-header-actions {
+  flex-shrink: 0;
   margin-bottom: 8px;
 }
 
@@ -83,9 +124,12 @@ body,
 }
 
 .history-list {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -101,6 +145,8 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
   padding: 5px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -137,6 +183,8 @@ body,
 }
 
 .context-bar {
+  flex-shrink: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -149,6 +197,7 @@ body,
 
 .ctx-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -187,9 +236,11 @@ body,
 }
 
 .toast {
+  flex-shrink: 0;
   padding: 6px 10px;
   font-size: 12px;
   border-bottom: 1px solid var(--vscode-panel-border);
+  overflow-wrap: anywhere;
 }
 
 .toast-info {
@@ -201,8 +252,12 @@ body,
 }
 
 .messages {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: 10px 8px;
   display: flex;
   flex-direction: column;
@@ -235,7 +290,10 @@ body,
   border-radius: 6px;
   padding: 8px 10px;
   border: 1px solid var(--vscode-panel-border);
-  word-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .msg-user {
@@ -251,6 +309,18 @@ body,
   font-weight: 600;
   opacity: 0.75;
   margin-bottom: 4px;
+}
+
+.msg-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.msg-body a {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .msg-body p {
@@ -278,10 +348,14 @@ body,
   background: var(--vscode-textCodeBlock-background);
   padding: 1px 4px;
   border-radius: 3px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .code-block {
   margin: 6px 0;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--vscode-panel-border);
   border-radius: 4px;
   overflow: hidden;
@@ -292,6 +366,8 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
   padding: 3px 8px;
   background: var(--vscode-editorGroupHeader-tabsBackground);
   border-bottom: 1px solid var(--vscode-panel-border);
@@ -305,6 +381,7 @@ body,
 
 .code-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -325,7 +402,9 @@ body,
 .code-block pre {
   margin: 0;
   padding: 8px;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   font-family: var(--vscode-editor-font-family);
   font-size: 12px;
   line-height: 1.4;
@@ -349,6 +428,8 @@ body,
   margin-top: 4px;
   opacity: 0.85;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .tool-list {
@@ -356,6 +437,7 @@ body,
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .tool-card {
@@ -364,32 +446,47 @@ body,
   padding: 4px 6px;
   font-size: 11px;
   background: var(--vscode-editor-background);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .tool-card summary {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
+  min-width: 0;
 }
 
 .tool-name {
   font-family: var(--vscode-editor-font-family);
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-badge {
   opacity: 0.8;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .tool-pre {
   margin: 4px 0 0;
   padding: 4px;
   max-height: 140px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--vscode-textCodeBlock-background);
   font-family: var(--vscode-editor-font-family);
   font-size: 11px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .tool-progress {
@@ -397,9 +494,12 @@ body,
   padding: 6px 8px;
   border-radius: 4px;
   background: var(--vscode-inputValidation-infoBackground);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .approval-box {
+  flex-shrink: 0;
   margin: 0 8px 6px;
   padding: 8px;
   border: 1px solid var(--vscode-focusBorder);
@@ -408,25 +508,33 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: calc(100% - 16px);
 }
 
 .approval-title {
   font-size: 12px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .approval-args {
   margin: 0;
   padding: 6px;
   max-height: 110px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--vscode-textCodeBlock-background);
   font-family: var(--vscode-editor-font-family);
   font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .approval-input {
   width: 100%;
+  min-width: 0;
   padding: 4px 6px;
   background: var(--vscode-input-background);
   color: var(--vscode-input-foreground);
@@ -440,15 +548,19 @@ body,
 }
 
 .error-box {
+  flex-shrink: 0;
   margin: 0 8px 6px;
   padding: 6px 8px;
   border-radius: 4px;
   font-size: 12px;
   background: var(--vscode-inputValidation-errorBackground);
   border: 1px solid var(--vscode-inputValidation-errorBorder);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .composer {
+  flex-shrink: 0;
   position: relative;
   border-top: 1px solid var(--vscode-panel-border);
   padding: 6px 8px 8px;
@@ -456,6 +568,8 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mention-popup {
@@ -481,6 +595,10 @@ body,
   padding: 5px 8px;
   font-size: 12px;
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .mention-item:hover {
@@ -517,6 +635,10 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 2px 6px;
   border-radius: 10px;
   font-size: 11px;
@@ -531,18 +653,25 @@ body,
   cursor: pointer;
   padding: 0;
   font-size: 11px;
+  flex-shrink: 0;
 }
 
 .input-row {
   display: flex;
   gap: 6px;
   align-items: flex-end;
+  min-width: 0;
+  width: 100%;
 }
 
 #prompt-input {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   min-height: 44px;
   max-height: 160px;
+  overflow-y: hidden;
+  overflow-x: hidden;
   resize: none;
   padding: 6px 8px;
   border-radius: 4px;
@@ -566,6 +695,8 @@ body,
   padding: 6px 12px;
   cursor: pointer;
   font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .btn-primary:hover,
@@ -643,6 +774,12 @@ body,
 }
 
 .file-link {
+  display: inline;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: left;
   background: var(--vscode-textCodeBlock-background);
   border: 1px solid transparent;
   color: var(--vscode-textLink-foreground);
@@ -701,6 +838,7 @@ body,
 
 .msg-footer-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
   padding-top: 6px;
@@ -816,15 +954,18 @@ body,
 }
 
 .history-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   margin-bottom: 6px;
+  min-width: 0;
 }
 
 .history-toolbar .history-search {
   margin-bottom: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .history-hint {
@@ -907,9 +1048,11 @@ body,
 }
 
 .history-tabs {
+  flex-shrink: 0;
   display: flex;
   gap: 4px;
   margin-bottom: 6px;
+  min-width: 0;
 }
 
 .history-tab {
@@ -1042,6 +1185,8 @@ body,
 }
 
 .activity-bar {
+  flex-shrink: 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1174,7 +1319,9 @@ body,
   border-radius: 3px;
   padding: 2px 5px;
   font-size: 11px;
-  max-width: 195px;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 195px;
   cursor: pointer;
 }
 

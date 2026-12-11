@@ -2,12 +2,16 @@
   "name": "1c-mate",
   "displayName": "1С:Кент",
   "description": "1C:Mate (1С:Кент) — AI-помощник для разработки на языке 1С (BSL / OneScript) в VS Code (API code.1c.ai)",
-  "version": "0.3.0",
-  "publisher": "mate-1c",
+  "version": "0.3.1",
+  "publisher": "SemenTian",
   "icon": "media/logo.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/RunetX/mate.git"
+  },
+  "homepage": "https://github.com/RunetX/mate#readme",
+  "bugs": {
+    "url": "https://github.com/RunetX/mate/issues"
   },
   "license": "MIT",
   "engines": {

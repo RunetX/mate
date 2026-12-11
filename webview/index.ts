@@ -236,7 +236,9 @@ function buildShell(): void {
 
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
-    textarea.style.height = `${Math.min(160, Math.max(44, textarea.scrollHeight))}px`;
+    const nextHeight = Math.min(160, Math.max(44, textarea.scrollHeight));
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 160 ? 'auto' : 'hidden';
 
     const caret = textarea.selectionStart;
     const beforeCaret = textarea.value.slice(0, caret);
@@ -357,6 +359,7 @@ function submitPrompt(): void {
     const matched = state.skills.find((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())!;
     textarea.value = '';
     textarea.style.height = '44px';
+    textarea.style.overflowY = 'hidden';
     slashOpen = false;
     renderSlashPopup();
     post({ type: 'runSkillFromChat', name: matched.name, extraInput: slashCmd[2]?.trim() });
@@ -366,6 +369,7 @@ function submitPrompt(): void {
   post({ type: 'sendMessage', text, attachments });
   textarea.value = '';
   textarea.style.height = '44px';
+  textarea.style.overflowY = 'hidden';
   attachments = [];
   mentionOpen = false;
   slashOpen = false;
@@ -684,6 +688,7 @@ function renderSlashPopup(): void {
       const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
       textarea.value = '';
       textarea.style.height = '44px';
+      textarea.style.overflowY = 'hidden';
       slashOpen = false;
       renderSlashPopup();
       post({ type: 'runSkillFromChat', name });
