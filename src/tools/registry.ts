@@ -5,6 +5,14 @@ export interface ToolExecutionContext {
   signal?: AbortSignal;
 }
 
+export interface ToolExecutionMeta {
+  filePath?: string;
+  startLine?: number;
+  endLine?: number;
+  rollbackId?: string;
+  hasDiff?: boolean;
+}
+
 export interface RegisteredTool {
   definition: ClientTool;
   readOnly: boolean;
@@ -23,6 +31,7 @@ export interface RegisteredTool {
   ) => Promise<{
     status: 'ok' | 'rejected' | 'error';
     content: string;
+    meta?: ToolExecutionMeta;
   }>;
 }
 
@@ -144,17 +153,19 @@ export class ToolRegistry {
     }
   }
 
-  public async executeToolCall(
+  public async executeToolCallWithMeta(
     call: ToolCall,
     ctx: ToolExecutionContext,
     timeoutMs = 30000,
-  ): Promise<ToolContent> {
+  ): Promise<{ toolContent: ToolContent; meta?: ToolExecutionMeta }> {
     const tool = this.tools.get(call.function.name);
     if (!tool) {
       return {
-        tool_call_id: call.id,
-        status: 'error',
-        content: `Неизвестный клиентский инструмент: ${call.function.name}`,
+        toolContent: {
+          tool_call_id: call.id,
+          status: 'error',
+          content: `Неизвестный клиентский инструмент: ${call.function.name}`,
+        },
       };
     }
 
@@ -166,16 +177,20 @@ export class ToolRegistry {
           parsedArgs = raw as Record<string, unknown>;
         } else {
           return {
-            tool_call_id: call.id,
-            status: 'error',
-            content: 'Аргументы инструмента должны быть JSON-объектом.',
+            toolContent: {
+              tool_call_id: call.id,
+              status: 'error',
+              content: 'Аргументы инструмента должны быть JSON-объектом.',
+            },
           };
         }
       } catch (err) {
         return {
-          tool_call_id: call.id,
-          status: 'error',
-          content: `Некорректный JSON аргументов инструмента: ${err instanceof Error ? err.message : String(err)}`,
+          toolContent: {
+            tool_call_id: call.id,
+            status: 'error',
+            content: `Некорректный JSON аргументов инструмента: ${err instanceof Error ? err.message : String(err)}`,
+          },
         };
       }
     }
@@ -190,27 +205,43 @@ export class ToolRegistry {
       ]);
 
       return {
-        tool_call_id: call.id,
-        status: result.status,
-        content: result.content,
+        toolContent: {
+          tool_call_id: call.id,
+          status: result.status,
+          content: result.content,
+        },
+        meta: result.meta,
       };
     } catch (err) {
       if (err instanceof Error && err.message === '__TIMEOUT__') {
         return {
-          tool_call_id: call.id,
-          status: 'timeout',
-          content: `Превышено время выполнения инструмента ${call.function.name} (${Math.round(timeoutMs / 1000)}с).`,
+          toolContent: {
+            tool_call_id: call.id,
+            status: 'timeout',
+            content: `Превышено время выполнения инструмента ${call.function.name} (${Math.round(timeoutMs / 1000)}с).`,
+          },
         };
       }
       return {
-        tool_call_id: call.id,
-        status: 'error',
-        content: err instanceof Error ? err.message : String(err),
+        toolContent: {
+          tool_call_id: call.id,
+          status: 'error',
+          content: err instanceof Error ? err.message : String(err),
+        },
       };
     } finally {
       if (timer) {
         clearTimeout(timer);
       }
     }
+  }
+
+  public async executeToolCall(
+    call: ToolCall,
+    ctx: ToolExecutionContext,
+    timeoutMs = 30000,
+  ): Promise<ToolContent> {
+    const { toolContent } = await this.executeToolCallWithMeta(call, ctx, timeoutMs);
+    return toolContent;
   }
 }

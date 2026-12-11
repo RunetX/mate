@@ -5,7 +5,7 @@ import { DiffPreviewManager } from '../editor/diffPreview';
 import { replaceContent } from './contentReplacer';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './fileTracker';
 import { resolveWorkspacePath } from './pathSafety';
-import { RegisteredTool } from './registry';
+import { RegisteredTool, ToolExecutionMeta } from './registry';
 
 export interface EditToolsDeps {
   diffPreview: DiffPreviewManager;
@@ -20,7 +20,7 @@ async function applyFullFileWrite(
   relPath: string,
   proposedContent: string,
   description: string,
-): Promise<{ status: 'ok' | 'rejected' | 'error'; content: string }> {
+): Promise<{ status: 'ok' | 'rejected' | 'error'; content: string; meta?: ToolExecutionMeta }> {
   const fullPath = resolveWorkspacePath(workspaceRoot, relPath);
   deps.readOnlyGuard.assertWritable(workspaceRoot, fullPath);
 
@@ -63,13 +63,14 @@ async function applyFullFileWrite(
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
   await fs.writeFile(fullPath, proposedContent, 'utf8');
 
-  deps.rollbackStack.push({
+  const rbEntry = deps.rollbackStack.push({
     fullPath,
     relativePath: relPath,
     operation: fileExists ? 'edit' : 'create',
     description,
     existedBefore: fileExists,
     previousContent: fileExists ? originalContent : undefined,
+    newContent: proposedContent,
   });
   await deps.fileTracker.recordWrite(fullPath, proposedContent);
 
@@ -81,6 +82,12 @@ async function applyFullFileWrite(
     content: fileExists
       ? `Изменения успешно применены к файлу ${relPath}.`
       : `Файл ${relPath} успешно создан.`,
+    meta: {
+      filePath: relPath,
+      startLine: 1,
+      rollbackId: rbEntry.id,
+      hasDiff: true,
+    },
   };
 }
 
@@ -178,13 +185,14 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
       }
 
       await fs.writeFile(fullPath, replaceResult.newContent, 'utf8');
-      deps.rollbackStack.push({
+      const rbEntry = deps.rollbackStack.push({
         fullPath,
         relativePath: relPath,
         operation: 'edit',
         description,
         existedBefore: true,
         previousContent: originalContent,
+        newContent: replaceResult.newContent,
       });
       await deps.fileTracker.recordWrite(fullPath, replaceResult.newContent);
 
@@ -198,6 +206,13 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
       return {
         status: 'ok',
         content: `Правка применена к ${relPath}${rangeInfo}: замен ${replaceResult.replacedCount}, стратегия ${replaceResult.strategy ?? 'simple'}.`,
+        meta: {
+          filePath: relPath,
+          startLine: replaceResult.startLine,
+          endLine: replaceResult.endLine,
+          rollbackId: rbEntry.id,
+          hasDiff: true,
+        },
       };
     },
   };
@@ -314,19 +329,25 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
       }
 
       await fs.unlink(fullPath);
-      deps.rollbackStack.push({
+      const rbEntry = deps.rollbackStack.push({
         fullPath,
         relativePath: relPath,
         operation: 'delete',
         description,
         existedBefore: true,
         previousContent,
+        newContent: '',
       });
       deps.fileTracker.forget(fullPath);
 
       return {
         status: 'ok',
-        content: `Файл ${relPath} удалён (можно восстановить командой «1С:Напарник: Откатить последнюю AI-правку»).`,
+        content: `Файл ${relPath} удалён (можно восстановить кнопкой «Откатить» в чате или командой отката последней AI-правки).`,
+        meta: {
+          filePath: relPath,
+          rollbackId: rbEntry.id,
+          hasDiff: true,
+        },
       };
     },
   };

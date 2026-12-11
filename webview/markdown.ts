@@ -18,13 +18,52 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const FILE_EXT_GROUP =
+  '(?:bsl|os|mdo|xml|form|json|ts|tsx|js|jsx|md|css|html|yml|yaml|properties|txt)';
+const INLINE_FILE_REF_RE = new RegExp(
+  `^([A-Za-zА-Яа-яЁё0-9_./\\\\-]+\\.${FILE_EXT_GROUP})(?:(?::|#L)(\\d+)(?:(?:-|-#?L)(\\d+))?)?$`,
+  'i',
+);
+
+export function parseFileReference(
+  raw: string,
+): { path: string; line?: number; endLine?: number } | null {
+  const trimmed = raw.trim();
+  if (!trimmed || /^https?:\/\//i.test(trimmed) || trimmed.includes('..')) {
+    return null;
+  }
+  const m = trimmed.match(INLINE_FILE_REF_RE);
+  if (!m) {
+    return null;
+  }
+  const filePath = m[1].replace(/\\/g, '/').replace(/^\/+/, '');
+  const line = m[2] ? Number(m[2]) : undefined;
+  const endLine = m[3] ? Number(m[3]) : undefined;
+  return { path: filePath, line, endLine };
+}
+
+function renderFileLinkButton(
+  label: string,
+  ref: { path: string; line?: number; endLine?: number },
+): string {
+  const lineAttr = ref.line ? ` data-file-line="${ref.line}"` : '';
+  const endAttr = ref.endLine ? ` data-file-end-line="${ref.endLine}"` : '';
+  const title = ref.line ? `Открыть ${ref.path}:${ref.line}` : `Открыть ${ref.path}`;
+  return `<button type="button" class="file-link" data-file-path="${escapeHtml(ref.path)}"${lineAttr}${endAttr} title="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+}
+
 function renderInlineMarkdown(text: string): string {
   // Split by inline code first so code spans aren't altered by bold/italic rules
   const parts = text.split(/(`[^`\n]+`)/g);
   return parts
     .map((part) => {
       if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-        return `<code class="inline-code">${escapeHtml(part.slice(1, -1))}</code>`;
+        const inner = part.slice(1, -1);
+        const fileRef = parseFileReference(inner);
+        if (fileRef) {
+          return renderFileLinkButton(inner, fileRef);
+        }
+        return `<code class="inline-code">${escapeHtml(inner)}</code>`;
       }
       let safe = escapeHtml(part);
       safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
@@ -33,6 +72,14 @@ function renderInlineMarkdown(text: string): string {
         /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
         '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
       );
+      // Local workspace file links in markdown `[Label](src/Module.bsl#L42)`
+      safe = safe.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label: string, href: string) => {
+        const ref = parseFileReference(href);
+        if (!ref) {
+          return full;
+        }
+        return renderFileLinkButton(label, ref);
+      });
       return safe;
     })
     .join('');

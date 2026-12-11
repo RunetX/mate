@@ -142,13 +142,14 @@ export function createMetadataEditTools(deps: EditToolsDeps): RegisteredTool[] {
       await fs.mkdir(path.dirname(plan.targetFullPath), { recursive: true });
       await fs.writeFile(plan.targetFullPath, plan.proposedContent, 'utf8');
 
-      deps.rollbackStack.push({
+      const rbEntry = deps.rollbackStack.push({
         fullPath: plan.targetFullPath,
         relativePath: plan.targetRelativePath,
         operation: plan.existedBefore ? 'edit' : 'create',
         description: plan.summary,
         existedBefore: plan.existedBefore,
         previousContent: plan.existedBefore ? plan.originalContent : undefined,
+        newContent: plan.proposedContent,
       });
       await deps.fileTracker.recordWrite(plan.targetFullPath, plan.proposedContent);
 
@@ -158,6 +159,12 @@ export function createMetadataEditTools(deps: EditToolsDeps): RegisteredTool[] {
       return {
         status: 'ok',
         content: `Выполнено: ${plan.summary} (${plan.targetRelativePath}${plan.uuid ? `, uuid: ${plan.uuid}` : ''}).`,
+        meta: {
+          filePath: plan.targetRelativePath,
+          startLine: 1,
+          rollbackId: rbEntry.id,
+          hasDiff: true,
+        },
       };
     },
   };

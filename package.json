@@ -192,6 +192,22 @@
         "command": "naparnik.textRefine",
         "title": "Улучшить / исправить выделенный текст...",
         "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.openWorkmateRules",
+        "title": "Открыть / создать правила WORKMATE.md",
+        "category": "1С:Напарник",
+        "icon": "$(law)"
+      },
+      {
+        "command": "naparnik.addSelectionToChat",
+        "title": "Добавить выделенный код в чат",
+        "category": "1С:Напарник"
+      },
+      {
+        "command": "naparnik.addFilesToChat",
+        "title": "Добавить файл(ы) в чат 1С:Напарник",
+        "category": "1С:Напарник"
       }
     ],
     "submenus": [
@@ -223,6 +239,12 @@
           "command": "naparnik.gitReviewChanges",
           "when": "scmProvider == git",
           "group": "navigation@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "naparnik.addFilesToChat",
+          "group": "navigation@100"
         }
       ],
       "editor/context": [
@@ -261,8 +283,12 @@
           "group": "3_analyze@3"
         },
         {
+          "command": "naparnik.addSelectionToChat",
+          "group": "4_chat@1"
+        },
+        {
           "command": "naparnik.triggerInlineCompletion",
-          "group": "4_inline@1"
+          "group": "5_inline@1"
         }
       ]
     },
@@ -371,6 +397,13 @@
           ],
           "default": "manual",
           "description": "Режим фонового AI-анализа последних изменений с выводом маркеров в панель «Проблемы»."
+        },
+        "naparnik.chat.maxAutoContinues": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Максимум автоматических продолжений ответа (AutoContinuePolicy), если ассистент остановился на промежуточной фразе без вызова инструмента. 0 — отключить."
         }
       }
     }

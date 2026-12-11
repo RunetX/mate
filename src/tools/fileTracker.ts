@@ -87,14 +87,17 @@ export interface RollbackEntry {
   description: string;
   existedBefore: boolean;
   previousContent?: string;
+  newContent?: string;
   appliedAt: number;
+  rolledBack?: boolean;
 }
 
 /**
- * In-memory rollback stack for agent file mutations (modeled after 1C:EDT's `EditRollback`).
+ * In-memory rollback stack for agent file mutations (modeled after 1C:EDT's `EditRollback` + `DiffPreviewStore`).
  */
 export class EditRollbackStack {
   private readonly entries: RollbackEntry[] = [];
+  private readonly byId = new Map<string, RollbackEntry>();
   private readonly maxEntries: number;
 
   constructor(maxEntries = 50) {
@@ -106,34 +109,44 @@ export class EditRollbackStack {
       ...entry,
       id: crypto.randomUUID(),
       appliedAt: Date.now(),
+      rolledBack: false,
     };
     this.entries.push(fullEntry);
+    this.byId.set(fullEntry.id, fullEntry);
     if (this.entries.length > this.maxEntries) {
-      this.entries.shift();
+      const dropped = this.entries.shift();
+      if (dropped) {
+        this.byId.delete(dropped.id);
+      }
     }
     return fullEntry;
   }
 
+  public getById(id: string): RollbackEntry | undefined {
+    return this.byId.get(id);
+  }
+
   public peek(): RollbackEntry | undefined {
-    return this.entries[this.entries.length - 1];
+    for (let i = this.entries.length - 1; i >= 0; i--) {
+      if (!this.entries[i].rolledBack) {
+        return this.entries[i];
+      }
+    }
+    return undefined;
   }
 
   public get size(): number {
-    return this.entries.length;
+    return this.entries.filter((e) => !e.rolledBack).length;
   }
 
   public list(): RollbackEntry[] {
-    return [...this.entries].reverse();
+    return this.entries.filter((e) => !e.rolledBack).reverse();
   }
 
-  public async rollbackLast(
+  private async applyRollback(
+    entry: RollbackEntry,
     tracker?: FileModificationTracker,
-  ): Promise<{ ok: boolean; entry?: RollbackEntry; message: string }> {
-    const entry = this.entries.pop();
-    if (!entry) {
-      return { ok: false, message: 'Нет применённых AI-правок для отката.' };
-    }
-
+  ): Promise<{ ok: boolean; entry: RollbackEntry; message: string }> {
     try {
       if (!entry.existedBefore) {
         try {
@@ -144,6 +157,7 @@ export class EditRollbackStack {
           }
         }
         tracker?.forget(entry.fullPath);
+        entry.rolledBack = true;
         return {
           ok: true,
           entry,
@@ -155,20 +169,43 @@ export class EditRollbackStack {
       await fs.mkdir(path.dirname(entry.fullPath), { recursive: true });
       await fs.writeFile(entry.fullPath, contentToRestore, 'utf8');
       await tracker?.recordWrite(entry.fullPath, contentToRestore);
+      entry.rolledBack = true;
       return {
         ok: true,
         entry,
         message: `Откат выполнен: восстановлено прежнее содержимое ${entry.relativePath} (${entry.description}).`,
       };
     } catch (err) {
-      // Put entry back so user can retry if I/O failed transiently
-      this.entries.push(entry);
       return {
         ok: false,
         entry,
         message: `Не удалось откатить ${entry.relativePath}: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
+  }
+
+  public async rollbackById(
+    id: string,
+    tracker?: FileModificationTracker,
+  ): Promise<{ ok: boolean; entry?: RollbackEntry; message: string }> {
+    const entry = this.byId.get(id);
+    if (!entry) {
+      return { ok: false, message: 'Запись об этой правке не найдена в текущей сессии.' };
+    }
+    if (entry.rolledBack) {
+      return { ok: false, entry, message: `Правка для ${entry.relativePath} уже была откачена.` };
+    }
+    return this.applyRollback(entry, tracker);
+  }
+
+  public async rollbackLast(
+    tracker?: FileModificationTracker,
+  ): Promise<{ ok: boolean; entry?: RollbackEntry; message: string }> {
+    const entry = this.peek();
+    if (!entry) {
+      return { ok: false, message: 'Нет применённых AI-правок для отката.' };
+    }
+    return this.applyRollback(entry, tracker);
   }
 }
 

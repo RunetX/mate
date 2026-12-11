@@ -6,7 +6,7 @@
 
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.90.0-007ACC?logo=visualstudiocode&logoColor=white)](https://code.visualstudio.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/Vitest-40%20passed-6E9F18?logo=vitest&logoColor=white)](#скрипты-разработки)
+[![Tests](https://img.shields.io/badge/Vitest-45%20passed-6E9F18?logo=vitest&logoColor=white)](#скрипты-разработки)
 [![API](https://img.shields.io/badge/1%D0%A1%3A%D0%9D%D0%B0%D0%BF%D0%B0%D1%80%D0%BD%D0%B8%D0%BA-Public%20API%20v1-F4C542)](https://code.1c.ai/public-api/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](#лицензия)
 
@@ -18,12 +18,13 @@
 
 ## ✨ Основные возможности
 
-### 💬 Боковая панель чата (Activity Bar)
-- **История диалогов:** создание, переключение, удаление, ручное переименование и автогенерация заголовков после первого ответа (`POST /title`).
-- **Потоковый вывод (SSE):** отображение ответа в реальном времени, сворачиваемый блок **«Размышления»** (`reasoning_content`) и мгновенная отмена генерации (`AbortSignal`).
-- **Контроль контекста:** индикатор заполненности (`token_count / max_context_length`) и ручное сжатие контекста (`POST /compact`).
-- **Гибкое прикрепление контекста:** быстрые кнопки `+ Файл`, `+ Выделение`, `+ Ошибки` (включая диагностики **BSL Language Server**) и поиск файлов рабочего пространства через `@`.
-- **Действия на блоках кода:** **Копировать**, **Вставить** в активный редактор и **Diff** для сравнения с текущим файлом.
+### 💬 Боковая панель чата (Activity Bar — паритет с 1C:EDT)
+- **История диалогов:** поиск по названию, даты активности, создание, переключение, удаление, нативное переименование и автогенерация заголовков после первого ответа (`POST /title`).
+- **Потоковый вывод (SSE) и `AutoContinuePolicy`:** отображение ответа в реальном времени, сворачиваемый блок **«Размышления»** (`reasoning_content`), автоматическое продолжение оборванных промежуточных ответов, кнопки **Копировать**, **Продолжить**, **Повторить** и мгновенная отмена (`AbortSignal`).
+- **Иерархические правила `WORKMATE.md`:** автоподключение глобальных (`~/.naparnik/WORKMATE.md`) и проектных (`WORKMATE.md`, `.naparnik/WORKMATE.md`) правил в начало каждого диалога + кнопка **`WORKMATE`** в шапке чата для быстрого открытия или создания правил.
+- **Кликабельные ссылки и интерактивные карточки правок:** пути вида `src/.../Module.bsl:42` в ответах открывают файл прямо на нужной строке; на карточках правок (`edit_file`, `write_file`, `delete_file`, `1c_edit_metadata`) доступны кнопки **Открыть**, **Diff** и **Откатить** конкретную правку.
+- **Slash-команды `/` и контекст:** ввод `/` или кнопка `/ Навык` запускает любой из 18 встроенных или проектных `SKILL.md` прямо из чата; прикрепление контекста через `+ Файл`, `+ Выделение`, `+ Ошибки`, `@ Файл`, а также из контекстного меню **Explorer** («Добавить файл(ы) в чат») и редактора («Добавить выделенный код в чат»).
+- **Контроль контекста и блоки кода:** индикатор заполненности (`token_count / max_context_length`), сжатие (`POST /compact`), кнопки **Копировать**, **Вставить** и **Diff** на блоках кода.
 
 ### ✏️ Безопасные точечные правки и откат
 - **Каскадный поиск фрагментов (`edit_file`):** 8 стратегий сопоставления (`simple` → `indentation_flexible` с автовыравниванием отступов → `line_trimmed` → `whitespace_normalized` → `escape_normalized` → `trimmed_boundary` → `block_anchor` → `context_aware`) с сохранением **UTF-8 BOM** и **CRLF/LF** (критично для `.bsl`), защитой от неоднозначных замен и предпросмотром в `vscode.diff`.
@@ -132,6 +133,7 @@ npm run package
 | `naparnik.autoApproveReadOnlyTools` | `true` | Автоматически выполнять read-only инструменты без подтверждения |
 | `naparnik.readOnlyPaths` | `[]` | Относительные пути и glob-шаблоны, защищённые от записи агентом |
 | `naparnik.backgroundReview.mode` | `manual` | Режим фонового AI-анализа изменений: `manual`, `onSave` или `disabled` |
+| `naparnik.chat.maxAutoContinues` | `2` | Максимум автопродолжений ответа (`AutoContinuePolicy`, `0` — отключить) |
 | `naparnik.inlineCompletion.mode` | `manual` | Режим ghost text: `manual` (`Alt+\`), `auto` или `disabled` |
 | `naparnik.inlineCompletion.debounceMs` | `600` | Пауза (мс) перед автозапросом в режиме `auto` |
 | `naparnik.budgetRefreshMinutes` | `5` | Интервал (мин) обновления статуса лимитов в Status Bar |
@@ -157,7 +159,7 @@ npm run package
 │   ├── icon.svg                   # Иконка Activity Bar
 │   └── skills/                    # 18 встроенных навыков SKILL.md и препроцессорных tools/*.json
 ├── webview/                       # UI боковой панели чата, безопасный Markdown-рендерер, стили VS Code
-├── test/                          # 40 юнит-тестов (Vitest)
+├── test/                          # 45 юнит-тестов (Vitest)
 ├── docs/rea-edt-analysis/         # Технический разбор плагина 1C:EDT и план миграции
 └── esbuild.mjs                    # Бандлинг extension host (Node/CJS) и webview (Browser/IIFE)
 ```
@@ -169,7 +171,7 @@ npm run package
 | Команда | Назначение |
 | --- | --- |
 | `npm run typecheck` | Проверка типов TypeScript (`tsc --noEmit`) |
-| `npm test` | Запуск всех 40 юнит-тестов (Vitest) |
+| `npm test` | Запуск всех 45 юнит-тестов (Vitest) |
 | `npm run build` | Сборка `dist/extension.js` и `dist/webview.js` |
 | `npm run watch` | Сборка в режиме отслеживания изменений |
 | `npm run package` | Сборка и упаковка в `.vsix` |

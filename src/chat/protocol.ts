@@ -7,6 +7,12 @@ export interface UiToolExecution {
   isServerTool: boolean;
   status: 'pending_approval' | 'running' | ToolStatus;
   result?: string | null;
+  filePath?: string;
+  startLine?: number;
+  endLine?: number;
+  rollbackId?: string;
+  hasDiff?: boolean;
+  rolledBack?: boolean;
 }
 
 export interface UiMessage {
@@ -26,6 +32,17 @@ export interface UiAttachment {
   content: string;
 }
 
+export interface UiSkillSummary {
+  name: string;
+  description: string;
+  source: 'builtin' | 'workspace';
+}
+
+export interface UiWorkmateRuleSummary {
+  scope: 'global' | 'workspace';
+  path: string;
+}
+
 export interface ChatStateSnapshot {
   hasToken: boolean;
   conversations: ConversationSummary[];
@@ -36,6 +53,10 @@ export interface ChatStateSnapshot {
   toolProgress: { toolCallId: string; name: string } | null;
   contextTokens: ContextTokensResponse | null;
   error: string | null;
+  workmateRules: UiWorkmateRuleSummary[];
+  skills: UiSkillSummary[];
+  canContinue: boolean;
+  canRetry: boolean;
   pendingApproval: {
     requestId: string;
     toolCallId: string;
@@ -57,13 +78,22 @@ export type WebviewToHostMessage =
   | { type: 'newConversation' }
   | { type: 'selectConversation'; uuid: string }
   | { type: 'deleteConversation'; uuid: string }
+  | { type: 'requestRenameConversation'; uuid: string }
   | { type: 'renameConversation'; uuid: string; title: string }
   | { type: 'refreshConversations' }
   | { type: 'sendMessage'; text: string; attachments: UiAttachment[] }
   | { type: 'cancelGeneration' }
+  | { type: 'continueConversation' }
+  | { type: 'retryLastMessage' }
+  | { type: 'copyMessage'; text: string }
   | { type: 'compactConversation'; instruction?: string }
   | { type: 'resolveToolApproval'; requestId: string; approved: boolean; comment?: string }
   | { type: 'requestAttachment'; kind: 'file' | 'selection' | 'diagnostics' }
   | { type: 'attachWorkspaceFile'; path: string }
   | { type: 'searchWorkspaceFiles'; query: string }
+  | { type: 'openFileLink'; path: string; line?: number; endLine?: number }
+  | { type: 'openToolDiff'; rollbackId: string }
+  | { type: 'rollbackToolEdit'; rollbackId: string }
+  | { type: 'openWorkmateRules' }
+  | { type: 'runSkillFromChat'; name: string; extraInput?: string }
   | { type: 'codeAction'; action: 'copy' | 'insert' | 'diff'; code: string; language?: string };

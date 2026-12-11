@@ -713,36 +713,10 @@ export class SkillCommands {
   }
 
   /**
-   * Universal QuickPick launcher for all built-in and workspace `.naparnik/skills/<name>/SKILL.md` skills.
+   * Runs any skill by name (used by `/skill` slash menu and quick-start chips inside the chat webview).
    */
-  public async runSkillPicker(): Promise<void> {
-    const workspaceRoot = this.getWorkspaceRoot();
-    const skills = await this.deps.skillRegistry.listSkills(workspaceRoot);
-    if (skills.length === 0) {
-      vscode.window.showInformationMessage('Навыки SKILL.md не найдены.');
-      return;
-    }
-
-    const picked = await vscode.window.showQuickPick(
-      skills.map((s) => ({
-        label: s.name,
-        description: s.source === 'workspace' ? '(проект)' : '(встроенный)',
-        detail: s.description,
-        skill: s,
-      })),
-      {
-        title: '1С:Напарник — Запустить навык (SKILL.md)',
-        placeHolder: 'Выберите встроенный или проектный навык (.naparnik/skills/)',
-        matchOnDescription: true,
-        matchOnDetail: true,
-      },
-    );
-    if (!picked) {
-      return;
-    }
-
-    // Route specialized Git skills to their dedicated launchers for best UX
-    switch (picked.skill.name) {
+  public async runSkillByName(skillName: string, extraInput?: string): Promise<void> {
+    switch (skillName) {
       case 'git-commit':
         await this.generateCommitMessage();
         return;
@@ -793,11 +767,17 @@ export class SkillCommands {
       case 'text-improve-style':
       case 'text-in-other-words':
       case 'text-expand':
-        await this.refineSelectedText(picked.skill.name);
+        await this.refineSelectedText(skillName);
         return;
     }
 
     if (!(await this.ensureAuth())) {
+      return;
+    }
+    const workspaceRoot = this.getWorkspaceRoot();
+    const skill = await this.deps.skillRegistry.getSkill(skillName, workspaceRoot);
+    if (!skill) {
+      vscode.window.showErrorMessage(`Навык "${skillName}" не найден.`);
       return;
     }
 
@@ -808,8 +788,45 @@ export class SkillCommands {
       start_line: editor ? String(editor.selection.start.line + 1) : '',
       end_line: editor ? String(editor.selection.end.line + 1) : '',
       selected_text: editor ? editor.document.getText(editor.selection) : '',
+      user_text: extraInput ?? '',
     };
 
-    await this.deps.skillRunner.runInChat(picked.skill, vars, `Навык: ${picked.skill.name}`);
+    await this.deps.skillRunner.runInChat(
+      skill,
+      vars,
+      extraInput ? `/${skill.name} ${extraInput}` : `/${skill.name}`,
+    );
+  }
+
+  /**
+   * Universal QuickPick launcher for all built-in and workspace `.naparnik/skills/<name>/SKILL.md` skills.
+   */
+  public async runSkillPicker(): Promise<void> {
+    const workspaceRoot = this.getWorkspaceRoot();
+    const skills = await this.deps.skillRegistry.listSkills(workspaceRoot);
+    if (skills.length === 0) {
+      vscode.window.showInformationMessage('Навыки SKILL.md не найдены.');
+      return;
+    }
+
+    const picked = await vscode.window.showQuickPick(
+      skills.map((s) => ({
+        label: s.name,
+        description: s.source === 'workspace' ? '(проект)' : '(встроенный)',
+        detail: s.description,
+        skill: s,
+      })),
+      {
+        title: '1С:Напарник — Запустить навык (SKILL.md)',
+        placeHolder: 'Выберите встроенный или проектный навык (.naparnik/skills/)',
+        matchOnDescription: true,
+        matchOnDetail: true,
+      },
+    );
+    if (!picked) {
+      return;
+    }
+
+    await this.runSkillByName(picked.skill.name);
   }
 }

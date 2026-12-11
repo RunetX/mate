@@ -90,12 +90,19 @@ export function activate(context: vscode.ExtensionContext): void {
     void budgetStatusBar.refresh();
   };
 
+  const skillRegistry = new SkillRegistry(path.join(context.extensionPath, 'media', 'skills'));
+
   const chatController = new ChatController(
     client,
     tokenManager,
     toolRegistry,
     diffPreview,
     refreshBudgetSoon,
+    {
+      rollbackStack,
+      fileTracker,
+      skillRegistry,
+    },
   );
   const chatViewProvider = new ChatViewProvider(context.extensionUri, chatController);
 
@@ -108,7 +115,6 @@ export function activate(context: vscode.ExtensionContext): void {
     onApiActivity: refreshBudgetSoon,
   });
 
-  const skillRegistry = new SkillRegistry(path.join(context.extensionPath, 'media', 'skills'));
   const skillRunner = new SkillRunner({
     client,
     toolRegistry,
@@ -131,6 +137,9 @@ export function activate(context: vscode.ExtensionContext): void {
     aiMarkers,
     backgroundReview,
   });
+  chatController.setSkillInvoker((name, extraInput) =>
+    skillCommands.runSkillByName(name, extraInput),
+  );
 
   const inlineProvider = new NaparnikInlineCompletionProvider(
     client,
@@ -268,6 +277,25 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand('naparnik.textRefine', () =>
       skillCommands.refineSelectedText(),
+    ),
+    vscode.commands.registerCommand('naparnik.openWorkmateRules', () =>
+      chatController.openWorkmateRules(),
+    ),
+    vscode.commands.registerCommand('naparnik.addSelectionToChat', async () => {
+      await chatViewProvider.reveal();
+      await chatController.addSelectionToChat();
+    }),
+    vscode.commands.registerCommand(
+      'naparnik.addFilesToChat',
+      async (uri?: vscode.Uri, selectedUris?: vscode.Uri[]) => {
+        const list =
+          selectedUris && selectedUris.length > 0 ? selectedUris : uri ? [uri] : [];
+        if (list.length === 0) {
+          return;
+        }
+        await chatViewProvider.reveal();
+        await chatController.addFilesToChat(list);
+      },
     ),
     vscode.commands.registerCommand('naparnik.rollbackLastEdit', async () => {
       const pending = rollbackStack.peek();

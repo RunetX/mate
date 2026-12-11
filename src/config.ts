@@ -16,6 +16,7 @@ export interface NaparnikConfig {
   budgetRefreshMinutes: number;
   readOnlyPaths: string[];
   backgroundReviewMode: BackgroundReviewMode;
+  maxAutoContinues: number;
 }
 
 export function getConfig(): NaparnikConfig {
@@ -47,5 +48,9 @@ export function getConfig(): NaparnikConfig {
       .filter((p): p is string => typeof p === 'string' && p.trim().length > 0),
     backgroundReviewMode:
       bgReviewMode === 'onSave' || bgReviewMode === 'disabled' ? bgReviewMode : 'manual',
+    maxAutoContinues: Math.max(
+      0,
+      Math.min(5, cfg.get<number>('chat.maxAutoContinues', 2)),
+    ),
   };
 }

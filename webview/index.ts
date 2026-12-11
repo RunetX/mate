@@ -25,16 +25,24 @@ let state: ChatStateSnapshot = {
   toolProgress: null,
   contextTokens: null,
   error: null,
+  workmateRules: [],
+  skills: [],
+  canContinue: false,
+  canRetry: false,
   pendingApproval: null,
 };
 
 let attachments: UiAttachment[] = [];
 let showHistory = false;
+let historyFilter = '';
 let mentionOpen = false;
 let mentionFiles: string[] = [];
+let slashOpen = false;
+let slashQuery = '';
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastState: { level: 'info' | 'error'; message: string } | null = null;
 const codeBlockRegistry = new Map<string, RenderedCodeBlock>();
+const assistantMessageRegistry = new Map<string, string>();
 
 const appEl = document.getElementById('app')!;
 
@@ -84,6 +92,7 @@ function buildShell(): void {
           <span id="conv-title" class="conv-title">Новый диалог</span>
         </div>
         <div class="topbar-right">
+          <button type="button" id="btn-rules" class="rules-btn" title="Правила WORKMATE.md">WORKMATE</button>
           <button type="button" id="btn-rename" class="icon-btn hidden" title="Переименовать диалог">✎</button>
           <button type="button" id="btn-new" class="icon-btn" title="Новый диалог">＋</button>
         </div>
@@ -100,15 +109,17 @@ function buildShell(): void {
 
       <footer id="composer" class="composer">
         <div id="mention-popup" class="mention-popup hidden"></div>
+        <div id="slash-popup" class="slash-popup hidden"></div>
         <div class="attach-toolbar">
           <button type="button" class="chip-btn" data-attach="file" title="Прикрепить текущий файл">+ Файл</button>
           <button type="button" class="chip-btn" data-attach="selection" title="Прикрепить выделенный код">+ Выделение</button>
           <button type="button" class="chip-btn" data-attach="diagnostics" title="Прикрепить ошибки редактора">+ Ошибки</button>
           <button type="button" id="btn-at-file" class="chip-btn" title="Выбрать файл из проекта">@ Файл</button>
+          <button type="button" id="btn-slash-skill" class="chip-btn" title="Запустить навык SKILL.md">/ Навык</button>
         </div>
         <div id="attachments" class="attachments"></div>
         <div class="input-row">
-          <textarea id="prompt-input" rows="2" placeholder="Спросите 1С:Напарник... (Enter — отправить, @ — прикрепить файл)"></textarea>
+          <textarea id="prompt-input" rows="2" placeholder="Спросите 1С:Напарник... (@ — файл, / — навык SKILL.md, Enter — отправить)"></textarea>
           <button type="button" id="btn-send" class="send-btn">Отправить</button>
         </div>
       </footer>
@@ -123,6 +134,10 @@ function buildShell(): void {
     renderHistory();
   });
 
+  document.getElementById('btn-rules')!.addEventListener('click', () => {
+    post({ type: 'openWorkmateRules' });
+  });
+
   document.getElementById('btn-new')!.addEventListener('click', () => {
     showHistory = false;
     post({ type: 'newConversation' });
@@ -132,10 +147,7 @@ function buildShell(): void {
     if (!state.activeConversationId) {
       return;
     }
-    const next = window.prompt('Новое название диалога:', state.activeTitle ?? '');
-    if (next && next.trim()) {
-      post({ type: 'renameConversation', uuid: state.activeConversationId, title: next.trim() });
-    }
+    post({ type: 'requestRenameConversation', uuid: state.activeConversationId });
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-attach]').forEach((btn) => {
@@ -146,6 +158,8 @@ function buildShell(): void {
   });
 
   document.getElementById('btn-at-file')!.addEventListener('click', () => {
+    slashOpen = false;
+    renderSlashPopup();
     mentionOpen = !mentionOpen;
     if (mentionOpen) {
       post({ type: 'searchWorkspaceFiles', query: '' });
@@ -153,14 +167,28 @@ function buildShell(): void {
     renderMentionPopup();
   });
 
+  document.getElementById('btn-slash-skill')!.addEventListener('click', () => {
+    mentionOpen = false;
+    renderMentionPopup();
+    slashOpen = !slashOpen;
+    slashQuery = '';
+    renderSlashPopup();
+  });
+
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
   textarea.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submitPrompt();
-    } else if (e.key === 'Escape' && mentionOpen) {
-      mentionOpen = false;
-      renderMentionPopup();
+    } else if (e.key === 'Escape') {
+      if (mentionOpen) {
+        mentionOpen = false;
+        renderMentionPopup();
+      }
+      if (slashOpen) {
+        slashOpen = false;
+        renderSlashPopup();
+      }
     }
   });
 
@@ -170,6 +198,21 @@ function buildShell(): void {
 
     const caret = textarea.selectionStart;
     const beforeCaret = textarea.value.slice(0, caret);
+
+    const slashMatch = beforeCaret.match(/^\/([a-zA-Z0-9_-]*)$/);
+    if (slashMatch) {
+      mentionOpen = false;
+      renderMentionPopup();
+      slashOpen = true;
+      slashQuery = slashMatch[1].toLowerCase();
+      renderSlashPopup();
+      return;
+    }
+    if (slashOpen) {
+      slashOpen = false;
+      renderSlashPopup();
+    }
+
     const atMatch = beforeCaret.match(/(?:^|\s)@([^\s@]*)$/);
     if (atMatch) {
       mentionOpen = true;
@@ -188,17 +231,69 @@ function buildShell(): void {
     }
   });
 
-  // Delegated click handler for markdown code buttons
+  // Delegated click handler inside #messages for code actions, file links, tool actions, copy/continue/retry, and quick chips
   document.getElementById('messages')!.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-code-action]');
-    if (!target) {
+    const el = e.target as HTMLElement;
+
+    const codeBtn = el.closest<HTMLButtonElement>('[data-code-action]');
+    if (codeBtn) {
+      const action = codeBtn.dataset.codeAction as 'copy' | 'insert' | 'diff';
+      const id = codeBtn.dataset.codeId ?? '';
+      const block = codeBlockRegistry.get(id);
+      if (block) {
+        post({ type: 'codeAction', action, code: block.code, language: block.language });
+      }
       return;
     }
-    const action = target.dataset.codeAction as 'copy' | 'insert' | 'diff';
-    const id = target.dataset.codeId ?? '';
-    const block = codeBlockRegistry.get(id);
-    if (block) {
-      post({ type: 'codeAction', action, code: block.code, language: block.language });
+
+    const fileBtn = el.closest<HTMLButtonElement>('[data-file-path]');
+    if (fileBtn) {
+      const filePath = fileBtn.dataset.filePath!;
+      const line = fileBtn.dataset.fileLine ? Number(fileBtn.dataset.fileLine) : undefined;
+      const endLine = fileBtn.dataset.fileEndLine ? Number(fileBtn.dataset.fileEndLine) : undefined;
+      post({ type: 'openFileLink', path: filePath, line, endLine });
+      return;
+    }
+
+    const diffBtn = el.closest<HTMLButtonElement>('[data-tool-diff]');
+    if (diffBtn) {
+      post({ type: 'openToolDiff', rollbackId: diffBtn.dataset.toolDiff! });
+      return;
+    }
+
+    const rbBtn = el.closest<HTMLButtonElement>('[data-tool-rollback]');
+    if (rbBtn) {
+      post({ type: 'rollbackToolEdit', rollbackId: rbBtn.dataset.toolRollback! });
+      return;
+    }
+
+    const copyMsgBtn = el.closest<HTMLButtonElement>('[data-copy-msg]');
+    if (copyMsgBtn) {
+      const text = assistantMessageRegistry.get(copyMsgBtn.dataset.copyMsg!);
+      if (text !== undefined) {
+        post({ type: 'copyMessage', text });
+      }
+      return;
+    }
+
+    if (el.closest('[data-continue-conv]')) {
+      post({ type: 'continueConversation' });
+      return;
+    }
+
+    if (el.closest('[data-retry-msg]')) {
+      post({ type: 'retryLastMessage' });
+      return;
+    }
+
+    const quickSkillBtn = el.closest<HTMLButtonElement>('[data-quick-skill]');
+    if (quickSkillBtn) {
+      post({ type: 'runSkillFromChat', name: quickSkillBtn.dataset.quickSkill! });
+      return;
+    }
+
+    if (el.closest('[data-open-rules]')) {
+      post({ type: 'openWorkmateRules' });
     }
   });
 }
@@ -212,13 +307,28 @@ function submitPrompt(): void {
   if (!text && attachments.length === 0) {
     return;
   }
+
+  // Direct `/skill-name [optional args]` invocation right from chat composer
+  const slashCmd = text.match(/^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
+  if (slashCmd && state.skills.some((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())) {
+    const matched = state.skills.find((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())!;
+    textarea.value = '';
+    textarea.style.height = '44px';
+    slashOpen = false;
+    renderSlashPopup();
+    post({ type: 'runSkillFromChat', name: matched.name, extraInput: slashCmd[2]?.trim() });
+    return;
+  }
+
   post({ type: 'sendMessage', text, attachments });
   textarea.value = '';
   textarea.style.height = '44px';
   attachments = [];
   mentionOpen = false;
+  slashOpen = false;
   renderAttachments();
   renderMentionPopup();
+  renderSlashPopup();
 }
 
 function renderToast(): void {
@@ -239,23 +349,49 @@ function renderHistory(): void {
   }
   drawer.classList.remove('hidden');
 
-  if (state.conversations.length === 0) {
-    drawer.innerHTML = `<div class="history-empty">Сохранённых диалогов пока нет.</div>`;
-    return;
-  }
+  const q = historyFilter.trim().toLowerCase();
+  const filtered = q
+    ? state.conversations.filter((c) => (c.title ?? 'Без названия').toLowerCase().includes(q))
+    : state.conversations;
 
-  drawer.innerHTML = state.conversations
-    .map((conv) => {
-      const activeClass = conv.uuid === state.activeConversationId ? 'active' : '';
-      const title = conv.title?.trim() || 'Без названия';
-      return `
-        <div class="history-item ${activeClass}" data-select-conv="${escapeHtml(conv.uuid)}">
-          <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
-          <button type="button" class="history-del" data-del-conv="${escapeHtml(conv.uuid)}" title="Удалить диалог">✕</button>
-        </div>
-      `;
-    })
-    .join('');
+  const listHtml =
+    filtered.length === 0
+      ? `<div class="history-empty">${q ? 'Совпадений не найдено.' : 'Сохранённых диалогов пока нет.'}</div>`
+      : filtered
+          .map((conv) => {
+            const activeClass = conv.uuid === state.activeConversationId ? 'active' : '';
+            const title = conv.title?.trim() || 'Без названия';
+            const dateStr = conv.last_activity
+              ? new Date(conv.last_activity).toLocaleDateString('ru-RU', {
+                  day: '2-digit',
+                  month: '2-digit',
+                })
+              : '';
+            return `
+              <div class="history-item ${activeClass}" data-select-conv="${escapeHtml(conv.uuid)}">
+                <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+                <span class="history-right">
+                  ${dateStr ? `<span class="history-date">${escapeHtml(dateStr)}</span>` : ''}
+                  <button type="button" class="history-del" data-del-conv="${escapeHtml(conv.uuid)}" title="Удалить диалог">✕</button>
+                </span>
+              </div>
+            `;
+          })
+          .join('');
+
+  drawer.innerHTML = `
+    <input type="text" id="history-search" class="history-search" placeholder="Поиск по диалогам..." value="${escapeHtml(historyFilter)}" />
+    <div class="history-list">${listHtml}</div>
+  `;
+
+  const searchInput = document.getElementById('history-search') as HTMLInputElement;
+  searchInput.addEventListener('input', () => {
+    historyFilter = searchInput.value;
+    renderHistory();
+    const restored = document.getElementById('history-search') as HTMLInputElement | null;
+    restored?.focus();
+    restored?.setSelectionRange(historyFilter.length, historyFilter.length);
+  });
 
   drawer.querySelectorAll<HTMLElement>('[data-select-conv]').forEach((row) => {
     row.addEventListener('click', (e) => {
@@ -285,7 +421,8 @@ function renderContextBar(): void {
     return;
   }
   const { token_count, max_context_length } = state.contextTokens;
-  const pct = max_context_length > 0 ? Math.min(100, Math.round((token_count / max_context_length) * 100)) : 0;
+  const pct =
+    max_context_length > 0 ? Math.min(100, Math.round((token_count / max_context_length) * 100)) : 0;
   bar.classList.remove('hidden');
   bar.innerHTML = `
     <div class="ctx-info">
@@ -346,6 +483,48 @@ function renderMentionPopup(): void {
   });
 }
 
+function renderSlashPopup(): void {
+  const popup = document.getElementById('slash-popup')!;
+  if (!slashOpen) {
+    popup.classList.add('hidden');
+    return;
+  }
+  const filtered = state.skills.filter(
+    (s) =>
+      !slashQuery ||
+      s.name.toLowerCase().includes(slashQuery) ||
+      s.description.toLowerCase().includes(slashQuery),
+  );
+  if (filtered.length === 0) {
+    popup.classList.add('hidden');
+    return;
+  }
+  popup.classList.remove('hidden');
+  popup.innerHTML = filtered
+    .slice(0, 12)
+    .map(
+      (s) => `
+      <button type="button" class="slash-item" data-run-skill="${escapeHtml(s.name)}">
+        <span class="slash-name">/${escapeHtml(s.name)} ${s.source === 'workspace' ? '<em class="slash-tag">проект</em>' : ''}</span>
+        <span class="slash-desc">${escapeHtml(s.description)}</span>
+      </button>
+    `,
+    )
+    .join('');
+
+  popup.querySelectorAll<HTMLButtonElement>('[data-run-skill]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.runSkill!;
+      const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
+      textarea.value = '';
+      textarea.style.height = '44px';
+      slashOpen = false;
+      renderSlashPopup();
+      post({ type: 'runSkillFromChat', name });
+    });
+  });
+}
+
 function renderApprovalBox(): void {
   const box = document.getElementById('approval-box')!;
   if (!state.pendingApproval) {
@@ -381,6 +560,43 @@ function renderApprovalBox(): void {
   });
 }
 
+function renderToolCard(t: UiToolExecution): string {
+  const actions: string[] = [];
+  if (t.filePath) {
+    const lineAttr = t.startLine ? ` data-file-line="${t.startLine}"` : '';
+    const endAttr = t.endLine ? ` data-file-end-line="${t.endLine}"` : '';
+    actions.push(
+      `<button type="button" class="tool-act-btn" data-file-path="${escapeHtml(t.filePath)}"${lineAttr}${endAttr}>Открыть</button>`,
+    );
+  }
+  if (t.rollbackId && t.hasDiff) {
+    actions.push(
+      `<button type="button" class="tool-act-btn" data-tool-diff="${escapeHtml(t.rollbackId)}">Diff</button>`,
+    );
+  }
+  if (t.rollbackId) {
+    if (t.rolledBack) {
+      actions.push(`<span class="tool-rolled-back">Откачено</span>`);
+    } else {
+      actions.push(
+        `<button type="button" class="tool-act-btn tool-act-danger" data-tool-rollback="${escapeHtml(t.rollbackId)}">Откатить</button>`,
+      );
+    }
+  }
+
+  return `
+    <details class="tool-card tool-status-${escapeHtml(t.status)}">
+      <summary>
+        <span class="tool-name">${escapeHtml(t.name)}${t.filePath ? ` · <span class="tool-file-label">${escapeHtml(t.filePath)}</span>` : ''}</span>
+        <span class="tool-badge">${escapeHtml(formatToolStatus(t.status))}</span>
+      </summary>
+      ${actions.length > 0 ? `<div class="tool-card-actions">${actions.join('')}</div>` : ''}
+      ${t.arguments ? `<pre class="tool-pre">${escapeHtml(t.arguments)}</pre>` : ''}
+      ${t.result ? `<pre class="tool-pre tool-result">${escapeHtml(t.result.slice(0, 2000))}</pre>` : ''}
+    </details>
+  `;
+}
+
 function renderMessages(): void {
   const container = document.getElementById('messages')!;
   const wasNearBottom =
@@ -404,16 +620,26 @@ function renderMessages(): void {
     container.innerHTML = `
       <div class="empty-state">
         <h3>1С:Напарник готов к работе</h3>
-        <p>Задайте вопрос по 1С / BSL, прикрепите файл или выделенный код, либо вызовите команду через правый клик в редакторе.</p>
+        <p>Задайте вопрос по 1С / BSL, введите <code>@</code> для выбора файла или <code>/</code> для запуска навыка <code>SKILL.md</code>.</p>
+        <div class="quick-chips">
+          <button type="button" class="quick-chip" data-quick-skill="git-review">/git-review — Ревью изменений</button>
+          <button type="button" class="quick-chip" data-quick-skill="triage-problems">/triage-problems — Приоритет проблем</button>
+          <button type="button" class="quick-chip" data-quick-skill="explain-object">/explain-object — Обзор объекта 1С</button>
+          <button type="button" class="quick-chip" data-open-rules="1">Правила WORKMATE.md</button>
+        </div>
       </div>
     `;
     return;
   }
 
   codeBlockRegistry.clear();
+  assistantMessageRegistry.clear();
   const parts: string[] = [];
 
-  for (const msg of state.messages) {
+  for (let idx = 0; idx < state.messages.length; idx++) {
+    const msg = state.messages[idx];
+    const isLast = idx === state.messages.length - 1;
+
     if (msg.role === 'user') {
       parts.push(`
         <div class="msg msg-user">
@@ -424,6 +650,7 @@ function renderMessages(): void {
       continue;
     }
 
+    assistantMessageRegistry.set(msg.id, msg.content || '');
     const rendered = renderMarkdown(msg.content || '', msg.id);
     for (const [k, v] of rendered.codeBlocks) {
       codeBlockRegistry.set(k, v);
@@ -438,30 +665,37 @@ function renderMessages(): void {
 
     const toolsHtml =
       msg.toolExecutions && msg.toolExecutions.length > 0
-        ? `<div class="tool-list">
-            ${msg.toolExecutions
-              .map(
-                (t) => `
-                <details class="tool-card tool-status-${escapeHtml(t.status)}">
-                  <summary>
-                    <span class="tool-name">${escapeHtml(t.name)}</span>
-                    <span class="tool-badge">${escapeHtml(formatToolStatus(t.status))}</span>
-                  </summary>
-                  ${t.arguments ? `<pre class="tool-pre">${escapeHtml(t.arguments)}</pre>` : ''}
-                  ${t.result ? `<pre class="tool-pre tool-result">${escapeHtml(t.result.slice(0, 2000))}</pre>` : ''}
-                </details>
-              `,
-              )
-              .join('')}
-          </div>`
+        ? `<div class="tool-list">${msg.toolExecutions.map(renderToolCard).join('')}</div>`
         : '';
+
+    const footerActions: string[] = [];
+    if (isLast && !msg.streaming) {
+      if (state.canContinue) {
+        footerActions.push(
+          `<button type="button" class="msg-action-btn" data-continue-conv="1" title="Продолжить ответ">Продолжить</button>`,
+        );
+      }
+      if (state.canRetry) {
+        footerActions.push(
+          `<button type="button" class="msg-action-btn" data-retry-msg="1" title="Повторить последний запрос">Повторить</button>`,
+        );
+      }
+    }
 
     parts.push(`
       <div class="msg msg-assistant ${msg.streaming ? 'streaming' : ''}">
-        <div class="msg-role">1С:Напарник</div>
+        <div class="msg-header">
+          <span class="msg-role">1С:Напарник</span>
+          ${
+            !msg.streaming && msg.content
+              ? `<button type="button" class="msg-copy-btn" data-copy-msg="${escapeHtml(msg.id)}" title="Копировать ответ">Копировать</button>`
+              : ''
+          }
+        </div>
         ${reasoningHtml}
         <div class="msg-body">${rendered.html || (msg.streaming ? '<span class="typing">Генерация...</span>' : '')}</div>
         ${toolsHtml}
+        ${footerActions.length > 0 ? `<div class="msg-footer-actions">${footerActions.join('')}</div>` : ''}
       </div>
     `);
   }
@@ -486,6 +720,15 @@ function renderAll(): void {
 
   const renameBtn = document.getElementById('btn-rename')!;
   renameBtn.classList.toggle('hidden', !state.activeConversationId);
+
+  const rulesBtn = document.getElementById('btn-rules')!;
+  const rulesCount = state.workmateRules.length;
+  rulesBtn.textContent = rulesCount > 0 ? `WORKMATE (${rulesCount})` : 'WORKMATE';
+  rulesBtn.classList.toggle('active', rulesCount > 0);
+  rulesBtn.title =
+    rulesCount > 0
+      ? `Активные правила: ${state.workmateRules.map((r) => r.path).join(', ')}`
+      : 'Создать или открыть правила WORKMATE.md';
 
   const errorBox = document.getElementById('error-box')!;
   if (state.error) {
