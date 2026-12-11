@@ -18,6 +18,7 @@ const vscode = acquireVsCodeApi();
 let state: ChatStateSnapshot = {
   hasToken: false,
   conversations: [],
+  isLoadingConversations: false,
   activeConversationId: null,
   activeTitle: null,
   messages: [],
@@ -88,7 +89,7 @@ function buildShell(): void {
     <div class="shell">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" id="btn-history" class="icon-btn" title="История диалогов">☰</button>
+          <button type="button" id="btn-history" class="icon-btn history-toggle-btn" title="История диалогов">☰ История</button>
           <span id="conv-title" class="conv-title">Новый диалог</span>
         </div>
         <div class="topbar-right">
@@ -294,6 +295,31 @@ function buildShell(): void {
 
     if (el.closest('[data-open-rules]')) {
       post({ type: 'openWorkmateRules' });
+      return;
+    }
+
+    const recentDelBtn = el.closest<HTMLButtonElement>('[data-recent-del]');
+    if (recentDelBtn) {
+      e.stopPropagation();
+      post({ type: 'deleteConversation', uuid: recentDelBtn.dataset.recentDel! });
+      return;
+    }
+
+    const recentRow = el.closest<HTMLElement>('[data-recent-conv]');
+    if (recentRow) {
+      post({ type: 'selectConversation', uuid: recentRow.dataset.recentConv! });
+      return;
+    }
+
+    if (el.closest('[data-open-all-history]')) {
+      showHistory = true;
+      post({ type: 'refreshConversations' });
+      renderHistory();
+      return;
+    }
+
+    if (el.closest('[data-refresh-history]')) {
+      post({ type: 'refreshConversations' });
     }
   });
 }
@@ -354,9 +380,14 @@ function renderHistory(): void {
     ? state.conversations.filter((c) => (c.title ?? 'Без названия').toLowerCase().includes(q))
     : state.conversations;
 
-  const listHtml =
-    filtered.length === 0
-      ? `<div class="history-empty">${q ? 'Совпадений не найдено.' : 'Сохранённых диалогов пока нет.'}</div>`
+  const listHtml = state.isLoadingConversations && state.conversations.length === 0
+    ? `<div class="history-empty">Загрузка истории диалогов...</div>`
+    : filtered.length === 0
+      ? `<div class="history-empty">${
+          q
+            ? 'Совпадений не найдено.'
+            : 'Диалогов Public API пока нет.<br/><span class="history-hint">Публичный API <code>/public/v1</code> возвращает только диалоги, созданные через Public API (диалоги из веб-чата и 1C:EDT в нём не отображаются).</span>'
+        }</div>`
       : filtered
           .map((conv) => {
             const activeClass = conv.uuid === state.activeConversationId ? 'active' : '';
@@ -380,9 +411,16 @@ function renderHistory(): void {
           .join('');
 
   drawer.innerHTML = `
-    <input type="text" id="history-search" class="history-search" placeholder="Поиск по диалогам..." value="${escapeHtml(historyFilter)}" />
+    <div class="history-toolbar">
+      <input type="text" id="history-search" class="history-search" placeholder="Поиск по диалогам (${state.conversations.length})..." value="${escapeHtml(historyFilter)}" />
+      <button type="button" id="btn-refresh-history" class="icon-btn" title="Обновить список диалогов">↻</button>
+    </div>
     <div class="history-list">${listHtml}</div>
   `;
+
+  document.getElementById('btn-refresh-history')?.addEventListener('click', () => {
+    post({ type: 'refreshConversations' });
+  });
 
   const searchInput = document.getElementById('history-search') as HTMLInputElement;
   searchInput.addEventListener('input', () => {
@@ -617,6 +655,58 @@ function renderMessages(): void {
   }
 
   if (state.messages.length === 0) {
+    const recentHtml = state.isLoadingConversations && state.conversations.length === 0
+      ? `<div class="recent-section"><div class="recent-header"><span>Последние диалоги</span></div><div class="history-empty">Загрузка истории...</div></div>`
+      : state.conversations.length > 0
+        ? `
+          <div class="recent-section">
+            <div class="recent-header">
+              <span>Последние диалоги (${state.conversations.length})</span>
+              <button type="button" class="recent-refresh" data-refresh-history="1" title="Обновить">↻</button>
+            </div>
+            <div class="recent-list">
+              ${state.conversations
+                .slice(0, 8)
+                .map((conv) => {
+                  const title = conv.title?.trim() || 'Без названия';
+                  const dateStr = conv.last_activity
+                    ? new Date(conv.last_activity).toLocaleDateString('ru-RU', {
+                        day: '2-digit',
+                        month: '2-digit',
+                      })
+                    : '';
+                  return `
+                    <div class="recent-item" data-recent-conv="${escapeHtml(conv.uuid)}">
+                      <span class="history-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+                      <span class="history-right">
+                        ${dateStr ? `<span class="history-date">${escapeHtml(dateStr)}</span>` : ''}
+                        <button type="button" class="history-del" data-recent-del="${escapeHtml(conv.uuid)}" title="Удалить диалог">✕</button>
+                      </span>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+            ${
+              state.conversations.length > 8
+                ? `<button type="button" class="recent-all-btn" data-open-all-history="1">Показать все диалоги (${state.conversations.length})</button>`
+                : ''
+            }
+          </div>
+        `
+        : `
+          <div class="recent-section">
+            <div class="recent-header">
+              <span>История диалогов</span>
+              <button type="button" class="recent-refresh" data-refresh-history="1" title="Обновить">↻</button>
+            </div>
+            <div class="history-empty">
+              Диалогов Public API пока нет.<br/>
+              <span class="history-hint">Примечание: <code>code.1c.ai/public/v1</code> возвращает только диалоги, созданные через Public API (диалоги из веб-чата и 1C:EDT не передаются в публичный API).</span>
+            </div>
+          </div>
+        `;
+
     container.innerHTML = `
       <div class="empty-state">
         <h3>1С:Напарник готов к работе</h3>
@@ -627,6 +717,7 @@ function renderMessages(): void {
           <button type="button" class="quick-chip" data-quick-skill="explain-object">/explain-object — Обзор объекта 1С</button>
           <button type="button" class="quick-chip" data-open-rules="1">Правила WORKMATE.md</button>
         </div>
+        ${recentHtml}
       </div>
     `;
     return;
@@ -717,6 +808,11 @@ function renderMessages(): void {
 function renderAll(): void {
   const titleEl = document.getElementById('conv-title')!;
   titleEl.textContent = state.activeTitle || 'Новый диалог';
+
+  const historyBtn = document.getElementById('btn-history')!;
+  historyBtn.textContent =
+    state.conversations.length > 0 ? `☰ (${state.conversations.length})` : '☰';
+  historyBtn.title = `История диалогов (${state.conversations.length})`;
 
   const renameBtn = document.getElementById('btn-rename')!;
   renameBtn.classList.toggle('hidden', !state.activeConversationId);

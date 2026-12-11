@@ -46,6 +46,7 @@ export interface UiWorkmateRuleSummary {
 export interface ChatStateSnapshot {
   hasToken: boolean;
   conversations: ConversationSummary[];
+  isLoadingConversations: boolean;
   activeConversationId: string | null;
   activeTitle: string | null;
   messages: UiMessage[];

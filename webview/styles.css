@@ -785,3 +785,100 @@ body,
   border-color: var(--vscode-textLink-foreground);
   background: var(--vscode-list-hoverBackground);
 }
+
+/* === Visible recent dialogs & history toolbar === */
+.history-toggle-btn {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.history-toolbar .history-search {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.history-hint {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+  line-height: 1.4;
+}
+
+.recent-section {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vscode-panel-border);
+  text-align: left;
+}
+
+.recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-bottom: 6px;
+}
+
+.recent-refresh {
+  background: transparent;
+  border: none;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.recent-refresh:hover {
+  opacity: 1;
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-editor-background);
+  cursor: pointer;
+}
+
+.recent-item:hover {
+  border-color: var(--vscode-textLink-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+
+.recent-all-btn {
+  margin-top: 6px;
+  width: 100%;
+  background: transparent;
+  border: 1px dashed var(--vscode-panel-border);
+  color: var(--vscode-textLink-foreground);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.recent-all-btn:hover {
+  background: var(--vscode-list-hoverBackground);
+}

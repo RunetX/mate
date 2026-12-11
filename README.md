@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="media/logo.png" width="96" height="96" alt="1С:Напарник" />
+
 # 1С:Напарник для Visual Studio Code
 
 **Полнофункциональный AI-помощник для разработки на языке 1С (`BSL` / `OneScript`) в Visual Studio Code на базе официального публичного API [`code.1c.ai/public/v1`](https://code.1c.ai/public-api/).**
@@ -92,9 +94,9 @@
 
 ### Вариант 1. Установка готового `.vsix`
 ```bash
-code --install-extension 1c-naparnik-0.1.0.vsix
+code --install-extension 1c-naparnik-0.2.0.vsix
 ```
-Или в VS Code: `Ctrl+Shift+P` → **`Extensions: Install from VSIX...`** → выберите `1c-naparnik-0.1.0.vsix`.
+Или в VS Code: `Ctrl+Shift+P` → **`Extensions: Install from VSIX...`** → выберите `1c-naparnik-0.2.0.vsix`.
 
 ### Вариант 2. Сборка из исходников
 ```bash

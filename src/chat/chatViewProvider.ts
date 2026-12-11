@@ -19,8 +19,6 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist')],
     };
 
-    webviewView.webview.html = this.getHtmlForWebview(webviewView.webview);
-
     this.controller.attachWebview((msg) => {
       void webviewView.webview.postMessage(msg);
     });
@@ -29,10 +27,18 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       void this.controller.handleWebviewMessage(msg);
     });
 
+    webviewView.onDidChangeVisibility(() => {
+      if (webviewView.visible) {
+        void this.controller.refreshConversations();
+      }
+    });
+
     webviewView.onDidDispose(() => {
       this.controller.detachWebview();
       this.view = undefined;
     });
+
+    webviewView.webview.html = this.getHtmlForWebview(webviewView.webview);
   }
 
   public async reveal(): Promise<void> {

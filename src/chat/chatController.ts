@@ -47,6 +47,7 @@ interface PendingApprovalResolver {
 
 export class ChatController {
   private conversations: ConversationSummary[] = [];
+  private isLoadingConversations = false;
   private activeConversationId: string | null = null;
   private activeTitle: string | null = null;
   private lastMessageUuid: string | null = null;
@@ -117,6 +118,7 @@ export class ChatController {
       state: {
         hasToken: this.hasToken,
         conversations: this.conversations,
+        isLoadingConversations: this.isLoadingConversations,
         activeConversationId: this.activeConversationId,
         activeTitle: this.activeTitle,
         messages: this.messages,
@@ -290,16 +292,26 @@ export class ChatController {
   public async refreshConversations(): Promise<void> {
     if (!(await this.tokenManager.hasToken())) {
       this.hasToken = false;
+      this.isLoadingConversations = false;
       this.emitState();
       return;
     }
     this.hasToken = true;
+    this.isLoadingConversations = true;
+    this.emitState();
     try {
-      const res = await this.client.listConversations(40, 0);
-      this.conversations = res.conversations ?? [];
+      const res = await this.client.listConversations(100, 0);
+      const list = Array.isArray(res)
+        ? (res as unknown as ConversationSummary[])
+        : Array.isArray(res?.conversations)
+          ? res.conversations
+          : [];
+      this.conversations = list;
       this.error = null;
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err);
+    } finally {
+      this.isLoadingConversations = false;
     }
     this.emitState();
   }
