@@ -2,7 +2,7 @@ import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { AI_MARKER_SOURCE, AiMarkersManager } from '../analysis/aiMarkersManager';
 import { BackgroundReviewService } from '../analysis/backgroundReview';
-import { NaparnikClient } from '../api/client';
+import { ModelRouter } from '../api/modelRouter';
 import { TokenManager } from '../auth/tokenManager';
 import { getRelativePath } from '../context/editorContext';
 import { inspect1CWorkspace } from '../context/workspaceContext';
@@ -19,7 +19,7 @@ interface GitExtensionApiLike {
 }
 
 export interface SkillCommandsDeps {
-  client: NaparnikClient;
+  client: ModelRouter;
   tokenManager: TokenManager;
   skillRegistry: SkillRegistry;
   skillRunner: SkillRunner;
@@ -39,13 +39,11 @@ export class SkillCommands {
       return true;
     }
     const action = await vscode.window.showWarningMessage(
-      'Для этой команды Кенту нужен API-ключ code.1c.ai.',
+      'Для этой команды нужен API-ключ выбранной модели.',
       'Задать API-ключ',
     );
     if (action === 'Задать API-ключ') {
-      return this.deps.tokenManager.promptForToken(async () => {
-        await this.deps.client.getBudget();
-      });
+      return !!(await vscode.commands.executeCommand('mate1c.setApiKey'));
     }
     return false;
   }

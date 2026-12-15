@@ -3,7 +3,11 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AiMarkersManager } from './analysis/aiMarkersManager';
 import { BackgroundReviewService } from './analysis/backgroundReview';
-import { NaparnikClient } from './api/client';
+import { ThreadStore, historyPath } from './api/history';
+import { ModelRouter } from './api/modelRouter';
+import type { Connection } from './api/provider';
+import { initialProfile, providerFor, registerConnections } from './auth/connections';
+import { selectedWorkspace } from './project/active';
 import { TokenManager } from './auth/tokenManager';
 import { ChatController } from './chat/chatController';
 import { ChatViewProvider } from './chat/chatViewProvider';
@@ -31,16 +35,7 @@ import { registerUnwrapper } from './unwrapper/commands';
 import { registerProjects } from './project/ui';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const tokenManager = new TokenManager(context.secrets);
-  const client = new NaparnikClient({
-    getBaseUrl: () => getConfig().apiBaseUrl,
-    getToken: () => tokenManager.getToken(),
-    getApiMode: () => getConfig().apiMode,
-    getUiLanguage: () => getConfig().uiLanguage,
-  });
-
   const diffPreview = new DiffPreviewManager();
-  const budgetStatusBar = new BudgetStatusBar(client, tokenManager);
   const fileTracker = new FileModificationTracker();
   const rollbackStack = new EditRollbackStack();
   const readOnlyGuard = new ReadOnlyPathGuard(() => getConfig().readOnlyPaths);
@@ -94,6 +89,23 @@ export function activate(context: vscode.ExtensionContext): void {
     toolRegistry.register(tool);
   }
 
+  let projectChanged: (() => void) | undefined;
+  const currentProject = registerProjects(context, unwrapper, readOnlyGuard, toolRegistry, () => projectChanged?.());
+  for (const tool of createGitTools(currentProject)) toolRegistry.register(tool);
+
+  const root = () => selectedWorkspace(vscode.workspace.workspaceFolders);
+  let historyRoot = root();
+  const historyFor = (folder?: string) => new ThreadStore(historyPath(context.globalStorageUri.fsPath, folder));
+  const tokenManager = new TokenManager(context.secrets, initialProfile(context));
+  const client = new ModelRouter(providerFor(tokenManager.profile, tokenManager), historyFor(historyRoot), async canBranch => {
+    const choice = await vscode.window.showWarningMessage(
+      canBranch ? 'Ветка Напарника изменилась за время работы в Кенте. Откуда продолжить?'
+        : 'Прежняя ветка Напарника изменилась или недоступна. Создать новый диалог с историей Кента?',
+      { modal: true }, ...(canBranch ? ['От прежнего сообщения'] : []), 'Новый диалог',
+    );
+    return choice === 'Новый диалог' ? 'new' : choice === 'От прежнего сообщения' ? 'original' : 'cancel';
+  });
+  const budgetStatusBar = new BudgetStatusBar(client, tokenManager);
   const refreshBudgetSoon = () => {
     void budgetStatusBar.refresh();
   };
@@ -113,11 +125,6 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   );
   const chatViewProvider = new ChatViewProvider(context.extensionUri, chatController);
-  const currentProject = registerProjects(context, unwrapper, readOnlyGuard, toolRegistry, () => {
-    chatController.cancelGeneration();
-    void chatController.refreshWorkspaceMeta();
-  });
-  for (const tool of createGitTools(currentProject)) toolRegistry.register(tool);
 
   const codeCommands = new CodeCommands({
     client,
@@ -160,6 +167,30 @@ export function activate(context: vscode.ExtensionContext): void {
     refreshBudgetSoon,
   );
 
+  let switching = Promise.resolve();
+  function activateModel(profile?: Connection) {
+    const next = switching.then(async () => {
+      const folder = root();
+      const nextStore = folder !== historyRoot ? historyFor(folder) : undefined;
+      if (!profile && !nextStore) {
+        chatController.cancelGeneration();
+        await chatController.refreshWorkspaceMeta();
+        return;
+      }
+      inlineProvider.reset();
+      backgroundReview.cancelPending();
+      await chatController.changeModel(providerFor(profile ?? tokenManager.profile, tokenManager), nextStore);
+      historyRoot = folder;
+      if (nextStore) await chatController.refreshWorkspaceMeta();
+      refreshBudgetSoon();
+    });
+    switching = next.catch(() => {});
+    return next;
+  }
+  const reportError = (err: unknown) => void vscode.window.showErrorMessage('Кент · ' + String(err));
+  projectChanged = () => void activateModel().catch(reportError);
+  registerConnections(context, tokenManager, activateModel);
+
   const bslSelector: vscode.DocumentSelector = [
     { language: 'bsl' },
     { language: 'os' },
@@ -169,6 +200,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     tokenManager,
+    { dispose: () => client.stop() },
     diffPreview,
     budgetStatusBar,
     aiMarkers,
@@ -187,13 +219,10 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.affectsConfiguration('mate1c.budgetRefreshMinutes')) {
         budgetStatusBar.restartTimer();
       }
-      if (e.affectsConfiguration('mate1c.apiBaseUrl')) {
-        void budgetStatusBar.refresh();
-      }
-      if (
-        e.affectsConfiguration('mate1c.apiMode') ||
-        e.affectsConfiguration('mate1c.apiBaseUrl')
-      ) {
+      if (client.native && e.affectsConfiguration('mate1c.apiBaseUrl')) {
+        const profile = initialProfile(context);
+        if (profile.baseUrl !== client.profile.baseUrl) void activateModel(profile).catch(reportError);
+      } else if (client.native && e.affectsConfiguration('mate1c.apiMode')) {
         void chatController.refreshConversations();
       }
       if (
@@ -204,17 +233,11 @@ export function activate(context: vscode.ExtensionContext): void {
         chatController.syncConfig();
       }
     }),
-    vscode.commands.registerCommand('mate1c.setApiKey', async () => {
-      const ok = await tokenManager.promptForToken(async () => {
-        await client.getBudget();
-      });
-      if (ok) {
-        await budgetStatusBar.refresh();
-      }
-    }),
     vscode.commands.registerCommand('mate1c.clearApiKey', async () => {
-      await tokenManager.clearToken();
-      vscode.window.showInformationMessage('API-ключ code.1c.ai удалён.');
+      const profile = tokenManager.profile;
+      await tokenManager.clearToken(profile);
+      await activateModel(profile);
+      vscode.window.showInformationMessage('Удалён API-ключ подключения «' + profile.name + '».');
     }),
     vscode.commands.registerCommand('mate1c.openChat', async () => {
       await chatViewProvider.reveal();
@@ -224,6 +247,10 @@ export function activate(context: vscode.ExtensionContext): void {
       chatController.startNewConversation();
     }),
     vscode.commands.registerCommand('mate1c.refreshBudget', async () => {
+      if (!client.native) {
+        void vscode.window.showInformationMessage('Лимиты доступны только для Напарника.');
+        return;
+      }
       const budget = await budgetStatusBar.refresh();
       if (budget) {
         vscode.window.showInformationMessage(

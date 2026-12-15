@@ -1,6 +1,6 @@
 import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
-import { NaparnikClient } from '../api/client';
+import { ModelRouter } from '../api/modelRouter';
 import { ToolCall, ToolContent } from '../api/types';
 import { ChatController } from '../chat/chatController';
 import { ChatViewProvider } from '../chat/chatViewProvider';
@@ -10,7 +10,7 @@ import { looksLikeRawToolJson, SkillDefinition, stripCompletionMarker } from './
 import { renderSkillPrompt } from './skillRenderer';
 
 export interface SkillRunnerDeps {
-  client: NaparnikClient;
+  client: ModelRouter;
   toolRegistry: ToolRegistry;
   chatController: ChatController;
   chatViewProvider: ChatViewProvider;
@@ -32,12 +32,14 @@ export class SkillRunner {
     vars: Record<string, string>,
     displayLabel?: string,
   ): Promise<void> {
+    const selection = this.deps.client.signal;
     const workspaceRoot = this.getWorkspaceRoot();
     const rendered = await renderSkillPrompt(skill, vars, (toolName, args) =>
       this.deps.toolRegistry.executeReadOnlyDirect(toolName, args, { workspaceRoot }),
     );
 
     await this.deps.chatViewProvider.reveal();
+    selection.throwIfAborted();
     await this.deps.chatController.sendSkillPrompt({
       prompt: rendered.prompt,
       displayLabel: displayLabel ?? `Навык: ${skill.name}`,
@@ -57,13 +59,15 @@ export class SkillRunner {
     maxToolRounds = 10,
   ): Promise<string> {
     const workspaceRoot = this.getWorkspaceRoot();
+    const client = this.deps.client.temporary();
+    signal = signal ? AbortSignal.any([client.signal, signal]) : client.signal;
     const cfg = getConfig();
 
     const rendered = await renderSkillPrompt(skill, vars, (toolName, args) =>
       this.deps.toolRegistry.executeReadOnlyDirect(toolName, args, { workspaceRoot, signal }),
     );
 
-    const created = await this.deps.client.createConversation(
+    const created = await client.createConversation(
       {
         ui_language: cfg.uiLanguage,
         programming_language: cfg.programmingLanguage,
@@ -74,7 +78,7 @@ export class SkillRunner {
     );
 
     const allowedSet = skill.allowedTools ? new Set(skill.allowedTools) : undefined;
-    const rawTools = cfg.enableTools
+    const rawTools = cfg.enableTools && client.profile.tools
       ? this.deps.toolRegistry.getClientToolDefinitions(allowedSet)
       : undefined;
     const clientTools = rawTools && rawTools.length > 0 ? rawTools : undefined;
@@ -83,10 +87,10 @@ export class SkillRunner {
     let finalText = '';
 
     const consumeOnce = async (
-      request: Parameters<NaparnikClient['streamMessage']>[1],
+      request: Parameters<ModelRouter['streamMessage']>[1],
     ): Promise<ToolCall[]> => {
       let pendingCalls: ToolCall[] = [];
-      for await (const ev of this.deps.client.streamMessage(created.uuid, request, signal)) {
+      for await (const ev of client.streamMessage(created.uuid, request, signal)) {
         if (ev.type === 'echo' && ev.uuid) {
           lastUuid = ev.uuid;
         } else if (ev.type === 'assistant_final') {
@@ -119,7 +123,7 @@ export class SkillRunner {
             [...allowedSet].some((a) => a.toLowerCase() === call.function.name.toLowerCase());
           const isReadOnly = this.deps.toolRegistry.isCallReadOnly(call);
 
-          if (!isAllowed || !isReadOnly) {
+          if (signal?.aborted || !client.profile.tools || !cfg.enableTools || !isAllowed || !isReadOnly) {
             toolResults.push({
               tool_call_id: call.id,
               status: 'rejected',
@@ -158,7 +162,7 @@ export class SkillRunner {
       const cleaned = stripCompletionMarker(finalText, skill.completionMarker);
       return cleaned.text;
     } finally {
-      this.deps.client.deleteConversation(created.uuid).catch(() => {
+      client.deleteConversation(created.uuid).catch(() => {
         // Ignore cleanup errors
       });
     }

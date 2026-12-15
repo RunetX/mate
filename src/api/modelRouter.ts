@@ -1,0 +1,341 @@
+import { randomUUID } from 'node:crypto';
+import { selectActiveBranchMessages } from './chatApiHelpers';
+import { contextFrom, preview, Thread, ThreadStore } from './history';
+import { CompletionOptions, LlmProvider, modelLabel, NaparnikProvider, providerIdentity } from './provider';
+import { continuation, transcript } from './transcript';
+import type { StreamEvent } from './sse';
+import { NaparnikApiError } from './types';
+import type {
+  ClientTool, CompactRequest, CompactResponse, ConversationDetails, ConversationMessage,
+  ConversationSource, ConversationSummary, CreateConversationRequest, CreateConversationResponse,
+  SendMessageRequest, ToolContent,
+} from './types';
+
+export type BranchChoice = 'original' | 'new' | 'cancel';
+type ResolveBranch = (canBranch: boolean) => Promise<BranchChoice>;
+
+function activeMessages(data: ConversationDetails) {
+  return selectActiveBranchMessages(data.messages, data.current_branch_uuid);
+}
+
+function now() { return new Date().toISOString(); }
+
+export class ModelRouter {
+  private lifetime = new AbortController();
+  private tools = new Map<string, ClientTool[]>();
+
+  constructor(
+    private provider: LlmProvider,
+    private store: ThreadStore,
+    private readonly resolveBranch: ResolveBranch = async () => 'cancel',
+    private readonly parent?: AbortSignal,
+  ) {}
+
+  get profile() { return this.provider.profile; }
+  get label() { return modelLabel(this.profile); }
+  private get providerId() { return providerIdentity(this.profile); }
+  get native() { return this.provider instanceof NaparnikProvider; }
+  get signal() { return this.parent ?? this.lifetime.signal; }
+
+  private get server(): NaparnikProvider {
+    if (!(this.provider instanceof NaparnikProvider)) throw new Error('Функция доступна только для Напарника.');
+    return this.provider;
+  }
+
+  private scoped(other?: AbortSignal) {
+    const signal = other ? AbortSignal.any([this.signal, other]) : this.signal;
+    signal.throwIfAborted();
+    return signal;
+  }
+
+  /** Headless skills share credentials and cancellation, never the project transcript. */
+  temporary(): ModelRouter {
+    return new ModelRouter(this.provider, new ThreadStore(), undefined, this.signal);
+  }
+
+  stop() { this.lifetime.abort(); }
+
+  async switchTo(provider: LlmProvider, activeId?: string | null, nextStore?: ThreadStore) {
+    this.stop();
+    try {
+      if (activeId && !nextStore && !this.parent) {
+        const t = await this.store.get(activeId);
+        if (t && !t.local && (this.profile.id !== provider.profile.id ||
+            this.profile.baseUrl !== provider.profile.baseUrl)) {
+          try {
+            await this.store.save({ ...t, local: true });
+          } catch (err) {
+            await this.store.save(t);
+            throw err;
+          }
+        }
+      }
+      if (nextStore) this.store = nextStore;
+      this.tools.clear();
+      this.provider = provider;
+    } finally {
+      this.lifetime = new AbortController();
+    }
+  }
+
+  validateConnection(signal?: AbortSignal) { return this.provider.validateConnection(this.scoped(signal)); }
+  getBudget(signal?: AbortSignal) { return this.server.getUsage(this.scoped(signal)); }
+
+  async completeOnce(prompt: string, options?: CompletionOptions) {
+    const signal = this.scoped(options?.signal);
+    const result = await this.provider.completeOnce(prompt, { ...options, signal });
+    signal.throwIfAborted();
+    return result;
+  }
+
+  async createConversation(options: CreateConversationRequest = {}, cancel?: AbortSignal): Promise<CreateConversationResponse> {
+    const signal = this.scoped(cancel);
+    const created = this.native ? await this.server.createConversation(options, signal) : undefined;
+    signal.throwIfAborted();
+    const uuid = created?.uuid ?? 'local-' + randomUUID();
+    const thread: Thread = {
+      uuid, create_time: created?.create_time ?? now(), last_activity: now(),
+      title: options.title, messages: [], local: !created, source: created?.source,
+      remote: created && {
+        id: uuid, source: created.source!, baseUrl: this.profile.baseUrl, tip: null, synced: 0,
+      },
+    };
+    await this.store.save(thread);
+    signal.throwIfAborted();
+    return { uuid, create_time: thread.create_time, source: thread.source };
+  }
+
+  async listConversations(limit = 100, offset = 0, cancel?: AbortSignal, localOnly = false) {
+    const signal = this.scoped(cancel);
+    const local = await this.store.list();
+    signal.throwIfAborted();
+    const items: ConversationSummary[] = local.map(preview);
+    if (this.native && !localOnly) {
+      try {
+        const result = await this.server.listConversations(limit, offset, signal);
+        signal.throwIfAborted();
+        const hidden = new Set(local.flatMap(t => [t.uuid, t.remote?.id]));
+        items.push(...result.conversations.filter(c => !hidden.has(c.uuid)));
+      } catch (e) {
+        if (!items.length || signal.aborted) throw e;
+      }
+    }
+    return { conversations: items.sort((a, b) => Date.parse(b.last_activity) - Date.parse(a.last_activity)) };
+  }
+
+  async listArchivedConversations() {
+    if (!this.native) return [];
+    const signal = this.scoped();
+    const local = await this.store.list();
+    signal.throwIfAborted();
+    const archived = await this.server.listArchivedConversations(signal);
+    return archived.filter(a => !local.some(t => t.remote?.id === a.uuid));
+  }
+
+  async getConversation(uuid: string, cancel?: AbortSignal, source?: ConversationSource): Promise<Thread> {
+    const signal = this.scoped(cancel);
+    const existing = await this.store.get(uuid);
+    signal.throwIfAborted();
+    if (existing?.local) return existing;
+    const data = await this.server.getConversation(uuid, signal, source);
+    signal.throwIfAborted();
+    const messages = activeMessages(data).map(m => ({
+      ...m, providerId: this.providerId, modelLabel: m.role === 'assistant' ? this.label : undefined,
+    }));
+    const t: Thread = {
+      uuid, messages, title: data.title, create_time: data.create_time, last_activity: now(),
+      local: false, source: data.source,
+      remote: { id: uuid, baseUrl: this.profile.baseUrl, source: data.source!,
+        tip: messages.at(-1)?.uuid ?? null, synced: messages.length },
+    };
+    await this.store.save(t);
+    return t;
+  }
+
+  async deleteConversation(id: string, cancel?: AbortSignal, source?: ConversationSource, serverOnly = false) {
+    const signal = this.scoped(cancel);
+    const thread = await this.store.get(id);
+    signal.throwIfAborted();
+    if (thread?.local) {
+      if (serverOnly) {
+        const remote = thread.remote;
+        if (!remote || remote.baseUrl !== this.profile.baseUrl) throw new Error('Нет привязки к этому серверу.');
+        await this.server.deleteConversation(remote.id, signal, remote.source);
+        signal.throwIfAborted();
+        delete thread.remote;
+        return this.store.save(thread);
+      }
+    } else {
+      await this.server.deleteConversation(id, signal, source);
+    }
+    signal.throwIfAborted();
+    this.tools.delete(id);
+    await this.store.remove(id);
+  }
+
+  async updateTitle(id: string, title: string, cancel?: AbortSignal, source?: ConversationSource) {
+    const signal = this.scoped(cancel);
+    const t = await this.store.get(id);
+    signal.throwIfAborted();
+    if (!t?.local) await this.server.updateTitle(id, title, signal, source);
+    signal.throwIfAborted();
+    if (t) {
+      t.title = title;
+      await this.store.save(t);
+    }
+    return { title };
+  }
+
+  async generateTitle(id: string, cancel?: AbortSignal, source?: ConversationSource) {
+    const signal = this.scoped(cancel);
+    const t = await this.store.get(id);
+    signal.throwIfAborted();
+    if (t?.local) return { title: t.title || 'Диалог' };
+    const result = await this.server.generateTitle(id, signal, source);
+    if (t && !signal.aborted) t.title = result.title;
+    return result;
+  }
+
+  likeMessage(id: string, messageId: string, score: 1 | -1 | 0) {
+    return this.server.likeMessage(id, messageId, score, this.scoped());
+  }
+
+  getContextTokens(id: string, branch: string, cancel?: AbortSignal, source?: ConversationSource) {
+    return this.server.getContextTokens(id, branch, this.scoped(cancel), source);
+  }
+
+  async compactConversation(id: string, req: CompactRequest, cancel?: AbortSignal, source?: ConversationSource): Promise<CompactResponse> {
+    const signal = this.scoped(cancel);
+    const t = await this.store.get(id);
+    signal.throwIfAborted();
+    if (!t?.local) return this.server.compactConversation(id, req, signal, source);
+    const count = t.messages.length;
+    let text = req.instruction?.trim();
+    if (this.native && !text) throw new Error('Введите краткую сводку вручную.');
+    if (!text) {
+      const prompt = 'Кратко перескажи историю с целями, решениями, изменениями файлов и текущей задачей. Ничего не выполняй.\n' +
+        transcript(contextFrom(t));
+      text = (await this.completeOnce(prompt, { signal, deleteAfter: true })).text;
+    }
+    signal.throwIfAborted();
+    if (!text) throw new Error('Нужен текст сводки.');
+    if ((await this.store.get(id)) !== t) throw new Error('Диалог уже удалён.');
+    signal.throwIfAborted();
+    t.summary = { count, text };
+    await this.store.save(t);
+    return { success: true, result: { status: 'compact_finished' } };
+  }
+
+  private async ensureBranch(t: Thread, signal: AbortSignal) {
+    if (!t.local) return;
+    let create = !t.remote;
+    if (t.remote) {
+      const r = t.remote;
+      let matches = false;
+      let canBranch = false;
+      if (r.baseUrl === this.profile.baseUrl) {
+        try {
+          const data = await this.server.getConversation(r.id, signal, r.source);
+          const sameSource = data.source === r.source;
+          const tip = activeMessages(data).at(-1)?.uuid ?? null;
+          matches = sameSource && tip === r.tip;
+          canBranch = sameSource && r.source === 'chat_api' && !!r.tip &&
+            data.messages.some(message => message.uuid === r.tip);
+        } catch (e) {
+          if (!(e instanceof NaparnikApiError) || e.statusCode !== 404) throw e;
+        }
+        signal.throwIfAborted();
+      }
+      if (!matches) {
+        const choice = await this.resolveBranch(canBranch);
+        signal.throwIfAborted();
+        if (choice === 'cancel' || (choice === 'original' && !canBranch)) {
+          throw new Error('Отправка отменена. История сохранена в Кенте.');
+        }
+        create = choice === 'new';
+      }
+    }
+    if (create) {
+      const remote = await this.server.createConversation({ title: t.title }, signal);
+      signal.throwIfAborted();
+      t.remote = { id: remote.uuid, source: remote.source!, baseUrl: this.profile.baseUrl, tip: null, synced: 0 };
+      await this.store.save(t);
+    }
+  }
+
+  async rememberResults(id: string, content: ToolContent[]) {
+    const store = this.store;
+    const t = await store.get(id);
+    if (!t || !content.length) return;
+    t.messages.push({ uuid: randomUUID(), role: 'tool', content, parent_uuid: t.messages.at(-1)?.uuid ?? null });
+    t.last_activity = now();
+    await store.save(t);
+  }
+
+  async *streamMessage(id: string, req: SendMessageRequest, cancel?: AbortSignal): AsyncGenerator<StreamEvent> {
+    const signal = this.scoped(cancel);
+    const t = await this.store.get(id);
+    signal.throwIfAborted();
+    if (!t) throw new Error('Диалог недоступен в этом проекте. Откройте его заново.');
+    const isUser = (req.role ?? 'user') === 'user';
+    if (req.regenerate && (t.local || !this.native)) throw new Error('Перегенерация недоступна в смешанном диалоге.');
+    if (this.native && isUser && !req.regenerate) await this.ensureBranch(t, signal);
+    signal.throwIfAborted();
+    if (isUser) this.tools.set(id, req.tools ?? []);
+    const pending: ConversationMessage = {
+      role: req.role ?? 'user', uuid: randomUUID(), parent_uuid: t.messages.at(-1)?.uuid ?? null,
+      content: req.content ?? '', displayText: req.displayText, providerId: this.providerId,
+    };
+    const remote = this.native ? t.remote : undefined;
+    const request = remote ? {
+      ...req, parent_uuid: req.regenerate ? req.parent_uuid : remote.tip,
+      content: isUser && !req.regenerate
+        ? continuation(contextFrom(t, remote.synced), String(req.content ?? '')) : req.content,
+    } : { ...req, history: contextFrom(t), tools: this.profile.tools ? this.tools.get(id) : undefined };
+    let appended = !!req.regenerate;
+    const append = (messageId?: string) => {
+      if (appended) return;
+      if (messageId) pending.uuid = messageId;
+      t.messages.push(pending);
+      appended = true;
+      if (isUser && !t.title && t.local) {
+        t.title = (req.displayText || String(req.content)).replace(/\s+/g, ' ').trim().slice(0, 80);
+      }
+    };
+    // A tool result describes an action that may already have written files. Keep it even if the next request fails.
+    if (!isUser) {
+      append();
+      await this.store.save(t);
+    }
+    signal.throwIfAborted();
+    const provider = this.provider;
+    const label = this.label;
+    for await (const event of provider.streamMessage(remote?.id ?? id, request, signal, remote?.source)) {
+      signal.throwIfAborted();
+      if (event.type === 'echo' || event.type === 'assistant_final' || event.type === 'tool_result') {
+        append(event.type === 'echo' ? event.uuid : undefined);
+        if (event.type === 'assistant_final') {
+          if (req.regenerate) {
+            const index = t.messages.findIndex(m => m.uuid === req.parent_uuid);
+            if (index >= 0) t.messages.splice(index + 1);
+          }
+          t.messages.push({
+            uuid: event.uuid, parent_uuid: t.messages.at(-1)?.uuid ?? null, role: 'assistant',
+            providerId: this.providerId, modelLabel: label,
+            content: { content: event.content, reasoning_content: event.reasoningContent, tool_calls: event.toolCalls },
+          });
+        } else if (event.type === 'tool_result') {
+          t.messages.push({ uuid: event.uuid, parent_uuid: event.parentUuid, role: 'tool', content: event.toolContent });
+        }
+        if (remote && event.uuid) {
+          remote.tip = event.uuid;
+          remote.synced = t.messages.length;
+        }
+        t.last_activity = now();
+        await this.store.save(t);
+        signal.throwIfAborted();
+      }
+      yield event;
+    }
+  }
+}

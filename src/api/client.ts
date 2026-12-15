@@ -150,8 +150,10 @@ export class NaparnikClient {
       options?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     );
 
+    options?.signal?.throwIfAborted();
     const response = await this.fetchImpl(this.buildUrl(path, options?.query), {
       method,
+      redirect: 'error',
       headers,
       body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options?.signal,
@@ -618,11 +620,13 @@ export class NaparnikClient {
       Accept: 'text/event-stream',
     });
 
+    signal?.throwIfAborted();
     const payload = this.buildStreamPayload(target, request);
     const response = await this.fetchImpl(
       this.buildUrl(`${prefix}/conversations/${encodeURIComponent(conversationUuid)}/messages`),
       {
         method: 'POST',
+        redirect: 'error',
         headers,
         body: JSON.stringify(payload),
         signal,
@@ -698,8 +702,8 @@ export class NaparnikClient {
         }
       }
     } finally {
-      if (options?.deleteAfter) {
-        this.deleteConversation(created.uuid, undefined, activeSource).catch(() => {
+      if (options?.deleteAfter && !options.signal?.aborted) {
+        this.deleteConversation(created.uuid, options.signal, activeSource).catch(() => {
           // Best-effort cleanup for ephemeral conversations
         });
       }

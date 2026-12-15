@@ -1,6 +1,6 @@
 import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
-import { NaparnikClient } from '../api/client';
+import { ModelRouter } from '../api/modelRouter';
 import { TokenManager } from '../auth/tokenManager';
 import { getConfig } from '../config';
 import { analyzeBslModule } from '../context/bslAnalyzer';
@@ -11,6 +11,8 @@ class LruCache<K, V> {
   private readonly map = new Map<K, V>();
 
   constructor(private readonly maxSize: number) {}
+
+  public clear() { this.map.clear(); }
 
   public get(key: K): V | undefined {
     const value = this.map.get(key);
@@ -39,10 +41,15 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
   private manualTriggerPending = false;
 
   constructor(
-    private readonly client: NaparnikClient,
+    private readonly client: ModelRouter,
     private readonly tokenManager: TokenManager,
     private readonly onApiActivity?: () => void,
   ) {}
+
+  public reset(): void {
+    this.cache.clear();
+    this.manualTriggerPending = false;
+  }
 
   /**
    * Explicitly requests an inline completion at the current cursor position (Alt+\).
@@ -64,6 +71,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
     context: vscode.InlineCompletionContext,
     token: vscode.CancellationToken,
   ): Promise<vscode.InlineCompletionList | undefined> {
+    const selection = this.client.signal;
     const cfg = getConfig();
     if (cfg.inlineCompletionMode === 'disabled') {
       return undefined;
@@ -89,6 +97,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
       }
     }
 
+    if (selection.aborted) return undefined;
     const startLine = Math.max(0, position.line - 40);
     const endLine = Math.min(document.lineCount - 1, position.line + 15);
     const prefix = document.getText(new vscode.Range(new vscode.Position(startLine, 0), position));
@@ -100,7 +109,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
       return undefined;
     }
 
-    const cacheKey = `${document.languageId}:${prefix.slice(-500)}||${suffix.slice(0, 200)}`;
+    const cacheKey = `${this.client.profile.id}:${document.uri.toString()}:${document.languageId}:${prefix.slice(-500)}||${suffix.slice(0, 200)}`;
     const cached = this.cache.get(cacheKey);
     if (cached !== undefined) {
       return cached
@@ -172,6 +181,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
       .join('\n');
 
     try {
+      if (selection.aborted) return undefined;
       const res = await this.client.completeOnce(prompt, {
         conversationOptions: {
           ui_language: cfg.uiLanguage,
@@ -183,7 +193,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
         deleteAfter: true,
       });
 
-      if (token.isCancellationRequested) {
+      if (selection.aborted || token.isCancellationRequested) {
         return undefined;
       }
 

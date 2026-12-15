@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { NaparnikClient } from '../api/client';
+import { ModelRouter } from '../api/modelRouter';
 import { BudgetResponse, NaparnikApiError } from '../api/types';
 import { TokenManager } from '../auth/tokenManager';
 import { getConfig } from '../config';
@@ -25,7 +25,7 @@ export class BudgetStatusBar implements vscode.Disposable {
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
-    private readonly client: NaparnikClient,
+    private readonly client: ModelRouter,
     private readonly tokenManager: TokenManager,
   ) {
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
@@ -50,7 +50,18 @@ export class BudgetStatusBar implements vscode.Disposable {
   }
 
   public async refresh(): Promise<BudgetResponse | undefined> {
-    if (!(await this.tokenManager.hasToken())) {
+    const selection = this.client.signal;
+    const ready = await this.tokenManager.hasToken();
+    if (selection.aborted) return;
+    if (!this.client.native) {
+      this.item.text = '$(hubot) Кент · ' + this.client.profile.name.replaceAll('$', '') + (ready ? '' : ' · нет ключа');
+      this.item.tooltip = this.client.label + (this.client.profile.tools ? ' · Инструменты' : ' · Только текст') +
+        '\nВыбрать модель для чата, команд и фоновых запросов';
+      this.item.command = 'mate1c.selectModel';
+      this.item.backgroundColor = undefined;
+      return;
+    }
+    if (!ready) {
       this.item.text = '$(sparkle) Кент: нет ключа';
       this.item.tooltip = 'Нажмите, чтобы задать API-ключ code.1c.ai';
       this.item.command = 'mate1c.setApiKey';
@@ -61,6 +72,7 @@ export class BudgetStatusBar implements vscode.Disposable {
     this.item.command = 'mate1c.refreshBudget';
     try {
       const budget = await this.client.getBudget();
+      if (selection.aborted) return;
       const p5h = Math.round(budget.limits.sliding_5h.used_percent);
       const pWeek = Math.round(budget.limits.weekly.used_percent);
 
@@ -84,6 +96,7 @@ export class BudgetStatusBar implements vscode.Disposable {
 
       return budget;
     } catch (err) {
+      if (selection.aborted) return;
       if (err instanceof NaparnikApiError && err.statusCode === 401) {
         this.item.text = '$(warning) Кент: неверный ключ';
         this.item.tooltip = err.message;

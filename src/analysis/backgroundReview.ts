@@ -65,11 +65,15 @@ export class BackgroundReviewService implements vscode.Disposable {
     );
   }
 
-  public dispose(): void {
+  public cancelPending(): void {
     for (const timer of this.pendingTimers.values()) {
       clearTimeout(timer);
     }
     this.pendingTimers.clear();
+  }
+
+  public dispose(): void {
+    this.cancelPending();
     for (const d of this.disposables) {
       d.dispose();
     }
@@ -101,9 +105,14 @@ export class BackgroundReviewService implements vscode.Disposable {
       return;
     }
 
+    const profile = this.deps.tokenManager.profile;
+    if (!profile.tools) {
+      if (!silent) void vscode.window.showWarningMessage('Для AI-маркеров нужна модель с поддержкой инструментов.');
+      return;
+    }
     if (!(await this.deps.tokenManager.hasToken())) {
       if (!silent) {
-        vscode.window.showWarningMessage('Для фонового AI-анализа необходимо задать API-ключ code.1c.ai.');
+        vscode.window.showWarningMessage('Для фонового AI-анализа нужен API-ключ выбранной модели.');
       }
       return;
     }
@@ -130,6 +139,7 @@ export class BackgroundReviewService implements vscode.Disposable {
     this.inFlight.add(key);
 
     const run = async (signal?: AbortSignal) => {
+      if (this.deps.tokenManager.profile !== profile) return;
       const summary = await this.deps.skillRunner.runHeadless(
         skill,
         {

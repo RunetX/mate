@@ -23,6 +23,7 @@ export interface UiToolExecution {
 }
 
 export interface UiMessage {
+  modelLabel?: string;
   id: string;
   parentUuid?: string | null;
   role: 'user' | 'assistant';
@@ -53,6 +54,10 @@ export interface UiWorkmateRuleSummary {
 }
 
 export interface ChatStateSnapshot {
+  modelLabel: string;
+  nativeModel: boolean;
+  textOnly: boolean;
+  localConversation: boolean;
   hasToken: boolean;
   conversations: ConversationSummary[];
   archivedConversations: ConversationSummary[];
@@ -85,12 +90,14 @@ export interface ChatStateSnapshot {
 
 export type HostToWebviewMessage =
   | { type: 'state'; state: ChatStateSnapshot }
+  | { type: 'projectChanged' }
   | { type: 'attachmentAdded'; attachment: UiAttachment }
   | { type: 'workspaceFiles'; files: string[] }
   | { type: 'toast'; level: 'info' | 'error'; message: string };
 
 export type WebviewToHostMessage =
   | { type: 'ready' }
+  | { type: 'selectModel' }
   | { type: 'setApiKey' }
   | { type: 'newConversation' }
   | { type: 'selectConversation'; uuid: string }

@@ -6,7 +6,9 @@ import {
   extractUserMessageText,
   selectActiveBranchMessages,
 } from '../api/chatApiHelpers';
-import { NaparnikClient } from '../api/client';
+import type { LlmProvider } from '../api/provider';
+import type { ThreadStore } from '../api/history';
+import { ModelRouter } from '../api/modelRouter';
 import {
   AssistantMessageContent,
   ChatWorkMode,
@@ -67,6 +69,9 @@ export class ChatController {
   private lastMessageUuid: string | null = null;
   private messages: UiMessage[] = [];
   private isStreaming = false;
+  private localConversation = false;
+  private changing = false;
+  private activeTools?: Promise<ToolContent[]>;
   private toolApprovalMode: ToolApprovalMode = 'changes';
   private chatAutoApproved = false;
   private workMode: ChatWorkMode = 'build';
@@ -86,7 +91,7 @@ export class ChatController {
   private skillInvoker: ((name: string, extraInput?: string) => Promise<void>) | null = null;
 
   constructor(
-    private readonly client: NaparnikClient,
+    private readonly client: ModelRouter,
     private readonly tokenManager: TokenManager,
     private readonly toolRegistry: ToolRegistry,
     private readonly diffPreview: DiffPreviewManager,
@@ -100,21 +105,47 @@ export class ChatController {
     this.toolApprovalMode = getConfig().toolApprovalMode;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
       this.hasToken = hasToken;
-      if (hasToken) {
-        await this.refreshConversations();
-      } else {
-        this.conversations = [];
+      if (!hasToken) {
+        this.cancelGeneration();
         this.archivedConversations = [];
         this.archivedLoaded = false;
-        this.activeConversationId = null;
-        this.activeConversationSource = undefined;
-        this.activeTitle = null;
-        this.lastMessageUuid = null;
-        this.messages = [];
-        this.contextTokens = null;
       }
-      this.emitState();
+      await this.refreshConversations();
     });
+  }
+
+  public async changeModel(provider: LlmProvider, nextStore?: ThreadStore): Promise<void> {
+    this.changing = true;
+    const changed = this.client.profile.id !== provider.profile.id ||
+      this.client.profile.baseUrl !== provider.profile.baseUrl;
+    this.client.stop();
+    this.cancelGeneration();
+    try {
+      // A running local edit may finish after cancellation. Preserve its result before switching stores.
+      await this.activeTools;
+      await this.client.switchTo(provider, this.activeConversationId, nextStore);
+      this.tokenManager.profile = provider.profile;
+      this.chatAutoApproved = false;
+      this.lastUserSubmission = null;
+      this.contextTokens = null;
+      this.error = null;
+      this.conversations = [];
+      this.archivedConversations = [];
+      this.archivedLoaded = false;
+      this.isLoadingArchived = false;
+      this.isLoadingConversations = false;
+      if (nextStore) {
+        this.startNewConversation();
+        this.post({ type: 'projectChanged' });
+      } else if (this.activeConversationId && changed) {
+        this.localConversation = true;
+      }
+      this.hasToken = await this.tokenManager.hasToken();
+    } finally {
+      this.changing = false;
+      this.emitState();
+    }
+    void this.refreshConversations();
   }
 
   public attachWebview(postMessage: (msg: HostToWebviewMessage) => void): void {
@@ -203,6 +234,10 @@ export class ChatController {
       type: 'state',
       state: {
         hasToken: this.hasToken,
+        modelLabel: this.client.label,
+        nativeModel: this.client.native,
+        textOnly: this.client.profile?.tools === false,
+        localConversation: this.localConversation,
         conversations: this.conversations,
         archivedConversations: this.archivedConversations,
         isLoadingConversations: this.isLoadingConversations,
@@ -221,7 +256,7 @@ export class ChatController {
         error: this.error,
         workmateRules: this.workmateRules,
         skills: this.skills,
-        supportsFeedback: this.activeConversationSource !== 'public_v1',
+        supportsFeedback: this.client.native && !this.localConversation && this.activeConversationSource !== 'public_v1',
         canRetryError: !this.isStreaming && Boolean(this.error) && this.lastUserSubmission !== null,
         pendingApproval: this.pendingApproval,
       },
@@ -254,15 +289,16 @@ export class ChatController {
   public async initialize(): Promise<void> {
     this.hasToken = await this.tokenManager.hasToken();
     await this.refreshWorkspaceMeta();
-    if (this.hasToken) {
-      await this.refreshConversations();
-    }
+    await this.refreshConversations();
   }
 
   public async handleWebviewMessage(msg: WebviewToHostMessage): Promise<void> {
     switch (msg.type) {
       case 'ready':
         await this.initialize();
+        break;
+      case 'selectModel':
+        await vscode.commands.executeCommand('mate1c.selectModel');
         break;
       case 'setApiKey':
         await vscode.commands.executeCommand('mate1c.setApiKey');
@@ -311,7 +347,7 @@ export class ChatController {
         await this.compactActiveConversation(msg.instruction);
         break;
       case 'resolveToolApproval':
-        if (msg.approved && msg.dontAskInChat) {
+        if (msg.approved && msg.dontAskInChat && this.approvalResolver?.requestId === msg.requestId) {
           this.chatAutoApproved = true;
         }
         this.resolveToolApproval(msg.requestId, msg.approved, msg.comment);
@@ -357,6 +393,8 @@ export class ChatController {
   public startNewConversation(): void {
     this.cancelGeneration();
     this.activeConversationId = null;
+    this.lastUserSubmission = null;
+    this.localConversation = false;
     this.activeConversationSource = undefined;
     this.activeTitle = null;
     this.lastMessageUuid = null;
@@ -407,33 +445,31 @@ export class ChatController {
   }
 
   public async refreshConversations(): Promise<void> {
-    if (!(await this.tokenManager.hasToken())) {
-      this.hasToken = false;
-      this.isLoadingConversations = false;
-      this.emitState();
-      return;
-    }
-    this.hasToken = true;
+    const selection = this.client.signal;
+    const ready = await this.tokenManager.hasToken();
+    if (selection?.aborted) return;
+    this.hasToken = ready;
     this.isLoadingConversations = true;
     this.emitState();
     try {
-      const res = await this.client.listConversations(100, 0);
+      const res = await this.client.listConversations(100, 0, undefined, !ready);
+      if (selection?.aborted) return;
       const list = Array.isArray(res)
         ? (res as unknown as ConversationSummary[])
         : Array.isArray(res?.conversations)
           ? res.conversations
           : [];
       this.conversations = list;
-      this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : String(err);
+      if (!selection?.aborted) this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      this.isLoadingConversations = false;
+      if (!selection?.aborted) this.isLoadingConversations = false;
     }
     this.emitState();
   }
 
   public async loadArchivedConversations(): Promise<void> {
+    if (!this.client.native) return;
     if (!(await this.tokenManager.hasToken())) {
       return;
     }
@@ -455,11 +491,16 @@ export class ChatController {
   }
 
   public async loadConversation(uuid: string): Promise<void> {
+    if (this.changing) return;
+    const selection = this.client.signal;
     this.cancelGeneration();
     this.error = null;
     const knownSource = this.resolveConversationSource(uuid);
     try {
       const details = await this.client.getConversation(uuid, undefined, knownSource);
+      if (selection.aborted) return;
+      this.localConversation = details.local;
+      this.lastUserSubmission = null;
       this.activeConversationId = details.uuid;
       this.activeConversationSource = details.source ?? knownSource;
       this.activeTitle = details.title ?? null;
@@ -474,6 +515,7 @@ export class ChatController {
       this.emitState();
       await this.refreshContextTokens();
     } catch (err) {
+      if (selection.aborted) return;
       this.error = err instanceof Error ? err.message : String(err);
       this.emitState();
     }
@@ -482,7 +524,20 @@ export class ChatController {
   public async deleteConversation(uuid: string): Promise<void> {
     const knownSource = this.resolveConversationSource(uuid);
     try {
-      await this.client.deleteConversation(uuid, undefined, knownSource);
+      const selection = this.client.signal;
+      const item = this.conversations.find(c => c.uuid === uuid);
+      const local = item?.local || (this.activeConversationId === uuid && this.localConversation);
+      const action = await vscode.window.showWarningMessage(
+        local ? 'Удалить локальную историю вместе с кодом и результатами инструментов?'
+          : 'Удалить диалог с сервера Напарника?',
+        { modal: true }, ...(local ? ['Удалить на компьютере'] : []),
+        ...(!local || (item?.linked && this.client.native) ? ['Удалить на сервере'] : []),
+      );
+      if (!action || selection.aborted) return;
+      const serverOnly = !!local && action === 'Удалить на сервере';
+      if (this.activeConversationId === uuid) this.cancelGeneration();
+      await this.client.deleteConversation(uuid, undefined, knownSource, serverOnly);
+      if (serverOnly) return this.refreshConversations();
       this.conversations = this.conversations.filter((c) => c.uuid !== uuid);
       this.archivedConversations = this.archivedConversations.filter((c) => c.uuid !== uuid);
       if (this.activeConversationId === uuid) {
@@ -490,6 +545,7 @@ export class ChatController {
       } else {
         this.emitState();
       }
+      if (item?.linked && this.client.native) await this.refreshConversations();
     } catch (err) {
       this.post({
         type: 'toast',
@@ -654,7 +710,7 @@ export class ChatController {
       return;
     }
 
-    if (this.activeConversationSource === 'public_v1') {
+    if (this.localConversation || !this.client.native || this.activeConversationSource === 'public_v1') {
       this.post({
         type: 'toast',
         level: 'info',
@@ -710,6 +766,7 @@ export class ChatController {
         this.error = err instanceof Error ? err.message : String(err);
       }
     } finally {
+      if (this.activeAbortController?.signal !== signal) return;
       this.isStreaming = false;
       this.toolProgress = null;
       this.activeAbortController = null;
@@ -721,7 +778,7 @@ export class ChatController {
   }
 
   public async likeMessage(messageId: string, score: 1 | -1 | 0): Promise<void> {
-    if (!this.activeConversationId || this.activeConversationSource === 'public_v1') {
+    if (!this.activeConversationId || this.localConversation || !this.client.native || this.activeConversationSource === 'public_v1') {
       return;
     }
     const msg = this.messages.find((m) => m.id === messageId && m.role === 'assistant');
@@ -787,6 +844,17 @@ export class ChatController {
       return;
     }
     try {
+      if (this.localConversation) {
+        const selection = this.client.signal;
+        const id = this.activeConversationId;
+        instruction = await vscode.window.showInputBox({
+          title: 'Сводка заменит прежний контекст в запросах. Исходная переписка сохранится.',
+          prompt: this.client.native ? 'Введите краткую сводку вручную' :
+            'Введите сводку или оставьте поле пустым, чтобы её подготовила выбранная модель',
+          validateInput: value => this.client.native && !value.trim() ? 'Введите сводку' : undefined,
+        });
+        if (selection.aborted || instruction === undefined || id !== this.activeConversationId || this.isStreaming) return;
+      }
       const res = await this.client.compactConversation(
         this.activeConversationId,
         {
@@ -874,13 +942,13 @@ export class ChatController {
     if (!trimmed && attachments.length === 0) {
       return;
     }
-    if (this.isStreaming) {
-      return;
-    }
-
-    if (!(await this.tokenManager.hasToken())) {
+    if (this.isStreaming || this.changing) return;
+    const selection = this.client.signal;
+    const ready = await this.tokenManager.hasToken();
+    if (selection?.aborted || this.isStreaming || this.changing) return;
+    if (!ready) {
       this.hasToken = false;
-      this.error = 'Сначала задайте API-ключ code.1c.ai.';
+      this.error = 'Сначала задайте API-ключ выбранного подключения.';
       this.emitState();
       return;
     }
@@ -919,6 +987,7 @@ export class ChatController {
       }
     }
 
+    if (signal.aborted) return;
     this.messages.push({
       id: `local-user-${Date.now()}`,
       role: 'user',
@@ -937,18 +1006,20 @@ export class ChatController {
           },
           signal,
         );
+        signal.throwIfAborted();
+        this.localConversation = !this.client.native;
         this.activeConversationId = created.uuid;
         this.activeConversationSource = created.source;
         this.lastMessageUuid = null;
       }
 
-      const rawClientTools = cfg.enableTools
+      const rawClientTools = cfg.enableTools && this.client.profile?.tools !== false
         ? this.toolRegistry.getClientToolDefinitions(options?.allowedTools)
         : undefined;
       const clientTools = rawClientTools && rawClientTools.length > 0 ? rawClientTools : undefined;
 
       const runTurnWithTools = async (
-        initialRequest: Parameters<NaparnikClient['streamMessage']>[1],
+        initialRequest: Parameters<ModelRouter['streamMessage']>[1],
       ): Promise<void> => {
         let pendingToolCalls = await this.consumeStream(
           this.activeConversationId!,
@@ -981,6 +1052,7 @@ export class ChatController {
         parent_uuid: this.lastMessageUuid,
         role: 'user',
         content: fullPrompt,
+        displayText: displayUserText,
         tools: clientTools,
         mode: this.workMode,
       });
@@ -1013,6 +1085,7 @@ export class ChatController {
         });
       }
 
+      signal.throwIfAborted();
       if (isFirstMessage && this.activeConversationId && !this.activeTitle) {
         void this.tryGenerateTitle(this.activeConversationId);
       }
@@ -1026,6 +1099,7 @@ export class ChatController {
         this.error = err instanceof Error ? err.message : String(err);
       }
     } finally {
+      if (this.activeAbortController?.signal !== signal) return;
       this.isStreaming = false;
       this.toolProgress = null;
       this.activeAbortController = null;
@@ -1038,7 +1112,7 @@ export class ChatController {
 
   private async consumeStream(
     conversationUuid: string,
-    request: Parameters<NaparnikClient['streamMessage']>[1],
+    request: Parameters<ModelRouter['streamMessage']>[1],
     signal: AbortSignal,
     allowedTools?: ReadonlySet<string>,
   ): Promise<ToolCall[]> {
@@ -1049,8 +1123,8 @@ export class ChatController {
       conversationUuid,
       request,
       signal,
-      this.activeConversationSource,
     )) {
+      signal.throwIfAborted();
       if (event.type === 'echo') {
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;
@@ -1082,6 +1156,7 @@ export class ChatController {
             id: event.uuid || `stream-${Date.now()}`,
             role: 'assistant',
             content: '',
+            modelLabel: this.client.label,
             reasoningContent: '',
             streaming: true,
           };
@@ -1119,6 +1194,7 @@ export class ChatController {
           }
         }
         if (allowedTools) this.toolRestrictions.set(msg, allowedTools);
+        msg.modelLabel = this.client.label;
         msg.id = event.uuid || msg.id;
         msg.parentUuid = event.parentUuid ?? msg.parentUuid;
         msg.content = event.content;
@@ -1131,7 +1207,7 @@ export class ChatController {
             toolCallId: tc.id,
             name: tc.function.name,
             arguments: tc.function.arguments,
-            isServerTool: !this.toolRegistry.has(tc.function.name),
+            isServerTool: this.client.native && !this.toolRegistry.has(tc.function.name),
             status: 'pending_approval',
           }));
           pendingToolCalls = event.toolCalls;
@@ -1147,6 +1223,19 @@ export class ChatController {
   }
 
   private async executeToolCalls(
+    calls: ToolCall[], signal: AbortSignal, allowedTools?: ReadonlySet<string>,
+  ): Promise<ToolContent[]> {
+    const id = this.activeConversationId;
+    const task = this.runTools(calls, signal, allowedTools).then(async results => {
+      if (signal.aborted && id) await this.client.rememberResults(id, results);
+      return results;
+    });
+    this.activeTools = task;
+    try { return await task; }
+    finally { if (this.activeTools === task) this.activeTools = undefined; }
+  }
+
+  private async runTools(
     calls: ToolCall[],
     signal: AbortSignal,
     allowedTools?: ReadonlySet<string>,
@@ -1167,6 +1256,12 @@ export class ChatController {
       const mode = this.getEffectiveToolMode();
       const isClientTool = this.toolRegistry.has(call.function.name);
 
+      if (this.client.native === false && (!isClientTool || !this.client.profile.tools)) {
+        const reason = 'Инструмент недоступен для этого подключения.';
+        this.updateToolExecutionStatus(call.id, 'rejected', reason);
+        results.push({ tool_call_id: call.id, status: 'rejected', content: reason });
+        continue;
+      }
       if (!isClientTool) {
         if (mode === 'readonly') {
           const reason =
@@ -1187,6 +1282,7 @@ export class ChatController {
             'accepted',
             'Выполнено автоматически (режим «Не спрашивать»)',
           );
+          this.lastUserSubmission = null;
           results.push({
             tool_call_id: call.id,
             status: 'accepted',
@@ -1199,6 +1295,7 @@ export class ChatController {
         const decision = await this.requestUserApproval(call, true);
         if (decision.approved) {
           this.updateToolExecutionStatus(call.id, 'accepted', 'Одобрено для выполнения на сервере');
+          this.lastUserSubmission = null;
           results.push({
             tool_call_id: call.id,
             status: 'accepted',
@@ -1257,6 +1354,7 @@ export class ChatController {
         }
       }
 
+      if (!isReadOnly) this.lastUserSubmission = null;
       this.updateToolExecutionStatus(call.id, 'running');
       const { toolContent, meta } = await this.toolRegistry.executeToolCallWithMeta(call, {
         workspaceRoot,
@@ -1336,7 +1434,7 @@ export class ChatController {
   }
 
   private async refreshContextTokens(): Promise<void> {
-    if (!this.activeConversationId) {
+    if (!this.activeConversationId || !this.client.native || this.localConversation) {
       this.contextTokens = null;
       return;
     }
@@ -1367,7 +1465,7 @@ export class ChatController {
           id: m.uuid,
           parentUuid: m.parent_uuid,
           role: 'user',
-          content: cleanedText || rawText,
+          content: m.displayText ?? (cleanedText || rawText),
         });
       } else if (m.role === 'assistant') {
         const contentObj =
@@ -1381,7 +1479,7 @@ export class ChatController {
             toolCallId: tc.id,
             name: tc.function.name,
             arguments: tc.function.arguments,
-            isServerTool: !this.toolRegistry.has(tc.function.name),
+            isServerTool: this.client.native && !this.toolRegistry.has(tc.function.name),
             status: 'ok',
           };
           execByToolCallId.set(tc.id, exec);
@@ -1400,6 +1498,7 @@ export class ChatController {
           id: m.uuid,
           parentUuid: m.parent_uuid,
           role: 'assistant',
+          modelLabel: m.modelLabel,
           content: contentObj.content ?? '',
           reasoningContent: contentObj.reasoning_content ?? undefined,
           toolCalls,

@@ -1,15 +1,16 @@
 import * as vscode from 'vscode';
 
-const SECRET_KEY = 'mate1c.apiKey';
+import { Connection, naparnikConnection } from '../api/provider';
+import { credentialKey } from './credentials';
 
 export class TokenManager {
   private readonly onDidChangeTokenEmitter = new vscode.EventEmitter<boolean>();
   public readonly onDidChangeToken = this.onDidChangeTokenEmitter.event;
 
-  constructor(private readonly secrets: vscode.SecretStorage) {}
+  constructor(private readonly secrets: vscode.SecretStorage, public profile = naparnikConnection()) {}
 
-  public async getToken(): Promise<string | undefined> {
-    const token = await this.secrets.get(SECRET_KEY);
+  public async getToken(profile = this.profile): Promise<string | undefined> {
+    const token = await this.secrets.get(credentialKey(profile));
     return token?.trim() || undefined;
   }
 
@@ -17,29 +18,30 @@ export class TokenManager {
     return Boolean(await this.getToken());
   }
 
-  public async setToken(token: string): Promise<void> {
+  public async setToken(token: string, profile = this.profile): Promise<void> {
     const cleaned = token.trim();
     if (!cleaned) {
       throw new Error('API-ключ не может быть пустым.');
     }
-    await this.secrets.store(SECRET_KEY, cleaned);
-    this.onDidChangeTokenEmitter.fire(true);
+    await this.secrets.store(credentialKey(profile), cleaned);
+    if (profile === this.profile) this.onDidChangeTokenEmitter.fire(true);
   }
 
-  public async clearToken(): Promise<void> {
-    await this.secrets.delete(SECRET_KEY);
-    this.onDidChangeTokenEmitter.fire(false);
+  public async clearToken(profile = this.profile): Promise<void> {
+    await this.secrets.delete(credentialKey(profile));
+    if (profile === this.profile) this.onDidChangeTokenEmitter.fire(false);
   }
 
   public async promptForToken(
-    validateToken?: () => Promise<void>,
+    validateToken: (token: string, profile: Connection) => Promise<unknown>,
+    profile = this.profile,
   ): Promise<boolean> {
-    const existing = await this.hasToken();
+    const initial = this.profile;
     const input = await vscode.window.showInputBox({
       title: 'Кент — API-ключ',
-      prompt: existing
-        ? 'Введите новый API-ключ из раздела «Ключи доступа» на code.1c.ai (будет сохранён в защищённом хранилище VS Code)'
-        : 'Введите ваш API-ключ из раздела «Ключи доступа» на code.1c.ai',
+      prompt: profile.kind === 'naparnik' && profile.baseUrl === 'https://code.1c.ai'
+        ? 'Введите ваш API-ключ из раздела «Ключи доступа» на code.1c.ai'
+        : 'Ключ подключения ' + profile.name + ' · ' + profile.baseUrl,
       placeHolder: 'Вставьте API-ключ...',
       password: true,
       ignoreFocusOut: true,
@@ -51,37 +53,19 @@ export class TokenManager {
       return false;
     }
 
-    const previous = await this.getToken();
-    await this.setToken(input);
-
-    if (validateToken) {
-      try {
-        await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: 'Кент: проверка API-ключа...',
-          },
-          async () => {
-            await validateToken();
-          },
-        );
-        vscode.window.showInformationMessage('API-ключ code.1c.ai успешно сохранён и проверен.');
-        return true;
-      } catch (err) {
-        // Restore previous key if validation failed
-        if (previous) {
-          await this.setToken(previous);
-        } else {
-          await this.clearToken();
-        }
-        const message = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Не удалось проверить API-ключ: ${message}`);
-        return false;
-      }
+    if (initial !== this.profile) return false;
+    try {
+      await vscode.window.withProgress({
+        location: vscode.ProgressLocation.Notification, title: 'Кент · Проверка API-ключа…',
+      }, () => validateToken(input.trim(), profile));
+      if (initial !== this.profile) return false;
+      await this.setToken(input, profile);
+      void vscode.window.showInformationMessage('Ключ проверен и сохранён для ' + profile.name + '.');
+      return true;
+    } catch (err) {
+      void vscode.window.showErrorMessage('Не удалось проверить API-ключ. ' + (err instanceof Error ? err.message : String(err)));
+      return false;
     }
-
-    vscode.window.showInformationMessage('API-ключ code.1c.ai сохранён.');
-    return true;
   }
 
   public dispose(): void {

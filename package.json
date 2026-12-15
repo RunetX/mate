@@ -1,8 +1,8 @@
 {
   "name": "1c-mate",
   "displayName": "Кент",
-  "description": "AI-помощник для разработки на BSL и OneScript. Чат с code.1c.ai и локальная работа с файлами 1С (.cf, .cfe, .epf) через Развертку.",
-  "version": "0.9.1",
+  "description": "AI-помощник для разработки на BSL и OneScript. Напарник, модели OpenAI Chat Completions и локальная работа с файлами 1С (.cf, .cfe, .epf) через Развертку.",
+  "version": "0.10.0",
   "publisher": "SemenTian",
   "icon": "media/logo.png",
   "repository": {
@@ -157,6 +157,26 @@
       {
         "command": "mate1c.ibRecover",
         "title": "Восстановить прерванную запись в базу",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.selectModel",
+        "title": "Выбрать модель",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.addConnection",
+        "title": "Добавить подключение",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.manageConnections",
+        "title": "Управление подключениями",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.testConnection",
+        "title": "Проверить подключение",
         "category": "Кент"
       },
       {
@@ -513,7 +533,8 @@
         "mate1c.apiBaseUrl": {
           "type": "string",
           "default": "https://code.1c.ai",
-          "description": "Базовый URL API для чата и генерации кода."
+          "scope": "machine",
+          "description": "Базовый URL Напарника. Для OpenAI Chat Completions используйте команду «Кент · Добавить подключение»."
         },
         "mate1c.apiMode": {
           "type": "string",
@@ -528,7 +549,7 @@
             "Только публичный API (/public/v1) — изолированные диалоги Public API"
           ],
           "default": "auto",
-          "description": "Режим работы с историей и диалогами Кента."
+          "description": "Режим работы с историей и диалогами Напарника."
         },
         "mate1c.uiLanguage": {
           "type": "string",
@@ -593,7 +614,7 @@
             "disabled"
           ],
           "enumDescriptions": [
-            "Запускать только по горячей клавише Alt+\\ (экономит 5-часовой лимит)",
+            "Запускать только по горячей клавише Alt+\\",
             "Автоматически предлагать дополнения при паузе в наборе",
             "Отключить встроенное автодополнение"
           ],
@@ -612,7 +633,7 @@
           "default": 5,
           "minimum": 1,
           "maximum": 60,
-          "description": "Интервал (в минутах) автоматического обновления индикатора лимитов в Status Bar."
+          "description": "Интервал (в минутах) автоматического обновления индикатора лимитов Напарника в строке состояния."
         },
         "mate1c.readOnlyPaths": {
           "type": "array",

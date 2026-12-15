@@ -4,7 +4,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import type { Uri } from 'vscode';
-import type { NaparnikClient } from '../src/api/client';
+import { OpenAICompatibleProvider } from '../src/api/openai';
+import { ThreadStore } from '../src/api/history';
+import { SkillRunner } from '../src/skills/skillRunner';
+import type { ChatViewProvider } from '../src/chat/chatViewProvider';
+import type { ChatStateSnapshot } from '../src/chat/protocol';
+import { ModelRouter } from '../src/api/modelRouter';
 import type { SendMessageRequest, ToolContent } from '../src/api/types';
 import type { TokenManager } from '../src/auth/tokenManager';
 import { ChatController } from '../src/chat/chatController';
@@ -51,6 +56,7 @@ it.each([
     const call = { id: 'create', function: { name: 'cf_new_epf', arguments: args } };
     const results: ToolContent[] = [];
     const client = {
+      native: true, label: 'Напарник', profile: { tools: true }, signal: new AbortController().signal,
       createConversation: async () => ({ uuid: 'chat', source: 'chat_api' }),
       listConversations: async () => [],
       generateTitle: async () => ({ title: 'Тест' }),
@@ -63,7 +69,7 @@ it.each([
           yield { type: 'assistant_final', uuid: 'turn', parentUuid: 'prompt', content: '', toolCalls: [call] };
         }
       },
-    } as unknown as NaparnikClient;
+    } as unknown as ModelRouter;
     const controller = new ChatController(client, tokens, registry, {} as DiffPreviewManager);
     if (mode === 'auto' || mode === 'readonly') await controller.setToolApprovalMode(mode);
     if (mode === 'plan') controller.setWorkMode('plan');
@@ -93,6 +99,102 @@ it.each([
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+it('routes external chat, approvals, text-only mode and headless skills through the same selection', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-chat-model-'));
+  try {
+    workspace.workspaceFolders[0].uri.fsPath = root;
+    const tokens = { onDidChangeToken: vi.fn(), hasToken: async () => true } as unknown as TokenManager;
+    const registry = new ToolRegistry();
+    const run = vi.fn(async () => ({ status: 'ok' as const, content: 'Запись выполнена' }));
+    registry.register({ definition: { name: 'change', description: 'write', parameters: { type: 'object' } },
+      readOnly: false, execute: run });
+    const one = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ choices: [{ message: {
+      tool_calls: ['change', 'not_registered'].map(name => ({ id: name, type: 'function', function: { name, arguments: '{}' } })),
+    } }] })).mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'Готово.' } }] }));
+    const profile = { id: 'a', name: 'A', model: 'one', kind: 'openai' as const, baseUrl: 'https://example.test',
+      streaming: false, tools: true };
+    const client = new ModelRouter(new OpenAICompatibleProvider(profile, async () => 'test', one), new ThreadStore(root));
+    const controller = new ChatController(client, tokens, registry, {} as DiffPreviewManager);
+    const runner = new SkillRunner({ client, chatController: controller, toolRegistry: registry,
+      chatViewProvider: {} as ChatViewProvider });
+    let state!: ChatStateSnapshot;
+    const approvals: string[] = [];
+    controller.attachWebview(msg => {
+      if (msg.type !== 'state') return;
+      state = msg.state;
+      const pending = state.pendingApproval;
+      if (!pending) return;
+      approvals.push(pending.name);
+      void controller.handleWebviewMessage({ type: 'resolveToolApproval', requestId: pending.requestId,
+        approved: true, dontAskInChat: true });
+    });
+    await controller.initialize();
+    await controller.sendPromptFromCommand('Измени');
+    const id = state.activeConversationId;
+    expect(state.error).toBeNull();
+    expect(approvals).toEqual(['change']);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(state.chatAutoApproved).toBe(true);
+    expect(String(one.mock.calls[1][1]?.body)).toContain('[rejected]');
+    const two = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ choices: [{ message: { content: 'Ответ.' } }] }));
+    await controller.changeModel(new OpenAICompatibleProvider({ ...profile, tools: false, model: 'two' }, async () => 'other', two));
+    expect(state).toMatchObject({ activeConversationId: id, textOnly: true, supportsFeedback: false, chatAutoApproved: false });
+    await controller.sendPromptFromCommand('Итог');
+    expect(String(two.mock.calls[0][1]?.body)).toContain('Запись выполнена');
+    expect(String(two.mock.calls[0][1]?.body)).not.toMatch(/"tools"|"tool_calls"/);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(state.messages.at(-1)?.modelLabel).toBe('A · two');
+    expect(state.messages[1].modelLabel).toBe('A · one');
+    expect(await runner.runHeadless({
+      id: 'test', name: 'unit', description: '', filePath: '', dirPath: '', allowedTools: [],
+      source: 'builtin', rejectToolLikeJson: false, body: 'Сводка для команды',
+    }, {})).toBe('Ответ.');
+    expect(String(two.mock.calls[1][1]?.body)).toContain('Сводка для команды');
+    expect(String(two.mock.calls[1][1]?.body)).not.toContain('Запись выполнена');
+    expect(one).toHaveBeenCalledTimes(2);
+    expect(await new ThreadStore(root).list()).toHaveLength(1);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+it('drops a pending approval on switch and does not relay its decision to the old service', async () => {
+  const tokens = { onDidChangeToken: vi.fn(), hasToken: async () => true } as unknown as TokenManager;
+  const profile = { id: 'a', name: 'A', model: 'one', kind: 'openai' as const,
+    baseUrl: 'https://example.test', streaming: false, tools: true };
+  const registry = new ToolRegistry();
+  const run = vi.fn(async () => ({ status: 'ok' as const, content: 'done' }));
+  registry.register({ definition: { name: 'write', description: 'write', parameters: { type: 'object' } },
+    readOnly: false, execute: run });
+  const first = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ choices: [{ message: {
+    tool_calls: [{ id: 'write', type: 'function', function: { name: 'write', arguments: '{}' } }],
+  } }] }));
+  const second = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'ОК.' } }] }));
+  const client = new ModelRouter(new OpenAICompatibleProvider(profile, async () => 'test', first), new ThreadStore());
+  const controller = new ChatController(client, tokens, registry, {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  let pending!: (id: string) => void;
+  const waiting = new Promise<string>(resolve => { pending = resolve; });
+  controller.attachWebview(msg => {
+    if (msg.type !== 'state') return;
+    state = msg.state;
+    if (state.pendingApproval) pending(state.pendingApproval.requestId);
+  });
+  const turn = controller.sendPromptFromCommand('Сохрани');
+  const requestId = await waiting;
+  await controller.changeModel(new OpenAICompatibleProvider({ ...profile, id: 'b' }, async () => 'test', second));
+  await turn;
+  expect(state.pendingApproval).toBeNull();
+  expect(second).not.toHaveBeenCalled();
+  await controller.handleWebviewMessage({ type: 'resolveToolApproval', requestId, approved: true, dontAskInChat: true });
+  await controller.sendPromptFromCommand('Что произошло?');
+  expect(run).not.toHaveBeenCalled();
+  expect(state.chatAutoApproved).toBe(false);
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).toHaveBeenCalledTimes(1);
+  expect(String(second.mock.calls[0][1]?.body)).toContain('rejected');
 });
 
 const bundled = path.resolve('dist/bin/win32-x64/cf-unwrapper.exe');
@@ -155,7 +257,7 @@ it('attaches a container summary from Explorer and @ without ever falling back t
     registry.register(createCfReadTool(engine));
     for (const tool of createWorkspaceTools()) registry.register(tool);
     const tokens = { onDidChangeToken: vi.fn() } as unknown as TokenManager;
-    const controller = new ChatController({} as NaparnikClient, tokens, registry, {} as DiffPreviewManager);
+    const controller = new ChatController({} as ModelRouter, tokens, registry, {} as DiffPreviewManager);
     const messages: HostToWebviewMessage[] = [];
     controller.attachWebview(msg => messages.push(msg));
     await controller.addFilesToChat([{ scheme: 'file', fsPath: file } as Uri]);

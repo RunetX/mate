@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { NaparnikClient } from '../api/client';
+import { ModelRouter } from '../api/modelRouter';
 import { TokenManager } from '../auth/tokenManager';
 import { ChatController } from '../chat/chatController';
 import { ChatViewProvider } from '../chat/chatViewProvider';
@@ -12,7 +12,7 @@ import {
 import { DiffPreviewManager } from './diffPreview';
 
 export interface CodeCommandsDeps {
-  client: NaparnikClient;
+  client: ModelRouter;
   tokenManager: TokenManager;
   chatController: ChatController;
   chatViewProvider: ChatViewProvider;
@@ -39,13 +39,11 @@ export class CodeCommands {
       return true;
     }
     const action = await vscode.window.showWarningMessage(
-      'Для этой команды Кенту нужен API-ключ code.1c.ai.',
+      'Для этой команды нужен API-ключ выбранной модели.',
       'Задать API-ключ',
     );
     if (action === 'Задать API-ключ') {
-      return this.deps.tokenManager.promptForToken(async () => {
-        await this.deps.client.getBudget();
-      });
+      return !!(await vscode.commands.executeCommand('mate1c.setApiKey'));
     }
     return false;
   }

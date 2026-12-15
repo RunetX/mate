@@ -9,6 +9,12 @@ src/**
 webview/**
 test/**
 docs/**
+!docs/chat.md
+!docs/development.md
+!docs/models.md
+!docs/project.md
+!docs/reference.md
+!docs/unwrapper.md
 node_modules/**
 tsconfig.json
 esbuild.mjs

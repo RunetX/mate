@@ -30,6 +30,8 @@ export interface CreateConversationResponse {
 
 export interface ConversationSummary {
   uuid: string;
+  local?: boolean;
+  linked?: boolean;
   skill_name?: string;
   title?: string | null;
   create_time: string;
@@ -120,6 +122,9 @@ export interface ConversationFeedback {
 
 export interface ConversationMessage {
   uuid: string;
+  modelLabel?: string;
+  providerId?: string;
+  displayText?: string;
   parent_uuid: string | null;
   role: MessageRole;
   content:
@@ -150,6 +155,8 @@ export interface ConversationDetails {
 
 export interface SendMessageRequest {
   parent_uuid: string | null;
+  /** Text for the timeline, excluding injected rules and attachment bodies. */
+  displayText?: string;
   role?: 'user' | 'tool';
   content?: string | ToolContent[];
   tools?: ClientTool[];

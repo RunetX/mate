@@ -49,7 +49,7 @@ interface AssistantAccumulator {
   toolCalls: Map<number, ToolCall>;
 }
 
-function mergeToolCallDeltas(
+export function mergeToolCallDeltas(
   target: Map<number, ToolCall>,
   deltas: ToolCallDelta[],
 ): void {
@@ -75,7 +75,7 @@ function mergeToolCallDeltas(
   }
 }
 
-function mapToOrderedToolCalls(map: Map<number, ToolCall>): ToolCall[] {
+export function mapToOrderedToolCalls(map: Map<number, ToolCall>): ToolCall[] {
   return [...map.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([, call]) => ({
@@ -108,15 +108,15 @@ function isAssistantContent(value: unknown): value is AssistantMessageContent {
  * Low-level SSE line parser that yields parsed JSON payloads from `data:` lines.
  * Handles chunk boundaries, CRLF/LF newlines, multi-line `data:` events, and `[DONE]`.
  */
-export async function* parseSseJsonStream(
+export async function* parseSseJsonStream<T = SseRawPacket>(
   stream: ReadableStream<Uint8Array>,
-): AsyncGenerator<SseRawPacket, void, unknown> {
+): AsyncGenerator<T, void, unknown> {
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let dataLines: string[] = [];
 
-  const flushEvent = (): SseRawPacket | null => {
+  const flushEvent = (): T | null => {
     if (dataLines.length === 0) {
       return null;
     }
@@ -125,7 +125,7 @@ export async function* parseSseJsonStream(
     if (!payload || payload === '[DONE]') {
       return null;
     }
-    return JSON.parse(payload) as SseRawPacket;
+    return JSON.parse(payload) as T;
   };
 
   try {

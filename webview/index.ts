@@ -18,6 +18,10 @@ const vscode = acquireVsCodeApi();
 
 let state: ChatStateSnapshot = {
   hasToken: false,
+  modelLabel: 'Напарник',
+  nativeModel: true,
+  textOnly: false,
+  localConversation: false,
   conversations: [],
   archivedConversations: [],
   isLoadingConversations: false,
@@ -174,10 +178,15 @@ function buildShell(): void {
             <button type="button" id="btn-send" class="composer-send-btn" title="Отправить (Enter)" aria-label="Отправить">${SEND_ICON_SVG}</button>
           </div>
         </div>
+        <button type="button" id="btn-model" class="model-picker" aria-label="Выбрать модель">
+          <span id="model-name"></span><span aria-hidden="true">⌄</span>
+        </button>
+        <div id="model-limit" class="model-limit hidden">Только текст. Модель не может вызывать инструменты, менять файлы и ставить AI-маркеры.</div>
       </footer>
     </div>
   `;
 
+  document.getElementById('btn-model')!.addEventListener('click', () => post({ type: 'selectModel' }));
   document.getElementById('btn-history')!.addEventListener('click', () => {
     showHistory = !showHistory;
     if (showHistory) {
@@ -287,7 +296,7 @@ function buildShell(): void {
 
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
   textarea.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab' && e.shiftKey) {
+    if (e.key === 'Tab' && e.shiftKey && !state.textOnly) {
       e.preventDefault();
       const next: ChatWorkMode = state.workMode === 'plan' ? 'build' : 'plan';
       post({ type: 'setWorkMode', mode: next });
@@ -420,6 +429,11 @@ function submitPrompt(): void {
     return;
   }
 
+  if (!state.hasToken) {
+    post({ type: 'setApiKey' });
+    return;
+  }
+
   // Direct `/skill-name [optional args]` invocation right from chat composer
   const slashCmd = text.match(/^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
   if (slashCmd && state.skills.some((s) => s.name.toLowerCase() === slashCmd[1].toLowerCase())) {
@@ -461,6 +475,9 @@ function renderToast(): void {
 
 function renderHistoryBadge(conv: ChatStateSnapshot['conversations'][number]): string {
   const badges: string[] = [];
+  if (conv.local) {
+    badges.push('<span class="history-tag">' + (conv.linked ? 'Смешанный' : 'Локальный') + '</span>');
+  }
   if (conv.folder_title) {
     badges.push(`<span class="history-tag" title="Папка">${escapeHtml(conv.folder_title)}</span>`);
   }
@@ -547,6 +564,7 @@ function renderHistory(): void {
   }
   drawer.classList.remove('hidden');
 
+  if (!state.nativeModel) historyTab = 'active';
   const sourceList = historyTab === 'archived' ? state.archivedConversations : state.conversations;
   const isLoadingList =
     historyTab === 'archived' ? state.isLoadingArchived : state.isLoadingConversations;
@@ -589,7 +607,7 @@ function renderHistory(): void {
     </div>
     <div class="history-tabs">
       <button type="button" class="history-tab ${historyTab === 'active' ? 'active' : ''}" data-history-tab="active">Диалоги (${state.conversations.length})</button>
-      <button type="button" class="history-tab ${historyTab === 'archived' ? 'active' : ''}" data-history-tab="archived">Архив${state.archivedLoaded ? ` (${state.archivedConversations.length})` : ''}</button>
+      <button type="button" class="history-tab ${state.nativeModel ? '' : 'hidden'} ${historyTab === 'archived' ? 'active' : ''}" data-history-tab="archived">Архив${state.archivedLoaded ? ` (${state.archivedConversations.length})` : ''}</button>
     </div>
     <div class="history-toolbar">
       <input type="text" id="history-search" class="history-search" placeholder="Поиск диалогов…" value="${escapeHtml(historyFilter)}" />
@@ -657,6 +675,14 @@ function renderHistory(): void {
 
 function renderContextBar(): void {
   const bar = document.getElementById('context-bar')!;
+  if (state.activeConversationId && state.localConversation && state.messages.length) {
+    bar.classList.remove('hidden');
+    bar.innerHTML = '<span class="ctx-info">Локальная история</span><button type="button" class="compact-btn">Сжать</button>';
+    const compact = bar.querySelector('button')!;
+    compact.disabled = state.isStreaming;
+    compact.onclick = () => post({ type: 'compactConversation' });
+    return;
+  }
   if (!state.activeConversationId || !state.contextTokens) {
     bar.classList.add('hidden');
     return;
@@ -885,15 +911,17 @@ function renderMessages(): void {
   const wasNearBottom =
     container.scrollHeight - container.scrollTop - container.clientHeight < 120;
 
-  if (!state.hasToken) {
+  if (!state.hasToken && !state.messages.length) {
     container.innerHTML = `
       <div class="empty-state">
         <h3>Кент</h3>
-        <p>Для чата укажите API-ключ из раздела «Ключи доступа» на <strong>code.1c.ai</strong>. Ключ хранится в защищённом хранилище VS Code.</p>
+        <p>${state.nativeModel ? 'Для Напарника укажите API-ключ из раздела «Ключи доступа» на <strong>code.1c.ai</strong>.' : 'Нужен ключ для подключения «' + escapeHtml(state.modelLabel) + '».'} Ключ сохранится в защищённом хранилище VS Code.</p>
         <button type="button" id="btn-onboarding-key" class="btn-primary">Задать API-ключ</button>
+        <button type="button" id="btn-onboarding-model" class="btn-secondary">Выбрать другую модель…</button>
         <p>Без ключа можно работать с файлами CF, CFE и EPF. В Проводнике нажмите на файл правой кнопкой и выберите «Кент · Развертка».</p>
       </div>
     `;
+    document.getElementById('btn-onboarding-model')!.addEventListener('click', () => post({ type: 'selectModel' }));
     document.getElementById('btn-onboarding-key')!.addEventListener('click', () => {
       post({ type: 'setApiKey' });
     });
@@ -997,7 +1025,7 @@ function renderMessages(): void {
       <div class="msg msg-assistant ${msg.streaming ? 'streaming' : ''}">
         <div class="msg-header">
           <span class="msg-role-wrap">
-            <span class="msg-role">Кент</span>
+            <span class="msg-role">${escapeHtml(msg.modelLabel || 'Кент')}</span>
             ${streamingHeaderBadge}
           </span>
         </div>
@@ -1115,7 +1143,14 @@ function renderAll(): void {
     activityBar.innerHTML = '';
   }
 
+  document.getElementById('model-name')!.textContent = state.modelLabel;
+  document.getElementById('btn-model')!.title = state.modelLabel + ' · Выбрать модель для чата, команд и фоновых запросов';
+  document.getElementById('model-limit')!.classList.toggle('hidden', !state.textOnly);
+
   const workModeBtn = document.getElementById('btn-work-mode') as HTMLButtonElement;
+  workModeBtn.classList.toggle('hidden', state.textOnly);
+  document.querySelector('.composer-select-wrap')!.classList.toggle('hidden', state.textOnly);
+  document.querySelector('.composer-divider')!.classList.toggle('hidden', state.textOnly);
   const isPlan = state.workMode === 'plan';
   workModeBtn.textContent = isPlan ? 'План' : 'Исполнение';
   workModeBtn.classList.toggle('plan-mode', isPlan);
@@ -1175,6 +1210,13 @@ window.addEventListener('message', (event: MessageEvent<HostToWebviewMessage>) =
       renderAll();
       break;
     }
+    case 'projectChanged':
+      attachments = [];
+      mentionFiles = [];
+      historyFilter = '';
+      (document.getElementById('prompt-input') as HTMLTextAreaElement).value = '';
+      renderAttachments();
+      break;
     case 'attachmentAdded':
       attachments.push(msg.attachment);
       if (showHistory) {

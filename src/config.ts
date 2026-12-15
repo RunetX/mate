@@ -50,7 +50,8 @@ export function getConfig(): NaparnikConfig {
   }
 
   return {
-    apiBaseUrl: cfg.get<string>('apiBaseUrl', 'https://code.1c.ai').trim() || 'https://code.1c.ai',
+    // A repository must never control where a user's credentials are sent.
+    apiBaseUrl: cfg.inspect?.<string>('apiBaseUrl')?.globalValue?.trim() || 'https://code.1c.ai',
     apiMode: apiModeRaw === 'chat_api' || apiModeRaw === 'public_v1' ? apiModeRaw : 'auto',
     uiLanguage: uiLang === 'en' ? 'en' : 'ru',
     scriptLanguage: scriptLang === 'en' ? 'en' : 'ru',

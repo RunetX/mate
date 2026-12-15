@@ -24,6 +24,8 @@ exports.run = async function () {
   assert.equal(vscode.workspace.isTrusted, true, 'the synthetic workspace must be trusted');
   assert.ok(fs.existsSync(path.join(scratch, 'project/.kent/project.json')));
   assert.equal(ext.packageJSON.contributes.views.mate1c[1].id, 'mate1c.project');
+  assert.equal(vscode.workspace.getConfiguration('mate1c').get('apiBaseUrl'), 'https://code.1c.ai');
+  await vscode.commands.executeCommand('mate1c.openChat');
   await vscode.commands.executeCommand('mate1c.project.focus');
   let state;
   for (let tries = 0; tries < 8 && !state; tries++) {
