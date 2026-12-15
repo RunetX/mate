@@ -1,21 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Кент">
   <defs>
-    <linearGradient id="tile" x2=".75" y2="1">
-      <stop stop-color="#253659"/>
-      <stop offset="1" stop-color="#0a1127"/>
+    <linearGradient id="tile" x1="0.15" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#303546"/>
+      <stop offset="1" stop-color="#111320"/>
     </linearGradient>
-    <linearGradient id="fold" x1=".2" y1="0" x2=".85" y2=".9">
-      <stop stop-color="#2371c5"/>
-      <stop offset=".55" stop-color="#41d3ee"/>
-      <stop offset="1" stop-color="#71ffe0"/>
+    <linearGradient id="edge" x2="0.3" y2="1">
+      <stop stop-color="#4b5161"/>
+      <stop offset="1" stop-color="#212336"/>
     </linearGradient>
-    <linearGradient id="front" x2=".1" y2="1">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#cce9ff"/>
+    <linearGradient id="gold" x1="0.22" y1="0.2" x2="0.68" y2="1">
+      <stop stop-color="#fff18b"/>
+      <stop offset="0.46" stop-color="#ffc437"/>
+      <stop offset="1" stop-color="#ff8e19"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0.2" y1="0" x2="0.75" y2="0.94">
+      <stop stop-color="#ff9c32"/>
+      <stop offset="1" stop-color="#fa5126"/>
+    </linearGradient>
+    <linearGradient id="brim" x1="0" y1="0.7" x2="0.9" y2="0.3">
+      <stop stop-color="#ff7224"/>
+      <stop offset="1" stop-color="#bc221c"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="252" height="252" rx="56" fill="url(#tile)" stroke="#384669" stroke-width="3"/>
-  <path fill="url(#fold)" d="M84 119 111 93 214 195Q221 204 210 204H178Q170 204 164 198Z"/>
-  <path fill="url(#front)" d="M58 52H79Q86 52 86 59V107L132 58Q138 52 146 52H167Q176 52 170 60L108 127 171 196Q177 204 168 204H143Q135 204 129 198L86 150V197Q86 204 79 204H58Q51 204 51 197V59Q51 52 58 52Z"/>
-  <path fill="#ffd265" d="M200 55Q204 79 226 82Q204 86 200 109Q196 86 174 82Q196 79 200 55Z"/>
+  <rect width="256" height="256" rx="56" fill="url(#edge)"/>
+  <rect x="3" y="3" width="250" height="250" rx="53" fill="url(#tile)"/>
+  <g transform="rotate(-7 135 130)">
+    <path transform="rotate(13 135 107)" fill="url(#brim)" d="M101 83C61 81 20 91 16 102C12 114 53 120 90 117Z"/>
+    <path fill="url(#gold)" d="M50 128C50 80 84 50 134 50C185 50 218 78 218 129C218 179 182 216 134 216S50 178 50 128Z"/>
+    <g transform="rotate(13 135 107)">
+      <path d="M117 43Q117 25 131 25Q145 25 145 43Z" fill="#ffac40"/>
+      <path d="M46 103C46 63 78 36 131 36C182 36 216 64 223 107Q224 115 216 113Q135 93 54 110Q46 112 46 103Z" fill="url(#orange)"/>
+      <path d="M140 36.5Q185 48 187 107.03L201 109.61Q188 48 140 36.5Z" fill="#d83e24" opacity="0.52"/>
+      <path d="M79 98C84 58 142 58 147 96Q112 94 79 98Z" fill="#212131"/>
+      <path d="M79 95Q110 91 147 93L148 102.73Q113 100.8 78 105.78Z" fill="#ffa12b"/>
+      <g fill="#d94824">
+        <circle cx="118" cy="97.3" r="2.2"/>
+        <circle cx="128" cy="97.3" r="2.2"/>
+        <circle cx="138" cy="97.5" r="2.2"/>
+      </g>
+    </g>
+    <g fill="none" stroke="#221f2e" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M90 125 107 136 90 145" stroke-width="12"/>
+      <path d="M167 133V142" stroke-width="18"/>
+      <path d="M111 175C128 188 158 185 174 166" stroke-width="12"/>
+    </g>
+  </g>
 </svg>

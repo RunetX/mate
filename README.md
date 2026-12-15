@@ -158,11 +158,11 @@
 
 ### Вариант 1. Установка готового `.vsix`
 ```bash
-code --install-extension kent-win32-x64-0.9.0.vsix
+code --install-extension kent-win32-x64-0.9.1.vsix
 ```
-Или нажмите `Ctrl+Shift+P` → **`Extensions: Install from VSIX...`** и выберите `kent-win32-x64-0.9.0.vsix`. Пакет Windows x64 включает Развертку. Кент сохраняет идентификатор `SemenTian.1c-mate`, настройки `mate1c.*` и доступ к прежнему API-ключу.
+Или нажмите `Ctrl+Shift+P` → **`Extensions: Install from VSIX...`** и выберите `kent-win32-x64-0.9.1.vsix`. Пакет Windows x64 включает Развертку. Кент сохраняет идентификатор `SemenTian.1c-mate`, настройки `mate1c.*` и доступ к прежнему API-ключу.
 
-В универсальном пакете `kent-0.9.0.vsix` для работы с контейнерами укажите в пользовательской настройке `mate1c.cfUnwrapperPath` абсолютный путь к [cf-unwrapper](https://github.com/RunetX/cf-unwrapper), собранному для вашей системы. Путь из настроек проекта Кент игнорирует.
+В универсальном пакете `kent-0.9.1.vsix` для работы с контейнерами укажите в пользовательской настройке `mate1c.cfUnwrapperPath` абсолютный путь к [cf-unwrapper](https://github.com/RunetX/cf-unwrapper), собранному для вашей системы. Путь из настроек проекта Кент игнорирует.
 
 ### Вариант 2. Сборка из исходников
 Для универсального пакета достаточно Node.js и npm.
@@ -178,7 +178,7 @@ npm run package
 npm ci
 npm run package:win32-x64 -- "..\cf-unwrapper"
 npm test
-.\test\verify-vsix.ps1 -Vsix .\builds\kent-win32-x64-0.9.0.vsix
+.\test\verify-vsix.ps1 -Vsix .\builds\kent-win32-x64-0.9.1.vsix
 ```
 
 Сборка вызывает Cargo с `--locked` и помещает VSIX в `builds/`. Проверка в PowerShell 7.4+ запускает VS Code с временным профилем. Для отладки откройте репозиторий Кента в VS Code и нажмите **`F5`**.
