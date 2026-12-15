@@ -1,3 +1,4 @@
+import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { AI_MARKER_SOURCE, AiMarkersManager } from '../analysis/aiMarkersManager';
 import { BackgroundReviewService } from '../analysis/backgroundReview';
@@ -30,7 +31,7 @@ export class SkillCommands {
   constructor(private readonly deps: SkillCommandsDeps) {}
 
   private getWorkspaceRoot(): string | undefined {
-    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return selectedWorkspace(vscode.workspace.workspaceFolders);
   }
 
   private async ensureAuth(): Promise<boolean> {
@@ -38,7 +39,7 @@ export class SkillCommands {
       return true;
     }
     const action = await vscode.window.showWarningMessage(
-      'Для работы 1С:Кент необходимо указать API-ключ.',
+      'Для этой команды Кенту нужен API-ключ code.1c.ai.',
       'Задать API-ключ',
     );
     if (action === 'Задать API-ключ') {
@@ -97,7 +98,7 @@ export class SkillCommands {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: '1С:Кент: генерация сообщения коммита...',
+        title: 'Кент: генерация сообщения коммита...',
         cancellable: true,
       },
       async (_progress, token) => {
@@ -203,7 +204,7 @@ export class SkillCommands {
       return;
     }
     const commits = await vscode.window.showInputBox({
-      title: '1С:Кент — Анализ влияния коммитов',
+      title: 'Кент — Анализ влияния коммитов',
       prompt: 'Укажите хеш коммита или диапазон (например, HEAD или HEAD~3..HEAD)',
       value: 'HEAD',
       ignoreFocusOut: true,
@@ -273,7 +274,7 @@ export class SkillCommands {
     const draft =
       repo?.inputBox.value?.trim() ||
       (await vscode.window.showInputBox({
-        title: '1С:Кент — Проверка сообщения коммита',
+        title: 'Кент — Проверка сообщения коммита',
         prompt: 'Введите черновик сообщения коммита для проверки по стилю проекта',
         ignoreFocusOut: true,
       }))?.trim();
@@ -345,13 +346,13 @@ export class SkillCommands {
 
     if (items.length > 0) {
       const picked = await vscode.window.showQuickPick(items, {
-        title: '1С:Кент — Выберите объект конфигурации 1С',
+        title: 'Кент — Выберите объект конфигурации 1С',
         placeHolder: 'Например, Catalogs.Номенклатура или CommonModules.ОбщегоНазначения',
       });
       objectName = picked?.label;
     } else {
       objectName = await vscode.window.showInputBox({
-        title: '1С:Кент — Объяснить объект конфигурации 1С',
+        title: 'Кент — Объяснить объект конфигурации 1С',
         prompt: 'Введите имя объекта (например, Справочник.Номенклатура)',
         ignoreFocusOut: true,
       });
@@ -503,7 +504,7 @@ export class SkillCommands {
     if (!consoleText) {
       const clip = (await vscode.env.clipboard.readText()).trim();
       const input = await vscode.window.showInputBox({
-        title: '1С:Кент — Объяснить вывод консоли / лог ошибки',
+        title: 'Кент — Объяснить вывод консоли / лог ошибки',
         prompt: 'Вставьте текст ошибки или стектрейс (подставлен буфер обмена, если не пуст)',
         value: clip.slice(0, 4000),
         ignoreFocusOut: true,
@@ -637,7 +638,7 @@ export class SkillCommands {
             { label: 'Перефразировать', description: 'text-in-other-words', id: 'text-in-other-words' },
             { label: 'Развернуть подробнее', description: 'text-expand', id: 'text-expand' },
           ],
-          { title: '1С:Кент — Обработка выделенного текста' },
+          { title: 'Кент — Обработка выделенного текста' },
         )
       )?.id;
 
@@ -658,7 +659,7 @@ export class SkillCommands {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `1С:Кент: ${skill.name}...`,
+        title: `Кент: ${skill.name}...`,
         cancellable: true,
       },
       async (_progress, token) => {
@@ -817,7 +818,7 @@ export class SkillCommands {
         skill: s,
       })),
       {
-        title: '1С:Кент — Запустить навык (SKILL.md)',
+        title: 'Кент — Запустить навык (SKILL.md)',
         placeHolder: 'Выберите встроенный или проектный навык (.naparnik/skills/)',
         matchOnDescription: true,
         matchOnDetail: true,

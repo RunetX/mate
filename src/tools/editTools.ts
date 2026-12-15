@@ -46,12 +46,21 @@ async function applyFullFileWrite(
     }
   }
 
+  // The XML importer requires UTF-8 BOM for BSL modules, including new files.
+  // Normalize before the preview so that the approved text, disk and rollback agree.
+  const relative = path.relative(workspaceRoot, fullPath).replace(/\\/g, '/');
+  if (/(?:^|\/)Ext\/(?:Form\/)?[^/]+\.bsl$/i.test(relative)) {
+    proposedContent = '\uFEFF' + proposedContent.replace(/^\uFEFF+/, '').replace(/\r?\n/g, '\r\n');
+  } else if (originalContent.startsWith('\uFEFF') && !proposedContent.startsWith('\uFEFF')) {
+    proposedContent = '\uFEFF' + proposedContent;
+  }
+
   if (!autoApprove) {
     const approved = await deps.diffPreview.previewAndConfirm({
       targetUri,
       originalContent,
       proposedContent,
-      title: `1С:Кент — ${description} (${relPath})`,
+      title: `Кент — ${description} (${relPath})`,
       applyLabel: fileExists ? 'Применить изменения' : 'Создать файл',
     });
 
@@ -177,7 +186,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
           targetUri,
           originalContent,
           proposedContent: replaceResult.newContent,
-          title: `1С:Кент — ${description} (${relPath})`,
+          title: `Кент — ${description} (${relPath})`,
           applyLabel: 'Применить правку',
         });
 
@@ -330,7 +339,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
 
       if (!ctx.autoApprove) {
         const choice = await vscode.window.showWarningMessage(
-          `1С:Кент запрашивает удаление файла "${relPath}" (${description}).`,
+          `Кент запрашивает удаление файла "${relPath}" (${description}).`,
           { modal: true },
           'Удалить файл',
         );

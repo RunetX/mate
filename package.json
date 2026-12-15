@@ -1,8 +1,8 @@
 {
   "name": "1c-mate",
-  "displayName": "1С:Кент",
-  "description": "1C:Mate (1С:Кент) — AI-помощник для разработки на языке 1С (BSL / OneScript) в VS Code (API code.1c.ai)",
-  "version": "0.3.2",
+  "displayName": "Кент",
+  "description": "AI-помощник для разработки на BSL и OneScript. Чат с code.1c.ai и локальная работа с файлами 1С (.cf, .cfe, .epf) через Развертку.",
+  "version": "0.9.0",
   "publisher": "SemenTian",
   "icon": "media/logo.png",
   "repository": {
@@ -27,7 +27,7 @@
     "bsl",
     "onescript",
     "mate",
-    "1c-mate",
+    "cf-unwrapper",
     "kent",
     "ai",
     "assistant",
@@ -42,14 +42,15 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "package": "npm run build && node -e \"require('fs').mkdirSync('builds',{recursive:true})\" && vsce package --no-dependencies -o builds/"
+    "package": "npm run build && node scripts/package.mjs",
+    "package:win32-x64": "npm run build && node scripts/package.mjs win32-x64"
   },
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
           "id": "mate1c",
-          "title": "1С:Кент",
+          "title": "Кент",
           "icon": "media/icon.svg"
         }
       ]
@@ -60,175 +61,341 @@
           "type": "webview",
           "id": "mate1c.chatView",
           "name": "Чат"
+        },
+        {
+          "id": "mate1c.project",
+          "name": "Проект",
+          "visibility": "collapsed"
         }
       ]
     },
     "commands": [
       {
+        "command": "mate1c.projectSetup",
+        "title": "Настроить проект",
+        "category": "Кент",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "mate1c.projectSelect",
+        "title": "Выбрать проект",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectComponent",
+        "title": "Выбрать компонент",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectBinding",
+        "title": "Управлять привязками к базам",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectGit",
+        "title": "Настроить Git проекта",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectRefresh",
+        "title": "Сверить состояние",
+        "category": "Кент",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mate1c.projectRebuild",
+        "title": "Перестроить снимок базы",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectPending",
+        "title": "Сравнить основную конфигурацию с применённой",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectDiff",
+        "title": "Сравнить объект",
+        "category": "Кент",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "mate1c.projectLog",
+        "title": "Открыть журнал операций",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectBackups",
+        "title": "Показать сохранённые версии файлов",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.projectMenu",
+        "title": "Действия с проектом",
+        "category": "Кент",
+        "icon": "$(ellipsis)"
+      },
+      {
+        "command": "mate1c.ibExport",
+        "title": "Выгрузить из базы в проект",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.ibImport",
+        "title": "Загрузить в основную конфигурацию",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.ibCheck",
+        "title": "Проверить конфигурацию",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.ibUpdate",
+        "title": "Применить изменения к БД",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.ibRecover",
+        "title": "Восстановить прерванную запись в базу",
+        "category": "Кент"
+      },
+      {
         "command": "mate1c.setApiKey",
         "title": "Задать API-ключ",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(key)"
       },
       {
         "command": "mate1c.clearApiKey",
         "title": "Удалить API-ключ",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.openChat",
         "title": "Открыть чат",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(comment-discussion)"
       },
       {
         "command": "mate1c.newConversation",
         "title": "Новый диалог",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(add)"
       },
       {
         "command": "mate1c.refreshBudget",
         "title": "Обновить статус лимитов",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(refresh)"
       },
       {
         "command": "mate1c.generateCode",
         "title": "Сгенерировать код по описанию",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.generateDocComment",
         "title": "Создать документирующий комментарий",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.codeReview",
         "title": "Провести код-ревью",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.explainCode",
         "title": "Объяснить код",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.refactorCode",
         "title": "Изменить / исправить код по инструкции",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.triggerInlineCompletion",
         "title": "Предложить автодополнение кода",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.rollbackLastEdit",
         "title": "Откатить последнюю AI-правку",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(discard)"
       },
       {
         "command": "mate1c.runSkill",
         "title": "Запустить навык (SKILL.md)...",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(book)"
       },
       {
         "command": "mate1c.gitGenerateCommitMessage",
         "title": "Git: сгенерировать сообщение коммита",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(sparkle)"
       },
       {
         "command": "mate1c.gitReviewChanges",
         "title": "Git: провести ревью изменений",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(checklist)"
       },
       {
         "command": "mate1c.gitSecretsScan",
         "title": "Git: проверить staged-изменения на секреты",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(shield)"
       },
       {
         "command": "mate1c.gitImpactAnalysis",
         "title": "Git: анализ влияния коммита (Impact Analysis)",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.gitBlameExplain",
         "title": "Git: объяснить историю строк (Blame)",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.gitCheckCommitMessage",
         "title": "Git: проверить черновик сообщения коммита",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.reviewRecentChanges",
         "title": "Проверить последние изменения (AI-маркеры)",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(search-fuzzy)"
       },
       {
         "command": "mate1c.clearAiMarkers",
         "title": "Очистить все AI-маркеры",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.triageProblems",
         "title": "Приоритизировать проблемы проекта (Triage)",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.explain1CObject",
         "title": "Объяснить объект конфигурации 1С...",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.explainConsoleOutput",
         "title": "Объяснить вывод консоли / лог ошибки",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.explainDebugStackFrame",
         "title": "Объяснить текущий стек отладчика",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.textRefine",
         "title": "Улучшить / исправить выделенный текст...",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.openWorkmateRules",
         "title": "Открыть / создать правила WORKMATE.md",
-        "category": "1С:Кент",
+        "category": "Кент",
         "icon": "$(law)"
       },
       {
         "command": "mate1c.addSelectionToChat",
         "title": "Добавить выделенный код в чат",
-        "category": "1С:Кент"
+        "category": "Кент"
       },
       {
         "command": "mate1c.addFilesToChat",
-        "title": "Добавить файл(ы) в чат 1С:Кент",
-        "category": "1С:Кент"
+        "title": "Добавить файл(ы) в чат Кента",
+        "category": "Кент"
+      },
+      {
+        "command": "mate1c.cfInfo",
+        "title": "Сведения о файле",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfTree",
+        "title": "Показать дерево метаданных",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfModule",
+        "title": "Открыть модуль для чтения…",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfSearch",
+        "title": "Найти текст в модулях…",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfVerify",
+        "title": "Проверить контейнер",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfExport",
+        "title": "Выгрузить в XML…",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfImport",
+        "title": "Собрать из XML…",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "mate1c.cfNewEpf",
+        "title": "Создать внешнюю обработку…",
+        "category": "Кент · Развертка",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "submenus": [
       {
         "id": "mate1c.editorMenu",
-        "label": "1С:Кент"
+        "label": "Кент"
+      },
+      {
+        "id": "mate1c.cfMenu",
+        "label": "Кент · Развертка"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "mate1c.projectRefresh",
+          "when": "view == mate1c.project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mate1c.projectDiff",
+          "when": "view == mate1c.project",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mate1c.projectSetup",
+          "when": "view == mate1c.project",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mate1c.projectMenu",
+          "when": "view == mate1c.project",
+          "group": "navigation@4"
+        },
         {
           "command": "mate1c.newConversation",
           "when": "view == mate1c.chatView",
@@ -254,9 +421,27 @@
       ],
       "explorer/context": [
         {
+          "submenu": "mate1c.cfMenu",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname =~ /^\\.(cf|cfe|epf)$/i",
+          "group": "navigation@99"
+        },
+        {
+          "command": "mate1c.cfImport",
+          "when": "isWorkspaceTrusted && resourceScheme == file && (explorerResourceIsFolder || resourceExtname =~ /^\\.xml$/i)",
+          "group": "navigation@99"
+        },
+        {
           "command": "mate1c.addFilesToChat",
           "group": "navigation@100"
         }
+      ],
+      "mate1c.cfMenu": [
+        { "command": "mate1c.cfInfo", "group": "1_read@1" },
+        { "command": "mate1c.cfTree", "group": "1_read@2" },
+        { "command": "mate1c.cfModule", "group": "1_read@3" },
+        { "command": "mate1c.cfSearch", "group": "1_read@4" },
+        { "command": "mate1c.cfVerify", "group": "1_read@5" },
+        { "command": "mate1c.cfExport", "group": "2_xml@1" }
       ],
       "editor/context": [
         {
@@ -317,12 +502,18 @@
       }
     ],
     "configuration": {
-      "title": "1С:Кент",
+      "title": "Кент",
       "properties": {
+        "mate1c.cfUnwrapperPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Абсолютный путь к программе cf-unwrapper. Оставьте пустым, чтобы использовать встроенную Развертку из пакета Windows x64."
+        },
         "mate1c.apiBaseUrl": {
           "type": "string",
           "default": "https://code.1c.ai",
-          "description": "Базовый URL API 1С:Кент."
+          "description": "Базовый URL API для чата и генерации кода."
         },
         "mate1c.apiMode": {
           "type": "string",
@@ -337,7 +528,7 @@
             "Только публичный API (/public/v1) — изолированные диалоги Public API"
           ],
           "default": "auto",
-          "description": "Режим работы с историей и диалогами 1С:Кент."
+          "description": "Режим работы с историей и диалогами Кента."
         },
         "mate1c.uiLanguage": {
           "type": "string",
@@ -365,7 +556,7 @@
         "mate1c.enableTools": {
           "type": "boolean",
           "default": true,
-          "description": "Разрешить ассистенту вызывать агентские инструменты рабочего пространства (чтение файлов, поиск, диагностики, метаданные 1С, правки)."
+          "description": "Разрешить ассистенту вызывать инструменты проекта, включая чтение, поиск, редактирование, выгрузку и сборку файлов через Развертку."
         },
         "mate1c.toolApprovalMode": {
           "type": "string",
@@ -382,7 +573,7 @@
             "Разрешать только чтение — автоматически выполнять чтение, блокировать изменяющие действия"
           ],
           "default": "changes",
-          "description": "Режим подтверждения действий 1С:Кента (как в 1C:EDT)."
+          "description": "Режим подтверждения действий Кента (как в 1C:EDT)."
         },
         "mate1c.autoApproveReadOnlyTools": {
           "type": "boolean",
@@ -392,7 +583,7 @@
         "mate1c.autoApproveAllTools": {
           "type": "boolean",
           "default": false,
-          "description": "Авто-режим без подтверждений: автоматически выполнять все инструменты (включая правки файлов, метаданных, Git и серверные инструменты) без запроса подтверждения. Изменения файлов всё равно сохраняются в стеке отката."
+          "description": "Выполнять инструменты без подтверждения, включая правки файлов, операции Развертки, Git и серверные инструменты. Откат текстовых правок сохраняется. Новые файлы и папки Развертки в стек отката не входят."
         },
         "mate1c.inlineCompletion.mode": {
           "type": "string",

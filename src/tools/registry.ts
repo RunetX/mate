@@ -18,6 +18,8 @@ export interface ToolExecutionMeta {
 export interface RegisteredTool {
   definition: ClientTool;
   readOnly: boolean;
+  /** Override the default 30 s deadline for long-running processes that honor ctx.signal. */
+  timeoutMs?: number;
   /**
    * Optional fine-grained check for tools that support both read-only and mutating calls (e.g. `git`).
    */
@@ -158,7 +160,7 @@ export class ToolRegistry {
   public async executeToolCallWithMeta(
     call: ToolCall,
     ctx: ToolExecutionContext,
-    timeoutMs = 30000,
+    timeoutMs?: number,
   ): Promise<{ toolContent: ToolContent; meta?: ToolExecutionMeta }> {
     const tool = this.tools.get(call.function.name);
     if (!tool) {
@@ -197,12 +199,18 @@ export class ToolRegistry {
       }
     }
 
+    const deadline = timeoutMs ?? tool.timeoutMs ?? 30_000;
+    const timeout = new AbortController();
+    const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout.signal]) : timeout.signal;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
-        tool.execute(parsedArgs, ctx),
+        tool.execute(parsedArgs, { ...ctx, signal }),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('__TIMEOUT__')), timeoutMs);
+          timer = setTimeout(() => {
+            reject(new Error('__TIMEOUT__'));
+            timeout.abort();
+          }, deadline);
         }),
       ]);
 
@@ -220,7 +228,7 @@ export class ToolRegistry {
           toolContent: {
             tool_call_id: call.id,
             status: 'timeout',
-            content: `Превышено время выполнения инструмента ${call.function.name} (${Math.round(timeoutMs / 1000)}с).`,
+            content: `Превышено время выполнения инструмента ${call.function.name} (${Math.round(deadline / 1000)}с).`,
           },
         };
       }
@@ -241,7 +249,7 @@ export class ToolRegistry {
   public async executeToolCall(
     call: ToolCall,
     ctx: ToolExecutionContext,
-    timeoutMs = 30000,
+    timeoutMs?: number,
   ): Promise<ToolContent> {
     const { toolContent } = await this.executeToolCallWithMeta(call, ctx, timeoutMs);
     return toolContent;

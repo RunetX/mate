@@ -16,6 +16,8 @@ import { SkillCommands } from './skills/skillCommands';
 import { SkillRegistry } from './skills/skillRegistry';
 import { SkillRunner } from './skills/skillRunner';
 import { BudgetStatusBar } from './status/budgetStatusBar';
+import { createCfReadTool } from './tools/cfRead';
+import { createCfWriteTools } from './tools/cfWrite';
 import { createEditTools } from './tools/editTools';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './tools/fileTracker';
 import { createGitTools } from './tools/gitTools';
@@ -25,6 +27,8 @@ import { createMetadataEditTools } from './tools/metadataEditTools';
 import { createOneCTools } from './tools/oneCTools';
 import { ToolRegistry } from './tools/registry';
 import { createWorkspaceTools } from './tools/workspaceTools';
+import { registerUnwrapper } from './unwrapper/commands';
+import { registerProjects } from './project/ui';
 
 export function activate(context: vscode.ExtensionContext): void {
   const tokenManager = new TokenManager(context.secrets);
@@ -63,13 +67,15 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const toolRegistry = new ToolRegistry();
+  const unwrapper = registerUnwrapper(context);
+  toolRegistry.register(createCfReadTool(unwrapper));
+  for (const tool of createCfWriteTools(unwrapper, readOnlyGuard)) {
+    toolRegistry.register(tool);
+  }
   for (const tool of createWorkspaceTools(fileTracker)) {
     toolRegistry.register(tool);
   }
   for (const tool of createEditTools(editToolsDeps)) {
-    toolRegistry.register(tool);
-  }
-  for (const tool of createGitTools()) {
     toolRegistry.register(tool);
   }
   for (const tool of createOneCTools()) {
@@ -107,6 +113,11 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   );
   const chatViewProvider = new ChatViewProvider(context.extensionUri, chatController);
+  const currentProject = registerProjects(context, unwrapper, readOnlyGuard, toolRegistry, () => {
+    chatController.cancelGeneration();
+    void chatController.refreshWorkspaceMeta();
+  });
+  for (const tool of createGitTools(currentProject)) toolRegistry.register(tool);
 
   const codeCommands = new CodeCommands({
     client,
@@ -203,7 +214,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('mate1c.clearApiKey', async () => {
       await tokenManager.clearToken();
-      vscode.window.showInformationMessage('API-ключ 1С:Кент удалён.');
+      vscode.window.showInformationMessage('API-ключ code.1c.ai удалён.');
     }),
     vscode.commands.registerCommand('mate1c.openChat', async () => {
       await chatViewProvider.reveal();
@@ -216,7 +227,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const budget = await budgetStatusBar.refresh();
       if (budget) {
         vscode.window.showInformationMessage(
-          `1С:Кент — 5ч: ${budget.limits.sliding_5h.used_percent.toFixed(1)}%, неделя: ${budget.limits.weekly.used_percent.toFixed(1)}%`,
+          `Кент — 5ч: ${budget.limits.sliding_5h.used_percent.toFixed(1)}%, неделя: ${budget.limits.weekly.used_percent.toFixed(1)}%`,
         );
       }
     }),
@@ -261,7 +272,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('mate1c.clearAiMarkers', () => {
       aiMarkers.clearAll();
-      vscode.window.showInformationMessage('Все AI-маркеры 1С:Кента очищены.');
+      vscode.window.showInformationMessage('Все AI-маркеры Кента очищены.');
     }),
     vscode.commands.registerCommand('mate1c.triageProblems', () =>
       skillCommands.triageProblems(),

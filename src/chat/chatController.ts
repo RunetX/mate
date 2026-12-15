@@ -1,3 +1,4 @@
+import { selectedWorkspace } from '../project/active';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -30,6 +31,8 @@ import { SkillRegistry } from '../skills/skillRegistry';
 import { EditRollbackStack, FileModificationTracker } from '../tools/fileTracker';
 import { resolveWorkspacePath } from '../tools/pathSafety';
 import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
+import { isContainer } from '../unwrapper/engine';
+import { privateFile } from '../project/model';
 import { shouldAutoContinue } from './autoContinuePolicy';
 import {
   ChatStateSnapshot,
@@ -78,7 +81,8 @@ export class ChatController {
   private postMessageFn: ((msg: HostToWebviewMessage) => void) | null = null;
   private workmateRules: UiWorkmateRuleSummary[] = [];
   private skills: UiSkillSummary[] = [];
-  private lastUserSubmission: { text: string; attachments: UiAttachment[] } | null = null;
+  private lastUserSubmission: { text: string; attachments: UiAttachment[]; allowedTools?: ReadonlySet<string> } | null = null;
+  private readonly toolRestrictions = new WeakMap<UiMessage, ReadonlySet<string>>();
   private skillInvoker: ((name: string, extraInput?: string) => Promise<void>) | null = null;
 
   constructor(
@@ -225,7 +229,7 @@ export class ChatController {
   }
 
   public async refreshWorkspaceMeta(): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     try {
       const loaded = await loadWorkmateRules(workspaceRoot);
       this.workmateRules = loaded.files.map((f) => ({ scope: f.scope, path: f.path }));
@@ -319,7 +323,7 @@ export class ChatController {
         this.setWorkMode(msg.mode);
         break;
       case 'requestAttachment':
-        this.attachContextFromEditor(msg.kind);
+        await this.attachContextFromEditor(msg.kind);
         break;
       case 'attachWorkspaceFile':
         await this.attachWorkspaceFile(msg.path);
@@ -398,7 +402,7 @@ export class ChatController {
     }
     await this.sendUserMessage(options.prompt, [], {
       displayTextOverride: options.displayLabel,
-      allowedTools: options.allowedTools ? new Set(options.allowedTools) : undefined,
+      allowedTools: options.allowedTools ? new Set(options.allowedTools.map(name => name.toLowerCase())) : undefined,
     });
   }
 
@@ -501,7 +505,7 @@ export class ChatController {
       (this.activeConversationId === uuid ? this.activeTitle : '') ??
       '';
     const next = await vscode.window.showInputBox({
-      title: '1С:Кент — Переименовать диалог',
+      title: 'Кент — Переименовать диалог',
       prompt: 'Введите новое название диалога',
       value: current,
       ignoreFocusOut: true,
@@ -512,7 +516,7 @@ export class ChatController {
   }
 
   public async openWorkmateRules(): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     const loaded = await loadWorkmateRules(workspaceRoot);
 
     if (loaded.files.length === 1) {
@@ -546,7 +550,7 @@ export class ChatController {
     }
 
     const picked = await vscode.window.showQuickPick(items, {
-      title: '1С:Кент — Правила WORKMATE.md',
+      title: 'Кент — Правила WORKMATE.md',
       placeHolder: 'Выберите существующий файл правил или создайте новый',
     });
     if (!picked) {
@@ -556,7 +560,7 @@ export class ChatController {
     if (picked.create) {
       await fs.mkdir(path.dirname(picked.targetPath), { recursive: true });
       const template = [
-        '# Правила 1С:Кент (WORKMATE.md)',
+        '# Правила Кента (WORKMATE.md)',
         '',
         'Эти правила автоматически передаются ассистенту в начале каждого нового диалога.',
         '',
@@ -580,17 +584,18 @@ export class ChatController {
       return;
     }
     const kind = editor.selection.isEmpty ? 'file' : 'selection';
-    this.attachContextFromEditor(kind);
+    await this.attachContextFromEditor(kind);
   }
 
   public async addFilesToChat(uris: vscode.Uri[]): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     if (!workspaceRoot || uris.length === 0) {
       return;
     }
 
     const collected: string[] = [];
     const collect = async (fullPath: string, depth: number): Promise<void> => {
+      if (privateFile(fullPath)) return;
       if (collected.length >= 10 || depth > 3) {
         return;
       }
@@ -607,9 +612,9 @@ export class ChatController {
             }
             await collect(path.join(fullPath, entry.name), depth + 1);
           }
-        } else if (stat.size <= 512 * 1024) {
+        } else if (stat.size <= 512 * 1024 || isContainer(fullPath)) {
           const rel = path.relative(workspaceRoot, fullPath).replace(/\\/g, '/');
-          if (!rel.startsWith('..') && !collected.includes(rel)) {
+          if (!rel.startsWith('..') && !path.isAbsolute(rel) && !collected.includes(rel)) {
             collected.push(rel);
           }
         }
@@ -638,6 +643,7 @@ export class ChatController {
       return;
     }
     const target = this.messages[idx];
+    const allowedTools = this.toolRestrictions.get(target);
     const parentUuid = target.parentUuid;
     if (!parentUuid) {
       this.post({
@@ -675,12 +681,13 @@ export class ChatController {
           regenerate: true,
         },
         signal,
+        allowedTools,
       );
 
       let loopGuard = 0;
       while (pendingToolCalls.length > 0 && !signal.aborted && loopGuard < 15) {
         loopGuard += 1;
-        const toolResults = await this.executeToolCalls(pendingToolCalls, signal);
+        const toolResults = await this.executeToolCalls(pendingToolCalls, signal, allowedTools);
         if (signal.aborted) {
           break;
         }
@@ -692,6 +699,7 @@ export class ChatController {
             content: toolResults,
           },
           signal,
+          allowedTools,
         );
       }
 
@@ -743,7 +751,7 @@ export class ChatController {
     await this.sendUserMessage(
       this.lastUserSubmission.text,
       this.lastUserSubmission.attachments,
-      { skipRememberRetry: true },
+      { skipRememberRetry: true, allowedTools: this.lastUserSubmission.allowedTools },
     );
   }
 
@@ -847,10 +855,9 @@ export class ChatController {
       arguments: call.function.arguments,
       isServerTool,
     };
-    this.emitState();
-
     return new Promise((resolve) => {
       this.approvalResolver = { requestId, resolve };
+      this.emitState();
     });
   }
 
@@ -873,20 +880,20 @@ export class ChatController {
 
     if (!(await this.tokenManager.hasToken())) {
       this.hasToken = false;
-      this.error = 'Сначала задайте API-ключ 1С:Кент.';
+      this.error = 'Сначала задайте API-ключ code.1c.ai.';
       this.emitState();
       return;
     }
 
     const cfg = getConfig();
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     this.error = null;
     this.isStreaming = true;
     this.activeAbortController = new AbortController();
     const signal = this.activeAbortController.signal;
 
     if (!options?.skipRememberRetry) {
-      this.lastUserSubmission = { text: trimmed, attachments: [...attachments] };
+      this.lastUserSubmission = { text: trimmed, attachments: [...attachments], allowedTools: options?.allowedTools };
     }
 
     const attachmentBlocks = attachments.map((a) => a.content).join('\n\n');
@@ -947,12 +954,13 @@ export class ChatController {
           this.activeConversationId!,
           initialRequest,
           signal,
+          options?.allowedTools,
         );
 
         let loopGuard = 0;
         while (pendingToolCalls.length > 0 && !signal.aborted && loopGuard < 15) {
           loopGuard += 1;
-          const toolResults = await this.executeToolCalls(pendingToolCalls, signal);
+          const toolResults = await this.executeToolCalls(pendingToolCalls, signal, options?.allowedTools);
           if (signal.aborted) {
             break;
           }
@@ -964,6 +972,7 @@ export class ChatController {
               content: toolResults,
             },
             signal,
+            options?.allowedTools,
           );
         }
       };
@@ -1031,6 +1040,7 @@ export class ChatController {
     conversationUuid: string,
     request: Parameters<NaparnikClient['streamMessage']>[1],
     signal: AbortSignal,
+    allowedTools?: ReadonlySet<string>,
   ): Promise<ToolCall[]> {
     let pendingToolCalls: ToolCall[] = [];
     const streamingByUuid = new Map<string, UiMessage>();
@@ -1108,6 +1118,7 @@ export class ChatController {
             this.messages.push(msg);
           }
         }
+        if (allowedTools) this.toolRestrictions.set(msg, allowedTools);
         msg.id = event.uuid || msg.id;
         msg.parentUuid = event.parentUuid ?? msg.parentUuid;
         msg.content = event.content;
@@ -1138,8 +1149,9 @@ export class ChatController {
   private async executeToolCalls(
     calls: ToolCall[],
     signal: AbortSignal,
+    allowedTools?: ReadonlySet<string>,
   ): Promise<ToolContent[]> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     const results: ToolContent[] = [];
 
     for (const call of calls) {
@@ -1203,6 +1215,12 @@ export class ChatController {
         continue;
       }
 
+      if (!getConfig().enableTools || (allowedTools && !allowedTools.has(call.function.name.toLowerCase()))) {
+        const reason = 'Вызов инструмента отключён настройками или ограничениями навыка.';
+        this.updateToolExecutionStatus(call.id, 'rejected', reason);
+        results.push({ tool_call_id: call.id, status: 'rejected', content: reason });
+        continue;
+      }
       const isReadOnly = this.toolRegistry.isCallReadOnly(call);
       const isSelfConfirming = this.toolRegistry.isSelfConfirming(call.function.name);
 
@@ -1226,12 +1244,14 @@ export class ChatController {
       if (needsConfirmation && !isSelfConfirming) {
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, false);
-        if (!decision.approved) {
-          this.updateToolExecutionStatus(call.id, 'rejected', decision.comment ?? 'Отклонено');
+        const blocked = !getConfig().enableTools || (this.getEffectiveToolMode() === 'readonly' && !isReadOnly);
+        if (!decision.approved || blocked || signal.aborted) {
+          const reason = blocked ? 'Вызов запрещён текущим режимом.' : decision.comment?.trim();
+          this.updateToolExecutionStatus(call.id, 'rejected', reason || 'Отклонено');
           results.push({
             tool_call_id: call.id,
             status: 'rejected',
-            content: decision.comment?.trim() || null,
+            content: reason || null,
           });
           continue;
         }
@@ -1405,7 +1425,13 @@ export class ChatController {
     return result;
   }
 
-  private attachContextFromEditor(kind: 'file' | 'selection' | 'diagnostics'): void {
+  private async attachContextFromEditor(kind: 'file' | 'selection' | 'diagnostics'): Promise<void> {
+    const uri = vscode.window.activeTextEditor?.document.uri;
+    if (uri && privateFile(uri.fsPath)) return;
+    if (kind !== 'diagnostics' && uri?.scheme === 'file' && isContainer(uri.fsPath)) {
+      await this.addFilesToChat([uri]);
+      return;
+    }
     let content: string | undefined;
     let label = '';
 
@@ -1443,22 +1469,34 @@ export class ChatController {
   }
 
   private async attachWorkspaceFile(relPath: string): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     if (!workspaceRoot) {
       return;
     }
     try {
       const fullPath = resolveWorkspacePath(workspaceRoot, relPath);
-      const raw = await fs.readFile(fullPath, 'utf8');
+      const container = isContainer(fullPath);
+      let raw: string;
+      if (container) {
+        const result = await this.toolRegistry.executeReadOnlyDirect(
+          'cf_read', { path: relPath, action: 'info' }, { workspaceRoot },
+        );
+        if (result.status !== 'ok') throw new Error(result.content);
+        raw = result.content;
+      } else {
+        raw = await fs.readFile(fullPath, 'utf8');
+      }
       const truncated = raw.length > 16000 ? `${raw.slice(0, 16000)}\n// ... (файл обрезан)` : raw;
       const ext = path.extname(relPath).replace('.', '') || 'bsl';
       this.post({
         type: 'attachmentAdded',
         attachment: {
           id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          label: `@${relPath}`,
+          label: container ? `Сводка · ${relPath}` : `@${relPath}`,
           kind: 'file',
-          content: `Файл \`${relPath}\`:\n\`\`\`${ext}\n${truncated}\n\`\`\``,
+          content: container
+            ? `Сводка Развертки по файлу \`${relPath}\`\n\`\`\`text\n${truncated}\n\`\`\``
+            : `Файл \`${relPath}\`:\n\`\`\`${ext}\n${truncated}\n\`\`\``,
         },
       });
     } catch (err) {
@@ -1471,13 +1509,15 @@ export class ChatController {
   }
 
   private async searchWorkspaceFiles(query: string): Promise<void> {
-    const pattern = query.trim() ? `**/*${query.trim()}*` : '**/*.{bsl,os,xml,mdo,md,json,ts,js}';
+    const pattern = query.trim() ? `**/*${query.trim()}*` : '**/*.{bsl,os,xml,mdo,cf,cfe,epf,md,json,ts,js}';
+    const root = selectedWorkspace(vscode.workspace.workspaceFolders);
+    if (!root) return;
     const uris = await vscode.workspace.findFiles(
-      pattern,
-      '**/{node_modules,.git,dist,out}/**',
+      new vscode.RelativePattern(root, pattern),
+      '**/{node_modules,.git,.kent,dist,out}/**',
       25,
     );
-    const files = uris
+    const files = uris.filter(u=>!privateFile(u.fsPath))
       .map((u) => vscode.workspace.asRelativePath(u, false).replace(/\\/g, '/'))
       .sort((a, b) => a.localeCompare(b, 'ru'));
     this.post({ type: 'workspaceFiles', files });
@@ -1488,7 +1528,7 @@ export class ChatController {
     line?: number,
     endLine?: number,
   ): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     if (!workspaceRoot) {
       return;
     }
@@ -1533,7 +1573,7 @@ export class ChatController {
       entry.previousContent ?? '',
       entry.newContent ?? '',
       fileName,
-      `1С:Кент — ${entry.description} (${entry.relativePath})`,
+      `Кент — ${entry.description} (${entry.relativePath})`,
     );
   }
 
@@ -1612,7 +1652,7 @@ export class ChatController {
         original,
         code,
         fileName,
-        `1С:Кент — Сравнение с ${fileName}`,
+        `Кент — Сравнение с ${fileName}`,
       );
     }
   }

@@ -1,6 +1,8 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { privateFile } from '../project/model';
+import { isContainer } from '../unwrapper/engine';
 
 function normalizePathKey(fullPath: string): string {
   const resolved = path.resolve(fullPath);
@@ -272,11 +274,19 @@ export class ReadOnlyPathGuard {
   }
 
   public assertWritable(workspaceRoot: string, fullPath: string): void {
+    if (isContainer(fullPath)) {
+      throw new Error('Текстовые правки двоичных контейнеров запрещены. Выгрузите XML через «Кент · Развертка».');
+    }
+    this.assertPathAllowed(workspaceRoot, fullPath);
+  }
+
+  public assertPathAllowed(workspaceRoot: string, fullPath: string): void {
+    if (privateFile(path.relative(workspaceRoot,fullPath))) throw new Error('Служебные файлы Кента и информационные базы защищены от прямых правок.');
     const rule = this.matchReadOnlyRule(workspaceRoot, fullPath);
     if (rule) {
       const rel = path.relative(path.resolve(workspaceRoot), path.resolve(fullPath)).replace(/\\/g, '/');
       throw new Error(
-        `Запись в файл "${rel}" запрещена правилом read-only "${rule}" (настройка naparnik.readOnlyPaths).`,
+        `Запись в файл "${rel}" запрещена правилом read-only "${rule}" (настройка mate1c.readOnlyPaths).`,
       );
     }
   }

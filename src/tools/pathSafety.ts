@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { privateFile } from '../project/model';
 
 /**
  * Resolves `relativePath` safely inside `workspaceRoot`.
@@ -13,5 +14,6 @@ export function resolveWorkspacePath(workspaceRoot: string, relativePath: string
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new Error(`Доступ за пределы рабочего пространства запрещён: "${relativePath}"`);
   }
+  if (privateFile(rel)) throw new Error('Файл базы или служебный файл проекта доступен только через команды Кента.');
   return target;
 }

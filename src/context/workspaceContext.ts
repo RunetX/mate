@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { componentPath } from '../project/active';
 
 export type Project1CType = 'edt' | 'configurator' | 'onescript' | 'unknown';
 
@@ -87,7 +88,12 @@ export async function inspect1CWorkspace(
   const cfSrcXmlPath = path.join(rootPath, 'src', 'cf', 'Configuration.xml');
   const osPackageDef = path.join(rootPath, 'packagedef');
 
-  if (await exists(edtConfigPath)) {
+  const component = componentPath(rootPath);
+  if (component && await exists(path.join(component, 'Configuration.xml'))) {
+    type = 'configurator';
+    searchRoot = component;
+    configurationName = await readXmlTagValue(path.join(component, 'Configuration.xml'), 'Name');
+  } else if (await exists(edtConfigPath)) {
     type = 'edt';
     searchRoot = path.join(rootPath, 'src');
     configurationName = await readXmlTagValue(edtConfigPath, 'name');

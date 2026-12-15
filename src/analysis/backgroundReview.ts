@@ -1,3 +1,4 @@
+import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { TokenManager } from '../auth/tokenManager';
 import { getConfig } from '../config';
@@ -92,7 +93,7 @@ export class BackgroundReviewService implements vscode.Disposable {
     fromRevisionId = 'previous',
     silent = false,
   ): Promise<void> {
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     if (!workspaceRoot || doc.uri.scheme !== 'file') {
       if (!silent) {
         vscode.window.showInformationMessage('Откройте файл в рабочем пространстве для анализа изменений.');
@@ -102,7 +103,7 @@ export class BackgroundReviewService implements vscode.Disposable {
 
     if (!(await this.deps.tokenManager.hasToken())) {
       if (!silent) {
-        vscode.window.showWarningMessage('Для фонового AI-анализа необходимо задать API-ключ 1С:Кент.');
+        vscode.window.showWarningMessage('Для фонового AI-анализа необходимо задать API-ключ code.1c.ai.');
       }
       return;
     }
@@ -157,7 +158,7 @@ export class BackgroundReviewService implements vscode.Disposable {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `1С:Кент: AI-анализ изменений ${relPath}...`,
+            title: `Кент: AI-анализ изменений ${relPath}...`,
             cancellable: true,
           },
           async (_progress, token) => {

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { ChatController } from './chatController';
-import { WebviewToHostMessage } from './protocol';
+import { HostToWebviewMessage, WebviewToHostMessage } from './protocol';
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'mate1c.chatView';
@@ -19,11 +19,22 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist')],
     };
 
+    // Explorer may attach a file while the chat is still loading for the first time.
+    const pending: HostToWebviewMessage[] = [];
+    let ready = false;
     this.controller.attachWebview((msg) => {
+      if (!ready) {
+        if (msg.type === 'attachmentAdded' || msg.type === 'toast') pending.push(msg);
+        return;
+      }
       void webviewView.webview.postMessage(msg);
     });
 
     webviewView.webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
+      if (msg.type === 'ready') {
+        ready = true;
+        for (const queued of pending.splice(0)) void webviewView.webview.postMessage(queued);
+      }
       void this.controller.handleWebviewMessage(msg);
     });
 
@@ -65,7 +76,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="${styleUri}" rel="stylesheet" />
-  <title>1С:Кент</title>
+  <title>Кент</title>
 </head>
 <body>
   <div id="app"></div>

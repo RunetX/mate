@@ -39,7 +39,7 @@ export class CodeCommands {
       return true;
     }
     const action = await vscode.window.showWarningMessage(
-      'Для работы 1С:Кент необходимо указать API-ключ.',
+      'Для этой команды Кенту нужен API-ключ code.1c.ai.',
       'Задать API-ключ',
     );
     if (action === 'Задать API-ключ') {
@@ -79,7 +79,7 @@ export class CodeCommands {
     const commentAbove = findCommentBlockAbove(lines, cursorLine);
 
     const description = await vscode.window.showInputBox({
-      title: '1С:Кент — Сгенерировать код по описанию',
+      title: 'Кент — Сгенерировать код по описанию',
       prompt: 'Опишите, какой код 1С (BSL) нужно сгенерировать',
       value: commentAbove ?? '',
       ignoreFocusOut: true,
@@ -120,7 +120,7 @@ export class CodeCommands {
 
       const generated = extractCodeFromMarkdown(res.text);
       if (!generated) {
-        vscode.window.showWarningMessage('1С:Кент не вернул код.');
+        vscode.window.showWarningMessage('Кент не вернул код.');
         return;
       }
 
@@ -133,7 +133,7 @@ export class CodeCommands {
         targetUri: doc.uri,
         originalContent: originalFull,
         proposedContent: proposedFull,
-        title: `1С:Кент — Вставить сгенерированный код (${getRelativePath(doc.uri)})`,
+        title: `Кент — Вставить сгенерированный код (${getRelativePath(doc.uri)})`,
         applyLabel: 'Вставить код',
       });
 
@@ -206,7 +206,7 @@ export class CodeCommands {
         targetUri: doc.uri,
         originalContent: originalFull,
         proposedContent: proposedFull,
-        title: `1С:Кент — Документирующий комментарий (${proc?.name ?? getRelativePath(doc.uri)})`,
+        title: `Кент — Документирующий комментарий (${proc?.name ?? getRelativePath(doc.uri)})`,
         applyLabel: 'Вставить комментарий',
       });
 
@@ -325,7 +325,7 @@ export class CodeCommands {
 
     const targetCode = doc.getText(targetRange);
     const instruction = await vscode.window.showInputBox({
-      title: '1С:Кент — Изменить / исправить код',
+      title: 'Кент — Изменить / исправить код',
       prompt: 'Укажите инструкцию, что нужно изменить или исправить в коде',
       placeHolder: 'Например: оптимизируй запрос, добавь проверку параметров, исправь ошибки BSL LS...',
       ignoreFocusOut: true,
@@ -354,7 +354,7 @@ export class CodeCommands {
 
       const updatedSnippet = extractCodeFromMarkdown(res.text);
       if (!updatedSnippet) {
-        vscode.window.showWarningMessage('1С:Кент не вернул обновлённый код.');
+        vscode.window.showWarningMessage('Кент не вернул обновлённый код.');
         return;
       }
 
@@ -368,7 +368,7 @@ export class CodeCommands {
         targetUri: doc.uri,
         originalContent: originalFull,
         proposedContent: proposedFull,
-        title: `1С:Кент — Изменить код (${getRelativePath(doc.uri)})`,
+        title: `Кент — Изменить код (${getRelativePath(doc.uri)})`,
         applyLabel: 'Применить изменения',
       });
 
@@ -389,7 +389,7 @@ export class CodeCommands {
       await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: `1С:Кент: ${title}`,
+          title: `Кент: ${title}`,
           cancellable: true,
         },
         async (_progress, token) => {
@@ -402,7 +402,7 @@ export class CodeCommands {
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
-      vscode.window.showErrorMessage(`1С:Кент: ${message}`);
+      vscode.window.showErrorMessage(`Кент: ${message}`);
     }
   }
 }

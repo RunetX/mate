@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Запустить 1С:Напарник (Extension Host)",
+      "name": "Запустить Кент (Extension Host)",
       "type": "extensionHost",
       "request": "launch",
       "args": [

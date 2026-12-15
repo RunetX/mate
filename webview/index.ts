@@ -150,7 +150,7 @@ function buildShell(): void {
 
         <div class="composer-box">
           <div id="attachments" class="attachments hidden"></div>
-          <textarea id="prompt-input" rows="1" placeholder="Спросите 1С:Кент… (@ файл, / навык)"></textarea>
+          <textarea id="prompt-input" rows="1" placeholder="Спросите Кента… (@ файл, / навык)"></textarea>
           <div class="composer-footer">
             <div class="composer-tools">
               <button type="button" id="btn-attach-menu" class="composer-icon-btn" title="Добавить контекст (файл, выделение, ошибки)" aria-label="Добавить контекст">
@@ -161,7 +161,7 @@ function buildShell(): void {
               </button>
               <span class="composer-divider" aria-hidden="true"></span>
               <button type="button" id="btn-work-mode" class="composer-pill-btn" title="Режим работы (Shift+Tab)">Исполнение</button>
-              <span class="composer-select-wrap" title="Режим подтверждения действий 1С:Кента">
+              <span class="composer-select-wrap" title="Режим подтверждения действий Кента">
                 <select id="sel-tool-mode" class="composer-select" aria-label="Режим подтверждения действий">
                   <option value="confirm">Спрашивать всегда</option>
                   <option value="changes">При изменении</option>
@@ -779,6 +779,24 @@ function renderSlashPopup(): void {
   });
 }
 
+function toolLabel(name: string): string {
+  switch (name) {
+    case 'cf_export': return 'Развертка · Выгрузить в новую папку XML';
+    case 'cf_import': return 'Развертка · Собрать новый файл из XML';
+    case 'cf_new_epf': return 'Развертка · Создать внешнюю обработку';
+    case 'cf_read': return 'Развертка · Прочитать контейнер';
+    case 'project_info': return 'Проект · Параметры';
+    case 'project_status': return 'Проект · Сверить состояние';
+    case 'project_refresh': return 'Проект · Обновить снимок';
+    case 'project_diff': return 'Проект · Сравнить объект';
+    case 'ib_export': return 'База · Выгрузить в проект';
+    case 'ib_import': return 'База · Загрузить в основную конфигурацию';
+    case 'ib_check': return 'База · Проверить конфигурацию';
+    case 'ib_update': return 'База · Применить изменения к БД';
+    default: return name;
+  }
+}
+
 function renderApprovalBox(): void {
   const box = document.getElementById('approval-box')!;
   if (!state.pendingApproval) {
@@ -790,7 +808,7 @@ function renderApprovalBox(): void {
   box.innerHTML = `
     <div class="approval-title">
       ${req.isServerTool ? 'Серверный инструмент' : 'Действие'}:
-      <code>${escapeHtml(req.name)}</code>
+      <code>${escapeHtml(toolLabel(req.name))}</code>
     </div>
     ${req.arguments ? `<pre class="approval-args">${escapeHtml(req.arguments)}</pre>` : ''}
     <input id="approval-comment" type="text" class="approval-input" placeholder="Комментарий при отклонении (необязательно)..." />
@@ -852,7 +870,7 @@ function renderToolCard(t: UiToolExecution): string {
   return `
     <details class="tool-card tool-status-${escapeHtml(t.status)}">
       <summary>
-        <span class="tool-name">${escapeHtml(t.name)}${t.filePath ? ` · <span class="tool-file-label">${escapeHtml(t.filePath)}</span>` : ''}</span>
+        <span class="tool-name" title="${escapeHtml(t.name)}">${escapeHtml(toolLabel(t.name))}${t.filePath ? ` · <span class="tool-file-label">${escapeHtml(t.filePath)}</span>` : ''}</span>
         <span class="tool-badge">${runningSpinner}${escapeHtml(formatToolStatus(t.status))}</span>
       </summary>
       ${actions.length > 0 ? `<div class="tool-card-actions">${actions.join('')}</div>` : ''}
@@ -870,9 +888,10 @@ function renderMessages(): void {
   if (!state.hasToken) {
     container.innerHTML = `
       <div class="empty-state">
-        <h3>Добро пожаловать в 1С:Кент</h3>
-        <p>Для начала работы укажите ваш API-ключ из раздела «Ключи доступа» на <strong>code.1c.ai</strong>. Ключ хранится локально в защищённом хранилище VS Code.</p>
+        <h3>Кент</h3>
+        <p>Для чата укажите API-ключ из раздела «Ключи доступа» на <strong>code.1c.ai</strong>. Ключ хранится в защищённом хранилище VS Code.</p>
         <button type="button" id="btn-onboarding-key" class="btn-primary">Задать API-ключ</button>
+        <p>Без ключа можно работать с файлами CF, CFE и EPF. В Проводнике нажмите на файл правой кнопкой и выберите «Кент · Развертка».</p>
       </div>
     `;
     document.getElementById('btn-onboarding-key')!.addEventListener('click', () => {
@@ -889,8 +908,8 @@ function renderMessages(): void {
 
     container.innerHTML = `
       <div class="empty-state">
-        <h3>1С:Кент</h3>
-        <p>Задайте вопрос по коду 1С / BSL. Введите <code>@</code> для выбора файла, <code>/</code> для навыка или нажмите <code>Shift+Tab</code> для режима планирования.</p>
+        <h3>Кент</h3>
+        <p>Задайте вопрос по коду BSL. Через <code>@</code> можно прикрепить файл или сводку по CF, CFE и EPF. Введите <code>/</code> для выбора навыка или нажмите <code>Shift+Tab</code> для планирования.</p>
         ${listBtnHtml}
       </div>
     `;
@@ -978,7 +997,7 @@ function renderMessages(): void {
       <div class="msg msg-assistant ${msg.streaming ? 'streaming' : ''}">
         <div class="msg-header">
           <span class="msg-role-wrap">
-            <span class="msg-role">1С:Кент</span>
+            <span class="msg-role">Кент</span>
             ${streamingHeaderBadge}
           </span>
         </div>
@@ -1007,7 +1026,7 @@ function renderMessages(): void {
       <div class="msg msg-assistant thinking-card">
         <div class="msg-header">
           <span class="msg-role-wrap">
-            <span class="msg-role">1С:Кент</span>
+            <span class="msg-role">Кент</span>
           </span>
         </div>
         <div class="thinking-inline">
@@ -1115,7 +1134,7 @@ function renderAll(): void {
     toolModeSel.disabled = false;
     toolModeSel.title = state.chatAutoApproved
       ? 'Для этого диалога включено «Авто»'
-      : 'Режим подтверждения действий 1С:Кента';
+      : 'Режим подтверждения действий Кента';
   }
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;

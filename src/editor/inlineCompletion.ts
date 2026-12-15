@@ -1,3 +1,4 @@
+import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { NaparnikClient } from '../api/client';
 import { TokenManager } from '../auth/tokenManager';
@@ -121,7 +122,7 @@ export class NaparnikInlineCompletionProvider implements vscode.InlineCompletion
           `Текущий метод: ${m.directive ? `${m.directive} ` : ''}${m.signature}`,
         );
       }
-      const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
       if (workspaceRoot && analysis.referencedObjects.length > 0) {
         for (const ref of analysis.referencedObjects.slice(0, 2)) {
           const obj = await inspect1CObject(workspaceRoot, `${ref.kind}.${ref.name}`);

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { componentPath } from '../project/active';
 import { inspect1CWorkspace, Project1CType } from './workspaceContext';
 
 export interface MetadataAttributeInfo {
@@ -182,6 +183,10 @@ async function fileExists(p: string): Promise<boolean> {
 async function resolveMetadataRoot(
   workspaceRoot: string,
 ): Promise<{ type: Project1CType; searchRoot: string }> {
+  const active = componentPath(workspaceRoot);
+  if (active && await fileExists(path.join(active, 'Configuration.xml'))) {
+    return {type:'configurator',searchRoot:active};
+  }
   const candidates: Array<{ check: string; type: Project1CType; root: string }> = [
     {
       check: path.join(workspaceRoot, 'src', 'Configuration', 'Configuration.mdo'),

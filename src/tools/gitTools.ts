@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolveWorkspacePath } from './pathSafety';
 import { RegisteredTool } from './registry';
+import type { ProjectStateService } from '../project/service';
 
 const execFileAsync = promisify(execFile);
 
@@ -190,7 +191,7 @@ function truncateGitOutput(text: string): string {
   return clipped;
 }
 
-export function createGitTools(): RegisteredTool[] {
+export function createGitTools(current?: (root:string)=>ProjectStateService|undefined): RegisteredTool[] {
   const gitTool: RegisteredTool = {
     readOnly: false,
     isReadOnlyArgs: (args) => {
@@ -243,8 +244,20 @@ export function createGitTools(): RegisteredTool[] {
       const relDir =
         typeof rawArgs.working_directory === 'string' ? rawArgs.working_directory.trim() : '';
       const cwd = relDir ? resolveWorkspacePath(ctx.workspaceRoot, relDir) : ctx.workspaceRoot;
+      const project = current?.(ctx.workspaceRoot);
+      const writing = !isGitArgsReadOnly(gitArgs);
 
       try {
+        if (project && writing) {
+          if (project.busy) throw new Error('Дождитесь завершения операции с базой');
+          if (['checkout','switch','restore','reset','revert','merge','rebase','clean','pull','stash','rm','cherry-pick','apply'].includes(gitArgs[0])) {
+            const state = await project.refresh(ctx.signal);
+            if (state.dirty.length || state.changes.length || state.git?.conflicts ||
+                state.interrupted || (state.probe && state.probe.pending !== false)) {
+              throw new Error('Сначала согласуйте изменения проекта, базы и Git.');
+            }
+          }
+        }
         // Force UTF-8 path quoting off so Cyrillic 1C filenames print legibly
         const fullArgs = ['-c', 'core.quotepath=false', ...gitArgs];
         const { stdout, stderr } = await execFileAsync('git', fullArgs, {
@@ -280,6 +293,11 @@ export function createGitTools(): RegisteredTool[] {
           status: 'error',
           content: details || (err instanceof Error ? err.message : String(err)),
         };
+      } finally {
+        if (project && writing && !project.busy) {
+          project.invalidate();
+          void project.refresh().catch(() => {});
+        }
       }
     },
   };

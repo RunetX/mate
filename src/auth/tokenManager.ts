@@ -36,7 +36,7 @@ export class TokenManager {
   ): Promise<boolean> {
     const existing = await this.hasToken();
     const input = await vscode.window.showInputBox({
-      title: '1С:Кент — API-ключ',
+      title: 'Кент — API-ключ',
       prompt: existing
         ? 'Введите новый API-ключ из раздела «Ключи доступа» на code.1c.ai (будет сохранён в защищённом хранилище VS Code)'
         : 'Введите ваш API-ключ из раздела «Ключи доступа» на code.1c.ai',
@@ -59,13 +59,13 @@ export class TokenManager {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: '1С:Кент: проверка API-ключа...',
+            title: 'Кент: проверка API-ключа...',
           },
           async () => {
             await validateToken();
           },
         );
-        vscode.window.showInformationMessage('API-ключ 1С:Кент успешно сохранён и проверен.');
+        vscode.window.showInformationMessage('API-ключ code.1c.ai успешно сохранён и проверен.');
         return true;
       } catch (err) {
         // Restore previous key if validation failed
@@ -80,7 +80,7 @@ export class TokenManager {
       }
     }
 
-    vscode.window.showInformationMessage('API-ключ 1С:Кент сохранён.');
+    vscode.window.showInformationMessage('API-ключ code.1c.ai сохранён.');
     return true;
   }
 

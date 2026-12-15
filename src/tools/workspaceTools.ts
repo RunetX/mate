@@ -3,12 +3,15 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { formatDiagnostics } from '../context/editorContext';
 import { formatProject1CSummary, inspect1CWorkspace } from '../context/workspaceContext';
+import { isContainer } from '../unwrapper/engine';
+import { privateFile } from '../project/model';
 import { FileModificationTracker } from './fileTracker';
 import { resolveWorkspacePath } from './pathSafety';
 import { RegisteredTool } from './registry';
 
 const IGNORED_DIRS = new Set([
   '.git',
+  '.kent',
   'node_modules',
   'dist',
   'out',
@@ -35,7 +38,7 @@ async function walkFiles(
     if (results.length >= maxFiles) {
       return;
     }
-    if (IGNORED_DIRS.has(entry.name)) {
+    if (IGNORED_DIRS.has(entry.name) || privateFile(entry.name)) {
       continue;
     }
     const fullPath = path.join(dir, entry.name);
@@ -81,6 +84,9 @@ export function createWorkspaceTools(fileTracker?: FileModificationTracker): Reg
       }
       const relPath = String(args.path ?? '');
       const fullPath = resolveWorkspacePath(ctx.workspaceRoot, relPath);
+      if (isContainer(fullPath)) {
+        return { status: 'error', content: 'Для двоичного контейнера используйте cf_read с тем же path.' };
+      }
       const raw = await fs.readFile(fullPath, 'utf8');
       await fileTracker?.recordRead(fullPath, raw);
       const lines = raw.split(/\r?\n/);
@@ -195,7 +201,7 @@ export function createWorkspaceTools(fileTracker?: FileModificationTracker): Reg
           if (entry.isDirectory()) {
             await scan(full);
           } else {
-            if (extFilter && !entry.name.toLowerCase().endsWith(extFilter)) {
+            if (privateFile(full) || isContainer(full) || (extFilter && !entry.name.toLowerCase().endsWith(extFilter))) {
               continue;
             }
             filesScanned += 1;

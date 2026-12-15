@@ -1,3 +1,4 @@
+import { selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { NaparnikClient } from '../api/client';
 import { ToolCall, ToolContent } from '../api/types';
@@ -20,7 +21,7 @@ export class SkillRunner {
   constructor(private readonly deps: SkillRunnerDeps) {}
 
   private getWorkspaceRoot(): string | undefined {
-    return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return selectedWorkspace(vscode.workspace.workspaceFolders);
   }
 
   /**

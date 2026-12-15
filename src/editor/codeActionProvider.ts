@@ -21,8 +21,8 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
 
       const quickFix = new vscode.CodeAction(
         isAiMarker
-          ? '1С:Кент: Применить AI-исправление по маркеру'
-          : '1С:Кент: Исправить проблему',
+          ? 'Кент: Применить AI-исправление по маркеру'
+          : 'Кент: Исправить проблему',
         vscode.CodeActionKind.QuickFix,
       );
       quickFix.isPreferred = isAiMarker;
@@ -35,7 +35,7 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
       actions.push(quickFix);
 
       const explainDiag = new vscode.CodeAction(
-        '1С:Кент: Объяснить проблему',
+        'Кент: Объяснить проблему',
         vscode.CodeActionKind.QuickFix,
       );
       explainDiag.diagnostics = [primary];
@@ -48,7 +48,7 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
 
       if (isAiMarker) {
         const dismiss = new vscode.CodeAction(
-          '1С:Кент: Снять AI-маркер',
+          'Кент: Снять AI-маркер',
           vscode.CodeActionKind.QuickFix,
         );
         dismiss.diagnostics = [primary];
@@ -62,45 +62,45 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
     }
 
     const refactorAction = new vscode.CodeAction(
-      '1С:Кент: Изменить / исправить код по инструкции',
+      'Кент: Изменить / исправить код по инструкции',
       context.diagnostics.length > 0
         ? vscode.CodeActionKind.QuickFix
         : vscode.CodeActionKind.Refactor,
     );
     refactorAction.command = {
       command: 'mate1c.refactorCode',
-      title: '1С:Кент: Изменить / исправить код по инструкции',
+      title: 'Кент: Изменить / исправить код по инструкции',
     };
     actions.push(refactorAction);
 
     const docAction = new vscode.CodeAction(
-      '1С:Кент: Создать документирующий комментарий',
+      'Кент: Создать документирующий комментарий',
       vscode.CodeActionKind.Refactor,
     );
     docAction.command = {
       command: 'mate1c.generateDocComment',
-      title: '1С:Кент: Создать документирующий комментарий',
+      title: 'Кент: Создать документирующий комментарий',
     };
     actions.push(docAction);
 
     if (!range.isEmpty) {
       const explainAction = new vscode.CodeAction(
-        '1С:Кент: Объяснить выделенный код',
+        'Кент: Объяснить выделенный код',
         vscode.CodeActionKind.Refactor,
       );
       explainAction.command = {
         command: 'mate1c.explainCode',
-        title: '1С:Кент: Объяснить код',
+        title: 'Кент: Объяснить код',
       };
       actions.push(explainAction);
 
       const reviewAction = new vscode.CodeAction(
-        '1С:Кент: Провести код-ревью выделения',
+        'Кент: Провести код-ревью выделения',
         vscode.CodeActionKind.Refactor,
       );
       reviewAction.command = {
         command: 'mate1c.codeReview',
-        title: '1С:Кент: Провести код-ревью',
+        title: 'Кент: Провести код-ревью',
       };
       actions.push(reviewAction);
     }

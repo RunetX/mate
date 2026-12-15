@@ -1,0 +1,491 @@
+import { execFile } from 'node:child_process';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { promisify } from 'node:util';
+import * as vscode from 'vscode';
+import type { ReadOnlyPathGuard } from '../tools/fileTracker';
+import type { ToolRegistry } from '../tools/registry';
+import type { Unwrapper } from '../unwrapper/engine';
+import { selectRoot, selectedWorkspace } from './active';
+import { Component, message, owner, persist, Project, safe, slash, titleOf } from './model';
+import { Panel, approve } from './panel';
+import { Declined, Operation, ProjectStateService } from './service';
+import { gitStatus, openProject, projectFile } from './storage';
+import { createProjectTools } from './tools';
+import { addComponent, choose, home, keys, layout, manage, providerFor, Settings, wizard } from './wizard';
+
+function folders() {
+  return vscode.workspace.workspaceFolders?.filter((f) => f.uri.scheme === 'file') ?? [];
+}
+function within(dir: string, file: string) {
+  const rel = path.relative(dir, file);
+  return rel !== '' && !path.isAbsolute(rel) && !rel.startsWith('..') ? slash(rel) : undefined;
+}
+async function progress<T>(title: string, fn: (signal: AbortSignal) => Promise<T>) {
+  return vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: 'Кент · ' + title, cancellable: true },
+    async (_, token) => {
+      const ctrl = new AbortController();
+      const sub = token.onCancellationRequested(() => ctrl.abort());
+      try {
+        return await fn(ctrl.signal);
+      } finally {
+        sub.dispose();
+      }
+    },
+  );
+}
+interface GitExtension {
+  getAPI(v: 1): {
+    getRepository(
+      uri: vscode.Uri,
+    ): { state: { HEAD?: { name?: string; commit?: string }; onDidChange: vscode.Event<void> } } | null;
+  };
+}
+export function registerProjects(
+  ctx: vscode.ExtensionContext,
+  cli: Unwrapper,
+  guard: ReadOnlyPathGuard,
+  registry: ToolRegistry,
+  changed: () => void,
+) {
+  let service: ProjectStateService | undefined;
+  let root: string | undefined;
+  let problem: string | undefined;
+  let epoch = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let watchers: vscode.Disposable[] = [];
+  const panel = new Panel(
+    ctx,
+    () => service,
+    () => problem,
+  );
+  const current = (r: string) => (r === root && service?.session.valid() ? service : undefined);
+  for (const tool of createProjectTools(current)) registry.register(tool);
+  const settings = (r: string) => ctx.globalState.get<Settings>(keys(r)) ?? { bindings: [] };
+  function clear() {
+    clearTimeout(timer);
+    for (const w of watchers) w.dispose();
+    watchers = [];
+    service?.invalidate();
+    service = undefined;
+  }
+  function assertTrusted() {
+    if (!vscode.workspace.isTrusted) throw new Error('Выберите доверенную рабочую область');
+  }
+  function requireService() {
+    if (!service || !service.session.valid()) throw new Error('Сначала выберите проект Кента');
+    return service;
+  }
+  function checkIdle() {
+    if (service?.busy) throw new Error('Сначала дождитесь завершения операции с базой');
+  }
+  async function pickRoot() {
+    const items = folders();
+    if (!items.length) {
+      await vscode.commands.executeCommand('workbench.action.files.openFolder');
+      throw new Declined();
+    }
+    return items.length === 1
+      ? items[0].uri.fsPath
+      : choose<string>(
+          'Активный проект Кента',
+          items.map((x) => [x.name, x.uri.fsPath, x.uri.fsPath]),
+        );
+  }
+  function watch(s: ProjectStateService) {
+    const { root: r, binding, project } = s.session;
+    const touched = new Set<string>();
+    let full = false;
+    function schedule(file?: string) {
+      if (s !== service || s.busy) return;
+      if (file) touched.add(owner(file));
+      else full = true;
+      if (!s.state.checked || s.state.phase === 'checking') full = true;
+      s.invalidate();
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (s !== service || s.busy) return;
+        const partial = full ? undefined : new Set(touched);
+        touched.clear();
+        full = false;
+        void s.refresh(undefined, false, partial).catch(() => {});
+      }, 600);
+    }
+    function files(base: string, pattern: string, handle: (uri: vscode.Uri) => void) {
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(base, pattern));
+      watchers.push(
+        watcher,
+        watcher.onDidCreate(handle),
+        watcher.onDidChange(handle),
+        watcher.onDidDelete(handle),
+      );
+    }
+    files(s.dir, '**/*', (uri) => {
+      const f = within(s.dir, uri.fsPath);
+      if (!f || /^(?:\.kent|\.git|\.vscode|node_modules)(?:\/|$)|\.tmp$/i.test(f)) return;
+      if (!f.includes('/') && !/^(?:Configuration\.xml|ParentConfigurations\.bin)$/i.test(f)) return;
+      s.sourcesChanged();
+      schedule(path.extname(f) ? f : undefined);
+    });
+    if (binding?.type === 'file' && s.session.provider?.kind === 'native') {
+      files(binding.address, '1Cv8.{1CD,1CD.kent-journal}', () => schedule());
+    }
+    if (project.git) {
+      files(r, '.git/{HEAD,index,packed-refs,refs/**}', () => schedule());
+      const ext = vscode.extensions.getExtension<GitExtension>('vscode.git');
+      if (ext)
+        void ext.activate().then(
+          (git) => {
+            if (s !== service) return;
+            const state = git.getAPI(1).getRepository(vscode.Uri.file(r))?.state;
+            if (!state) return;
+            let head = JSON.stringify(state.HEAD);
+            watchers.push(
+              state.onDidChange(() => {
+                const next = JSON.stringify(state.HEAD);
+                if (head !== next) {
+                  head = next;
+                  schedule();
+                }
+              }),
+            );
+          },
+          () => {},
+        );
+    }
+    const doc = (d: vscode.TextDocument) => d.uri.scheme === 'file' && within(s.dir, d.uri.fsPath);
+    watchers.push(
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (doc(e.document)) s.dirtyChanged();
+      }),
+      vscode.workspace.onDidOpenTextDocument((d) => {
+        if (doc(d) && !s.busy && s.state.phase !== 'checking') schedule();
+      }),
+      vscode.workspace.onDidCloseTextDocument((d) => {
+        if (doc(d)) s.dirtyChanged();
+      }),
+      vscode.workspace.onDidSaveTextDocument((d) => {
+        const f = doc(d);
+        if (f) {
+          s.sourcesChanged();
+          schedule(f);
+        }
+      }),
+      vscode.window.onDidChangeWindowState((e) => {
+        if (e.focused && s.state.phase !== 'checking') schedule();
+      }),
+    );
+  }
+  function build(r: string, p: Project, c: Component, config: Settings, id: number) {
+    const b = config.layout === layout(p) ? config.bindings.find((x) => x.id === config.active) : undefined;
+    const dir = path.resolve(r, c.folder);
+    if (b?.type === 'file' && (path.resolve(b.address) === dir || within(dir, b.address)))
+      throw new Error('Расположите базу вне каталога выгрузки');
+    return new ProjectStateService(
+      {
+        root: r,
+        project: p,
+        component: c,
+        home: home(ctx),
+        binding: b,
+        provider: b ? providerFor(ctx, cli, b, c) : undefined,
+        valid: () =>
+          id === epoch &&
+          vscode.workspace.isTrusted &&
+          selectedWorkspace(folders()) === r &&
+          JSON.stringify(config) === JSON.stringify(settings(r)),
+        dirty: () =>
+          vscode.workspace.textDocuments
+            .filter((d) => d.isDirty && d.uri.scheme === 'file')
+            .map((d) => within(dir, d.uri.fsPath))
+            .filter((f): f is string => !!f),
+        guard: (f) => guard.assertPathAllowed(r, f),
+        approve,
+      },
+      () => panel.update(),
+    );
+  }
+  async function activate(r?: string, offer = false) {
+    checkIdle();
+    const id = ++epoch;
+    clear();
+    root = r;
+    problem = undefined;
+    selectRoot(r);
+    panel.update();
+    if (!r || !vscode.workspace.isTrusted) return;
+    try {
+      const p = await openProject(r);
+      if (id !== epoch) return;
+      const plan = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(r, '.kent/project.json'),
+      );
+      const reload = () => {
+        if (id !== epoch || service?.busy) return;
+        clearTimeout(timer);
+        service?.invalidate();
+        timer = setTimeout(() => {
+          if (id === epoch && !service?.busy) void activate(r);
+        }, 350);
+      };
+      watchers.push(plan, plan.onDidChange(reload), plan.onDidCreate(reload), plan.onDidDelete(reload));
+      if (!p) {
+        if (offer && !ctx.workspaceState.get('kent.offered.' + keys(r))) {
+          const hits = await vscode.workspace.findFiles(
+            new vscode.RelativePattern(
+              r,
+              '{Configuration.xml,src/cf/Configuration.xml,src/cfe/*/Configuration.xml,src/Configuration/Configuration.mdo,*.cf,*.cfe,**/*.bsl}',
+            ),
+            '**/{node_modules,.git}/**',
+            1,
+          );
+          if (hits.length && id === epoch) {
+            await ctx.workspaceState.update('kent.offered.' + keys(r), true);
+            if (
+              (await vscode.window.showInformationMessage(
+                'Настроить проект Кента для этой папки?',
+                'Настроить',
+                'Позже',
+              )) === 'Настроить' &&
+              id === epoch
+            ) {
+              await vscode.commands.executeCommand('mate1c.projectSetup');
+            }
+          }
+        }
+        return;
+      }
+      const config = settings(r);
+      if (config.active && config.layout !== layout(p)) {
+        void vscode.window.showWarningMessage(
+          'Состав проекта изменён. Для восстановления привязки выберите базу в панели «Проект».',
+        );
+      }
+      const c = p.components.find((x) => x.folder === config.component) ?? p.components[0];
+      await safe(r, c.folder);
+      if (id !== epoch) return;
+      selectRoot(r, c.folder);
+      service = build(r, p, c, config, id);
+      watch(service);
+      panel.update();
+      void service.refresh().catch(() => {});
+    } catch (e) {
+      if (id === epoch) {
+        problem = message(e);
+        panel.update();
+      }
+    }
+  }
+  async function switchTo(r: string) {
+    checkIdle();
+    await ctx.workspaceState.update('kent.root', r);
+    const ready = activate(r);
+    changed();
+    await ready;
+  }
+  async function setup() {
+    const r = root ?? (await pickRoot());
+    const p = await openProject(r);
+    if (p) {
+      await manage(ctx, r, p, settings(r));
+      await switchTo(r);
+      return;
+    }
+    checkIdle();
+    ++epoch;
+    clear();
+    root = r;
+    selectRoot(r);
+    changed();
+    try {
+      const download = await wizard(ctx, r, cli);
+      if (download) {
+        const project = (await openProject(r))!,
+          config = settings(r);
+        for (const component of project.components) {
+          const s = (service = build(r, project, component, config, epoch));
+          const state = await progress('Сверка · ' + titleOf(component), (signal) => s.refresh(signal));
+          if (!Object.keys(state.local).length && state.changes.length) {
+            await progress('Выгрузка · ' + titleOf(component), (signal) =>
+              s.run({ action: 'export', expected: state.key, signal }),
+            );
+          }
+        }
+      }
+    } finally {
+      await switchTo(r);
+    }
+  }
+  async function run(action: Operation) {
+    const s = requireService();
+    const request: { action: Operation; ids?: string[]; expected?: string; auto: boolean } = {
+      action,
+      auto: true,
+    };
+    if (action === 'export' || action === 'import') {
+      const state = await progress('Сверка', (signal) => s.refresh(signal));
+      const items = state.changes.filter((d) => d.direction === (action === 'export' ? 'incoming' : 'local'));
+      if (!items.length) throw new Error('Нет подходящих изменений. Конфликты можно открыть в сравнении.');
+      const choice = await vscode.window.showQuickPick(
+        items.map((d) => ({
+          label: d.name,
+          description: 'Файлов ' + d.paths.length,
+          picked: true,
+          id: d.id,
+        })),
+        {
+          canPickMany: true,
+          ignoreFocusOut: true,
+          title: action === 'export' ? 'Получить изменения из базы' : 'Загрузить в основную конфигурацию',
+        },
+      );
+      if (!choice?.length) throw new Declined();
+      request.ids = choice.map((x) => x.id);
+      request.expected = state.key;
+    }
+    const result = await progress('Операция с базой', (signal) => s.run({ ...request, signal }));
+    void vscode.window.showInformationMessage(result);
+  }
+  async function changeGit() {
+    const s = requireService();
+    const { root: r, project: p } = s.session;
+    const exists = !!(await gitStatus(r).catch(() => undefined));
+    const answer = await choose(
+      'Git проекта',
+      p.git
+        ? [
+            ['Открыть управление версиями', 'open'],
+            ['Отключить сверку Git', 'off'],
+          ]
+        : exists
+          ? [['Подключить существующий репозиторий', 'on']]
+          : [
+              ['Создать репозиторий в папке проекта', 'init'],
+              ['Клонировать…', 'clone'],
+            ],
+    );
+    if (answer === 'open') return vscode.commands.executeCommand('workbench.view.scm');
+    if (answer === 'clone') return vscode.commands.executeCommand('git.clone');
+    if (answer === 'init') await promisify(execFile)('git', ['init'], { cwd: r, windowsHide: true });
+    if (JSON.stringify(await openProject(r)) !== JSON.stringify(p))
+      throw new Error('Описание проекта изменилось');
+    await persist(await projectFile(r), { ...p, git: answer !== 'off' });
+    await switchTo(r);
+  }
+  const commands: Record<string, (...a: any[]) => Promise<unknown>> = {
+    projectSetup: setup,
+    projectSelect: async () => {
+      await switchTo(await pickRoot());
+    },
+    projectBinding: async () => {
+      checkIdle();
+      const { root: r, project } = requireService().session;
+      await manage(ctx, r, project, settings(r));
+      await switchTo(r);
+    },
+    projectComponent: async () => {
+      checkIdle();
+      const { root: r, project, provider } = requireService().session;
+      const choices: [string, string, string?][] = project.components.map((c) => [
+        titleOf(c),
+        c.folder,
+        c.folder,
+      ]);
+      choices.push(['$(add) Добавить компонент…', '']);
+      const component = await choose('Активный компонент', choices);
+      if (component) await ctx.globalState.update(keys(r), { ...settings(r), component });
+      else await addComponent(ctx, r, project, settings(r), provider);
+      await switchTo(r);
+    },
+    projectRefresh: async () => {
+      if (
+        !service?.session.valid() ||
+        JSON.stringify(await openProject(service.session.root)) !== JSON.stringify(service.session.project)
+      )
+        return activate(root);
+      const s = service;
+      return progress('Сверка', (signal) => s.refresh(signal));
+    },
+    projectRebuild: async () =>
+      progress('Перестроение снимка', (signal) => requireService().refresh(signal, true)),
+    projectDiff: async (id?: string, key?: string) => panel.diff(requireService(), id, key),
+    projectPending: async () => panel.pending(requireService()),
+    projectOpen: async (file: string) => {
+      const s = requireService();
+      if (s.session.dirty().includes(file))
+        await vscode.window.showTextDocument(vscode.Uri.file(await safe(s.dir, file)));
+    },
+    projectGit: changeGit,
+    projectLog: async () => {
+      const s = requireService();
+      if (!(await fs.stat(s.log).catch(() => undefined)))
+        return vscode.window.showInformationMessage('Журнал операций пока пуст');
+      return vscode.window.showTextDocument(vscode.Uri.file(s.log), { preview: true });
+    },
+    projectBackups: async () => {
+      const dir = path.join(requireService().storage, 'backups');
+      if (!(await fs.stat(dir).catch(() => undefined)))
+        return vscode.window.showInformationMessage('Копий файлов пока нет');
+      return vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(dir));
+    },
+    ibExport: () => run('export'),
+    ibImport: () => run('import'),
+    ibUpdate: () => run('update'),
+    ibCheck: () => run('check'),
+    ibRecover: () => run('recover'),
+    projectMenu: async () => {
+      const names = new Set(
+        Object.keys(commands)
+          .filter((x) => x !== 'projectMenu' && x !== 'projectOpen')
+          .map((k) => 'mate1c.' + k),
+      );
+      const items = (
+        ctx.extension.packageJSON.contributes.commands as { command: string; title: string }[]
+      ).filter((x) => names.has(x.command));
+      await vscode.commands.executeCommand(
+        await choose<string>(
+          'Кент · Проект',
+          items.map((x) => [x.title, x.command]),
+        ),
+      );
+    },
+  };
+  for (const [name, cmd] of Object.entries(commands))
+    ctx.subscriptions.push(
+      vscode.commands.registerCommand('mate1c.' + name, async (...args) => {
+        try {
+          assertTrusted();
+          return await cmd(...args);
+        } catch (e) {
+          if (!(e instanceof Declined) && !(e instanceof Error && e.name === 'AbortError'))
+            void vscode.window.showErrorMessage('Кент · ' + message(e));
+          if (service?.state.phase === 'error' && !service.busy) void service.refresh().catch(() => {});
+        }
+      }),
+    );
+  function initial() {
+    const list = folders();
+    const selected = list.find((x) => x.uri.fsPath === ctx.workspaceState.get('kent.root'));
+    const editor = vscode.window.activeTextEditor;
+    const active = editor && vscode.workspace.getWorkspaceFolder(editor.document.uri);
+    const chosen = selected ?? (list.length === 1 ? list[0] : list.find((x) => x === active));
+    void activate(chosen?.uri.fsPath, true).catch(() => {});
+  }
+  ctx.subscriptions.push(
+    vscode.workspace.onDidGrantWorkspaceTrust(initial),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      changed();
+      initial();
+    }),
+    {
+      dispose: () => {
+        epoch++;
+        clear();
+        selectRoot();
+      },
+    },
+  );
+  initial();
+  return current;
+}
