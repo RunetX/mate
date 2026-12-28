@@ -1,0 +1,162 @@
+[
+  {
+    "name": "AskUser",
+    "description": "Ask the user one or more questions with answer options.\nThis allows you to:\n 1. Gather user preferences or requirements\n 2. Clarify ambiguous instructions\n 3. Get decisions on implementation choices as you work \n 4. Offer choices to the user about what direction to take.\nEach question has a list of options (with optional descriptions), supports single-select or multi-select, and allows custom text input. A single question is fine — just pass an array with one element.Use this tool when it is really NECESSERY.\nIf you recommend a specific option in question, **make it the first option in the list** and add \" (Recommended)\" (or \" (Рекомендую)\" in case of russian dialog) *at the end of the option label*",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique question identifier"
+              },
+              "label": {
+                "type": "string",
+                "description": "Short chip label displayed next to the question"
+              },
+              "text": {
+                "type": "string",
+                "description": "Question text (supports markdown)"
+              },
+              "multiSelect": {
+                "type": "boolean",
+                "description": "Allow selecting multiple options. Default: false"
+              },
+              "allowOther": {
+                "type": "boolean",
+                "description": "Show a custom text input for a free-form answer. Default: true"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "description": "Option text"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Optional explanation shown below the option label"
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "options"
+            ]
+          },
+          "maxItems": 5,
+          "description": "List of questions to ask. One question is fine."
+        }
+      }
+    }
+  },
+  {
+    "name": "MetaDataEdit",
+    "description": "Request the user to manually edit 1C metadata composition. Use when metadata objects need to be added, removed, or reorganized and you cannot do it directly.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Markdown description of the metadata changes needed"
+        }
+      },
+      "required": [
+        "description"
+      ]
+    }
+  },
+  {
+    "name": "FormEdit",
+    "description": "Request the user to manually edit a 1C managed form. You MUST NOT edit Form.form XML files via the Edit tool — use FormEdit instead. Form.bsl files containing module logic CAN be edited via Edit. Use FormEdit when form elements, commands, or layout need to be added, removed, or reorganized.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Markdown description of the form changes needed"
+        }
+      },
+      "required": [
+        "description"
+      ]
+    }
+  },
+  {
+    "name": "PlanExit",
+    "description": "Request user approval to exit PlanMode and switch to BuildMode. Call this tool when the plan is complete and you want to start implementing it. Depending on the user setting the confirmation dialog may be skipped — then the plan is implemented right away.\n\n## Required argument: plan_severity\nAlways report how risky the plan is. This is the main signal the client uses to decide whether to interrupt the user for confirmation:\n- `trivial` — one or two small edits in one file, no behavior change beyond the request, nothing destructive. Example: \"add a null check in this method\".\n- `normal` — several files, new code, changed behavior, but easily reviewable and reversible.\n- `risky` — schema or data migrations, deletions, permission/auth changes, release or deployment steps, anything hard to undo, or anything where you are unsure the user agrees.\nIf in doubt, report the higher severity: an extra confirmation is cheaper than an unwanted execution. A user policy (WORKMATE.md, a skill, project rules) overrides these defaults when it says when to ask.\n\nThe user sees a dialog with options to approve (and optionally enable auto-approval), to refine the plan, or to decline.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "plan_severity": {
+          "type": "string",
+          "enum": [
+            "trivial",
+            "normal",
+            "risky"
+          ],
+          "description": "How risky the plan is for the user to accept without review."
+        },
+        "review_reason": {
+          "type": "string",
+          "description": "One short sentence: why this severity (what the plan touches)."
+        }
+      },
+      "required": [
+        "plan_severity"
+      ]
+    }
+  },
+  {
+    "name": "EnterPlanMode",
+    "description": "Switch to Plan mode: explore, agree on the approach, and only then act. Use it proactively before any non-trivial task — agreeing on the approach first prevents wasted work.\n\n## When to use\nUse it when ANY of these applies:\n1. The user asks for a plan, an approach, a design or a spec before the work starts (\"составь план\", \"сначала покажи план\", \"как ты это сделаешь\", \"запиши план и реализуй\"). This is the strongest signal — take it even if the task looks simple.\n2. New feature implementation (where it goes, what it should do, error handling).\n3. Multiple valid approaches (caching strategy, performance work, architecture choices).\n4. Changes that alter existing behavior or structure, or that are multi-file (likely more than 2-3 files).\n5. Multi-step work with a deliverable artifact: gather a documentation digest, collect a reference on some topic, prepare a technical spec, audit/review something — anything where the shape of the result has to be agreed before producing it.\n6. Unclear requirements — you need to explore before you can scope the work.\n7. User preferences matter — if you would otherwise ask a clarifying question with AskUser.\n\n## When NOT to use\nSkip it for simple tasks:\n- single-line or few-line fixes (typos, obvious bugs, small tweaks);\n- adding a single function with clear requirements;\n- a Q&A / lookup question that produces no artifact and changes nothing;\n- the user explicitly told you not to plan and to just do it.\n\nDetailed instructions from the user about WHAT to do are not a reason to skip planning: the plan covers HOW you will do it.\n\n## User policy overrides\nExplicit guidance from the user about when to plan — work rules (WORKMATE.md), a loaded skill, or project rules — takes precedence over the heuristics above. If such rules say when plan mode is wanted or unwanted, follow them. Only the hard constraint is not negotiable: Plan mode is read-only, so ask the user first if their policy would require writing during the plan.\n\nIn Plan mode you explore with read-only tools, design a plan and present it via PlanExit. No files may be modified until the user approves the plan.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "plan_need": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "borderline"
+          ],
+          "description": "`clear` — planning is clearly warranted (multi-file change, several valid approaches, unclear requirements, the user asked for a plan). `borderline` — you are not sure whether planning helps here; the user will be asked instead of switching silently."
+        },
+        "reason": {
+          "type": "string",
+          "description": "One short sentence: why plan mode is needed for this task."
+        }
+      },
+      "required": [
+        "plan_need"
+      ]
+    }
+  },
+  {
+    "name": "Skill",
+    "description": "Load a skill's detailed instructions into context. Pass the skill id from the list below exactly as shown (for example, review-workspace). Skill ids are unique even when display names are the same. It returns the full skill body (markdown). After loading, follow the skill's instructions for the current task.\n\nScopes:\n- Skills are loaded from three scopes: common (user-wide), workspace, and project. They add up: a skill in workspace does not replace common skills with other ids.\n- A project skill belongs only to its own project and is marked [project: <name>].\n- When the same skill id exists in several scopes, the catalog lists every copy with a scope suffix: -common, -workspace, or -project-<project>. If you pass a plain id that exists in both workspace and common, the workspace skill is used.\n- To load a specific copy, pass its exact id from the catalog.\n\nAvailable skills:\n- `review` — BSL Review [workspace]: Review BSL code",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The exact skill id from the list above (for example: review-workspace)"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  }
+]

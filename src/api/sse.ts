@@ -9,6 +9,7 @@ import {
 } from './types';
 
 export type StreamEvent =
+  | { type: 'discard_deltas' }
   | {
       type: 'echo';
       uuid: string;
@@ -24,6 +25,9 @@ export type StreamEvent =
     }
   | {
       type: 'assistant_final';
+      cancelled?: boolean;
+      usage?: SseRawPacket['usage'];
+      details?: SseRawPacket['details'];
       uuid: string;
       parentUuid: string | null;
       content: string;

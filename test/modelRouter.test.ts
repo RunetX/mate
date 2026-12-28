@@ -50,6 +50,27 @@ function ack(id: string) {
   ].map(m => 'data: ' + JSON.stringify(m) + '\n\n').join(''), { headers: { 'Content-Type': 'text/event-stream' } });
 }
 
+it('replaces pending talks results with the individual server messages in branch order', async () => {
+  const results = ['first', 'second'].map(id => ({ tool_call_id: id, content: id, status: 'ok' as const }));
+  results[0].content = JSON.stringify([{ path: 'Demo', is_current: true, session_id: 'TEST-SESSION' }]);
+  const calls = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(branch('a')))
+    .mockResolvedValueOnce(new Response([
+      { uuid: 't1', parent_uuid: 'a', role: 'tool', finished: true, content: results[0] },
+      { uuid: 't2', parent_uuid: 't1', role: 'tool', finished: true, content: results[1] },
+      { uuid: 'b', parent_uuid: 't2', role: 'assistant', finished: true, content: { content: 'Ответ' } },
+    ].map(item => 'data: ' + JSON.stringify(item) + '\n\n').join('')));
+  const store = new ThreadStore(directory);
+  const client = new ModelRouter(native(calls), store);
+  await client.getConversation('edt');
+  await send(client, 'edt', { role: 'tool', parent_uuid: 'a', content: results });
+  const saved = await store.get('edt');
+  expect(saved!.messages.map(m => m.uuid)).toEqual(['q', 'a', 't1', 't2', 'b']);
+  expect(saved!.remote).toMatchObject({ tip: 'b', synced: 5 });
+  expect(results).toHaveLength(2);
+  expect(String(calls.mock.calls[1][1]?.body)).toContain('TEST-SESSION');
+  expect(JSON.stringify(saved)).not.toContain('TEST-SESSION');
+});
+
 describe('mixed conversations', () => {
   it('resumes the original branch exactly once, including attachments and results, even across restart', async () => {
     const calls = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(branch('original')));

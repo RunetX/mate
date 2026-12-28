@@ -1,11 +1,13 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { safe } from '../project/model';
 import { parseSkillMd, SkillDefinition, SkillSource } from './skillParser';
 
-async function loadSkillsFromDir(baseDir: string, source: SkillSource): Promise<SkillDefinition[]> {
+async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: string): Promise<SkillDefinition[]> {
   const results: SkillDefinition[] = [];
   let entries;
   try {
+    if (root) await safe(root, path.relative(root, baseDir));
     entries = await fs.readdir(baseDir, { withFileTypes: true });
   } catch {
     return results;
@@ -19,6 +21,7 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource): Promise<
     const dirPath = path.join(baseDir, entry.name);
     const filePath = path.join(dirPath, 'SKILL.md');
     try {
+      if (root) await safe(root, path.relative(root, filePath));
       const raw = await fs.readFile(filePath, 'utf8');
       results.push(
         parseSkillMd(raw, {
@@ -43,7 +46,7 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource): Promise<
 export class SkillRegistry {
   constructor(private readonly builtinSkillsDir: string) {}
 
-  public async listSkills(workspaceRoot?: string): Promise<SkillDefinition[]> {
+  public async listSkills(workspaceRoot?: string, talks = false): Promise<SkillDefinition[]> {
     const map = new Map<string, SkillDefinition>();
 
     const builtins = await loadSkillsFromDir(this.builtinSkillsDir, 'builtin');
@@ -55,9 +58,10 @@ export class SkillRegistry {
       for (const relDir of [
         path.join('.naparnik', 'skills'),
         path.join('.mate', 'skills'),
+        ...(talks ? [path.join('.workmate', 'skills')] : []),
       ]) {
         const workspaceDir = path.join(workspaceRoot, relDir);
-        const custom = await loadSkillsFromDir(workspaceDir, 'workspace');
+        const custom = await loadSkillsFromDir(workspaceDir, 'workspace', talks ? workspaceRoot : undefined);
         for (const skill of custom) {
           map.set(skill.name, skill);
         }
@@ -67,8 +71,8 @@ export class SkillRegistry {
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   }
 
-  public async getSkill(name: string, workspaceRoot?: string): Promise<SkillDefinition | undefined> {
-    const all = await this.listSkills(workspaceRoot);
+  public async getSkill(name: string, workspaceRoot?: string, talks = false): Promise<SkillDefinition | undefined> {
+    const all = await this.listSkills(workspaceRoot, talks);
     return all.find((s) => s.name === name || s.id === name);
   }
 }

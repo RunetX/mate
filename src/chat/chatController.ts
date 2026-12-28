@@ -1,4 +1,4 @@
-import { selectedWorkspace } from '../project/active';
+import { componentPath, selectedWorkspace } from '../project/active';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -31,8 +31,11 @@ import {
 } from '../context/editorContext';
 import { DiffPreviewManager } from '../editor/diffPreview';
 import { SkillRegistry } from '../skills/skillRegistry';
-import { EditRollbackStack, FileModificationTracker } from '../tools/fileTracker';
+import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from '../tools/fileTracker';
 import { resolveWorkspacePath } from '../tools/pathSafety';
+import { edtPath } from '../tools/edtWorkspace';
+import { allowedEdtTool, edtRegistry, edtResult, edtServerTool } from '../tools/edtTools';
+import type { NavigationHistoryTracker } from '../tools/ideTools';
 import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
 import { isContainer } from '../unwrapper/engine';
 import { privateFile } from '../project/model';
@@ -52,6 +55,7 @@ import {
   getDefaultGlobalRulesPath,
   getDefaultWorkspaceRulesPath,
   loadWorkmateRules,
+  talksRules,
 } from './workmateRules';
 
 interface PendingApprovalResolver {
@@ -67,12 +71,19 @@ export class ChatController {
   private archivedLoaded = false;
   private activeConversationId: string | null = null;
   private activeConversationSource: ConversationSource | undefined = undefined;
+  private titleMode: 'smart' | 'always' | 'manual' = 'smart';
+  private planFields: Pick<SendMessageRequest, 'plan_file_path' | 'plan_file_exists'> = {};
+  private get talks() {
+    return this.client.native && (this.activeConversationSource ?? this.client.defaultSource) === 'chat_api';
+  }
   private activeTitle: string | null = null;
   private lastMessageUuid: string | null = null;
   private messages: UiMessage[] = [];
   private isStreaming = false;
   private localConversation = false;
   private changing = false;
+  private turnRegistry?: ToolRegistry;
+  private turnRoot?: string;
   private activeTools?: Promise<ToolContent[]>;
   private toolApprovalMode: ToolApprovalMode = 'changes';
   private chatAutoApproved = false;
@@ -88,7 +99,7 @@ export class ChatController {
   private postMessageFn: ((msg: HostToWebviewMessage) => void) | null = null;
   private workmateRules: UiWorkmateRuleSummary[] = [];
   private skills: UiSkillSummary[] = [];
-  private lastUserSubmission: { text: string; attachments: UiAttachment[]; allowedTools?: ReadonlySet<string> } | null = null;
+  private lastUserSubmission: { text: string; attachments: UiAttachment[]; allowedTools?: ReadonlySet<string>; commandName?: string; commandArgs?: string } | null = null;
   private readonly toolRestrictions = new WeakMap<UiMessage, ReadonlySet<string>>();
   private skillInvoker: ((name: string, extraInput?: string) => Promise<void>) | null = null;
 
@@ -100,8 +111,11 @@ export class ChatController {
     private readonly onTurnCompleted?: () => void,
     private readonly extras?: {
       rollbackStack?: EditRollbackStack;
+      readOnlyGuard?: ReadOnlyPathGuard;
       fileTracker?: FileModificationTracker;
       skillRegistry?: SkillRegistry;
+      navTracker?: NavigationHistoryTracker;
+      aiMarkers?: import('../analysis/aiMarkersManager').AiMarkersManager;
     },
   ) {
     this.toolApprovalMode = getConfig().toolApprovalMode;
@@ -238,6 +252,7 @@ export class ChatController {
         hasToken: this.hasToken,
         modelLabel: this.client.label,
         nativeModel: this.client.native,
+        talks: this.talks,
         textOnly: this.client.profile?.tools === false,
         localConversation: this.localConversation,
         conversations: this.conversations,
@@ -265,17 +280,35 @@ export class ChatController {
     });
   }
 
+  private async chatRules(workspaceRoot?: string) {
+    const talks = this.talks;
+    const root = talks && vscode.workspace.isTrusted === false ? undefined : workspaceRoot;
+    const loaded = await loadWorkmateRules(root, undefined, talks);
+    if (!talks) return { ...loaded, rules: undefined };
+    const rules = await talksRules(loaded, root, root && componentPath(root),
+      vscode.workspace.workspaceFolders?.find(f => f.uri.fsPath === root)?.name);
+    return {
+      rules, combinedPromptBlock: '',
+      files: [
+        ...(rules.common_rules ? [{ ...rules.common_rules, scope: 'global' as const }] : []),
+        ...[rules.workspace_rules, ...Object.values(rules.projects_rules)]
+          .flatMap(f => f ? [{ ...f, scope: 'workspace' as const }] : []),
+      ],
+    };
+  }
+
   public async refreshWorkspaceMeta(): Promise<void> {
     const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     try {
-      const loaded = await loadWorkmateRules(workspaceRoot);
+      const loaded = await this.chatRules(workspaceRoot);
       this.workmateRules = loaded.files.map((f) => ({ scope: f.scope, path: f.path }));
     } catch {
       this.workmateRules = [];
     }
     if (this.extras?.skillRegistry) {
       try {
-        const list = await this.extras.skillRegistry.listSkills(workspaceRoot);
+        const list = await this.extras.skillRegistry.listSkills(
+          this.talks && vscode.workspace.isTrusted === false ? undefined : workspaceRoot, this.talks);
         this.skills = list.map((s) => ({
           name: s.name,
           description: s.description,
@@ -360,6 +393,9 @@ export class ChatController {
       case 'setWorkMode':
         this.setWorkMode(msg.mode);
         break;
+      case 'uploadTalksAttachment':
+        await this.uploadTalksAttachment();
+        break;
       case 'requestAttachment':
         await this.attachContextFromEditor(msg.kind);
         break;
@@ -409,6 +445,8 @@ export class ChatController {
     this.lastUserSubmission = null;
     this.localConversation = false;
     this.activeConversationSource = undefined;
+    this.titleMode = 'smart';
+    this.planFields = {};
     this.activeTitle = null;
     this.lastMessageUuid = null;
     this.chatAutoApproved = false;
@@ -445,6 +483,8 @@ export class ChatController {
   public async sendSkillPrompt(options: {
     prompt: string;
     displayLabel?: string;
+    commandName?: string;
+    commandArgs?: string;
     allowedTools?: string[];
     startFresh?: boolean;
   }): Promise<void> {
@@ -453,6 +493,7 @@ export class ChatController {
     }
     await this.sendUserMessage(options.prompt, [], {
       displayTextOverride: options.displayLabel,
+      commandName: options.commandName, commandArgs: options.commandArgs,
       allowedTools: options.allowedTools ? new Set(options.allowedTools.map(name => name.toLowerCase())) : undefined,
     });
   }
@@ -517,6 +558,10 @@ export class ChatController {
       this.activeConversationId = details.uuid;
       this.activeConversationSource = details.source ?? knownSource;
       this.activeTitle = details.title ?? null;
+      this.titleMode = details.details?.title_mode ?? 'smart';
+      this.planFields = details.details?.plan_file_path ? {
+        plan_file_path: details.details.plan_file_path, plan_file_exists: details.details.plan_file_exists,
+      } : {};
       this.chatAutoApproved = false;
       const linearMessages = selectActiveBranchMessages(
         details.messages ?? [],
@@ -525,8 +570,9 @@ export class ChatController {
       this.messages = this.convertHistoryToUiMessages(linearMessages);
       const last = linearMessages[linearMessages.length - 1];
       this.lastMessageUuid = last?.uuid ?? details.current_branch_uuid ?? null;
+      this.contextTokens = details.context_tokens ?? null;
       this.emitState();
-      await this.refreshContextTokens();
+      if (!this.talks) await this.refreshContextTokens();
     } catch (err) {
       if (selection.aborted) return;
       this.error = err instanceof Error ? err.message : String(err);
@@ -586,7 +632,7 @@ export class ChatController {
 
   public async openWorkmateRules(): Promise<void> {
     const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
-    const loaded = await loadWorkmateRules(workspaceRoot);
+    const loaded = await this.chatRules(workspaceRoot);
 
     if (loaded.files.length === 1) {
       const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(loaded.files[0].path));
@@ -754,8 +800,10 @@ export class ChatController {
       );
 
       signal.throwIfAborted();
-      await this.refreshContextTokens();
-      this.onTurnCompleted?.();
+      if (!this.talks) {
+        await this.refreshContextTokens();
+        this.onTurnCompleted?.();
+      }
     } catch (err) {
       if (!signal.aborted) {
         this.error = err instanceof Error ? err.message : String(err);
@@ -803,7 +851,8 @@ export class ChatController {
     await this.sendUserMessage(
       this.lastUserSubmission.text,
       this.lastUserSubmission.attachments,
-      { skipRememberRetry: true, allowedTools: this.lastUserSubmission.allowedTools },
+      { skipRememberRetry: true, allowedTools: this.lastUserSubmission.allowedTools,
+        commandName: this.lastUserSubmission.commandName, commandArgs: this.lastUserSubmission.commandArgs },
     );
   }
 
@@ -929,12 +978,14 @@ export class ChatController {
     attachments: UiAttachment[],
     options?: {
       displayTextOverride?: string;
+      commandName?: string;
+      commandArgs?: string;
       allowedTools?: ReadonlySet<string>;
       skipRememberRetry?: boolean;
     },
   ): Promise<void> {
     const trimmed = text.trim();
-    if (!trimmed && attachments.length === 0) {
+    if (!trimmed && (this.talks ? !attachments.some(a => a.uuid) : attachments.length === 0)) {
       return;
     }
     if (this.isStreaming || this.changing) return;
@@ -956,7 +1007,8 @@ export class ChatController {
     const signal = this.activeAbortController.signal;
 
     if (!options?.skipRememberRetry) {
-      this.lastUserSubmission = { text: trimmed, attachments: [...attachments], allowedTools: options?.allowedTools };
+      this.lastUserSubmission = { text: this.talks ? text : trimmed, attachments: [...attachments], allowedTools: options?.allowedTools,
+        commandName: options?.commandName, commandArgs: options?.commandArgs };
     }
 
     const attachmentBlocks = attachments.map((a) => a.content).join('\n\n');
@@ -969,12 +1021,16 @@ export class ChatController {
         : trimmed);
 
     const isFirstMessage = this.activeConversationId === null;
+    const talks = this.talks;
+    let rules;
 
     if (isFirstMessage) {
       try {
-        const loadedRules = await loadWorkmateRules(workspaceRoot);
+        const loadedRules = await this.chatRules(workspaceRoot);
         this.workmateRules = loadedRules.files.map((f) => ({ scope: f.scope, path: f.path }));
-        if (loadedRules.combinedPromptBlock) {
+        if (talks) {
+          rules = loadedRules.rules;
+        } else if (loadedRules.combinedPromptBlock) {
           fullPrompt = `${loadedRules.combinedPromptBlock}\n\n${fullPrompt}`;
         }
       } catch {
@@ -993,7 +1049,7 @@ export class ChatController {
     try {
       if (!this.activeConversationId) {
         const created = await this.client.createConversation(
-          {
+          talks ? { ui_language: cfg.uiLanguage, user_instruct: rules } : {
             ui_language: cfg.uiLanguage,
             programming_language: cfg.programmingLanguage,
             script_language: cfg.scriptLanguage,
@@ -1006,16 +1062,28 @@ export class ChatController {
         this.activeConversationId = created.uuid;
         this.activeConversationSource = created.source;
         this.lastMessageUuid = null;
+        if (this.talks) {
+          this.conversations.unshift({ ...created, title: null, last_activity: created.create_time });
+        }
       }
 
       await this.runChatTurn(this.activeConversationId, {
         parent_uuid: this.lastMessageUuid,
         role: 'user',
-        content: fullPrompt,
+        content: talks ? (trimmed ? text : cfg.uiLanguage === 'ru' ? 'Вложение' : 'Attachment') : fullPrompt,
+        ...(talks && {
+          ...this.planFields,
+          code: attachments.filter(a => !a.uuid).map(a => a.code ?? { content: a.content }),
+          attachments: [...new Set(attachments.flatMap(a => a.uuid ? [a.uuid] : []))].map(uuid => ({ uuid })),
+          ...(options?.commandName && {
+            command_name: options.commandName, command_args: options.commandArgs ?? '', send_method: 'command' as const,
+          }),
+        }),
         displayText: displayUserText,
       }, signal, options?.allowedTools);
 
       signal.throwIfAborted();
+      if (talks) return;
       if (isFirstMessage && this.activeConversationId && !this.activeTitle) {
         void this.tryGenerateTitle(this.activeConversationId);
       }
@@ -1047,25 +1115,54 @@ export class ChatController {
     allowedTools?: ReadonlySet<string>,
   ): Promise<void> {
     const cfg = getConfig();
-    const definitions = cfg.enableTools && this.client.profile?.tools !== false
-      ? this.toolRegistry.getClientToolDefinitions(allowedTools)
-      : [];
+    const enabled = cfg.enableTools && this.client.profile?.tools !== false;
+    this.turnRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
+    this.turnRegistry = this.talks && enabled && vscode.workspace.isTrusted !== false ? await edtRegistry(this.toolRegistry, {
+      ...this.extras, root: this.turnRoot, identity: this.client.talksIdentity,
+      readOnly: () => this.getEffectiveToolMode() === 'readonly',
+      canWrite: () => this.talks && this.getEffectiveToolMode() !== 'readonly' && getConfig().enableTools &&
+        selectedWorkspace(vscode.workspace.workspaceFolders) === this.turnRoot && vscode.workspace.isTrusted !== false,
+      changeMode: mode => this.setWorkMode(mode),
+    }, allowedTools) : undefined;
+    signal.throwIfAborted();
+    const definitions = !enabled || (this.talks && !this.turnRegistry) ? [] : this.turnRegistry?.getClientToolDefinitions() ??
+      this.toolRegistry.getClientToolDefinitions(allowedTools);
     const tools = definitions.length ? definitions : undefined;
     let request = initial.regenerate ? initial : { ...initial, tools, mode: this.workMode };
     let autoContinues = 0;
     let toolRounds = 0;
+    const completed = new Map<string, ToolContent>();
+    const commands = new Map<string, ToolCall['function']>();
 
     while (!signal.aborted) {
       const reply = await this.consumeStream(conversationUuid, request, signal, allowedTools);
       if (!reply || signal.aborted) return;
+      if (this.talks && !this.activeTitle && this.titleMode !== 'manual') {
+        void this.tryGenerateTitle(conversationUuid, signal);
+      }
       if (reply.toolCalls?.length) {
-        if (toolRounds >= 15) return;
+        if (toolRounds >= 15 && !this.talks) return;
         toolRounds += 1;
-        const results = await this.executeToolCalls(reply.toolCalls, signal, allowedTools);
+        if (this.talks) {
+          for (const call of reply.toolCalls) {
+            const prior = commands.get(call.id);
+            if (prior && (prior.name !== call.function.name || prior.arguments !== call.function.arguments)) {
+              throw new Error('Сервис повторно использовал ID вызова с другой командой или аргументами.');
+            }
+            commands.set(call.id, call.function);
+          }
+        }
+        const calls = this.talks ? [...new Map(reply.toolCalls.map(call => [call.id, call])).values()] : reply.toolCalls;
+        const pending = this.talks ? calls.filter(call => !completed.has(call.id)) : calls;
+        const fresh = pending.length ? await this.executeToolCalls(pending, signal, allowedTools) : [];
+        signal.throwIfAborted();
+        for (const result of fresh) completed.set(result.tool_call_id, result);
+        const results = this.talks ? calls.map(call => completed.get(call.id)!) : fresh;
         request = { parent_uuid: this.lastMessageUuid, role: 'tool', content: results };
         continue;
       }
 
+      if (this.talks) return;
       const emptyBlock = beforeEmptyToolCode(reply.content) !== undefined;
       const retry = shouldAutoContinue(reply.content, false, autoContinues, cfg.maxAutoContinues);
       const available = tools && getConfig().enableTools;
@@ -1115,9 +1212,21 @@ export class ChatController {
       signal,
     )) {
       signal.throwIfAborted();
+      if (event.type === 'discard_deltas') {
+        this.messages = this.messages.filter(m => !m.streaming || !streamingByUuid.has(m.id));
+        streamingByUuid.clear();
+        this.toolProgress = null;
+        this.emitState();
+        continue;
+      }
+
       if (event.type === 'echo') {
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;
+          if (this.talks && event.role === 'user' && !request.regenerate) {
+            const user = [...this.messages].reverse().find(m => m.role === 'user' && m.id.startsWith('local-user-'));
+            if (user) { user.id = event.uuid; user.parentUuid = event.parentUuid; }
+          }
         }
         continue;
       }
@@ -1171,7 +1280,7 @@ export class ChatController {
         if (!msg) {
           // Sometimes final arrives with a real uuid while delta used an anonymous key
           const lastMsg = this.messages[this.messages.length - 1];
-          if (lastMsg && lastMsg.role === 'assistant' && lastMsg.streaming) {
+          if (!this.talks && lastMsg && lastMsg.role === 'assistant' && lastMsg.streaming) {
             msg = lastMsg;
           } else {
             msg = {
@@ -1187,6 +1296,9 @@ export class ChatController {
         msg.modelLabel = this.client.label;
         msg.id = event.uuid || msg.id;
         msg.parentUuid = event.parentUuid ?? msg.parentUuid;
+        const count = event.usage?.total_tokens ?? event.usage?.prompt_tokens;
+        const limit = event.details?.max_context_length ?? this.contextTokens?.max_context_length;
+        if (count !== undefined && limit) this.contextTokens = { token_count: count, max_context_length: limit };
         msg.content = event.content;
         msg.reasoningContent = event.reasoningContent || undefined;
         msg.toolCalls = event.toolCalls.length > 0 ? event.toolCalls : undefined;
@@ -1197,11 +1309,11 @@ export class ChatController {
             toolCallId: tc.id,
             name: tc.function.name,
             arguments: tc.function.arguments,
-            isServerTool: this.client.native && !this.toolRegistry.has(tc.function.name),
+            isServerTool: this.talks ? edtServerTool(tc.function.name) : this.client.native && !this.toolRegistry.has(tc.function.name),
             status: 'pending_approval',
           }));
         }
-        finalReply = msg;
+        finalReply = event.cancelled ? undefined : msg;
 
         this.emitState();
       }
@@ -1242,7 +1354,16 @@ export class ChatController {
       }
 
       const mode = this.getEffectiveToolMode();
-      const isClientTool = this.toolRegistry.has(call.function.name);
+      const registry = this.talks && this.turnRegistry ? this.turnRegistry : this.toolRegistry;
+      const isClientTool = registry.has(call.function.name);
+      if (this.talks && (!this.turnRegistry || !getConfig().enableTools ||
+          !allowedEdtTool(call.function.name, allowedTools) || (!isClientTool && !edtServerTool(call.function.name)) ||
+          workspaceRoot !== this.turnRoot || vscode.workspace.isTrusted === false)) {
+        const reason = 'Инструмент недоступен для выбранного проекта или навыка.';
+        this.updateToolExecutionStatus(call.id, 'rejected', reason);
+        results.push({ tool_call_id: call.id, name: call.function.name, status: 'rejected', content: reason });
+        continue;
+      }
 
       if (this.client.native === false && (!isClientTool || !this.client.profile.tools)) {
         const reason = 'Инструмент недоступен для этого подключения.';
@@ -1300,14 +1421,14 @@ export class ChatController {
         continue;
       }
 
-      if (!getConfig().enableTools || (allowedTools && !allowedTools.has(call.function.name.toLowerCase()))) {
+      if (!getConfig().enableTools || (!this.talks && allowedTools && !allowedTools.has(call.function.name.toLowerCase()))) {
         const reason = 'Вызов инструмента отключён настройками или ограничениями навыка.';
         this.updateToolExecutionStatus(call.id, 'rejected', reason);
         results.push({ tool_call_id: call.id, status: 'rejected', content: reason });
         continue;
       }
-      const isReadOnly = this.toolRegistry.isCallReadOnly(call);
-      const isSelfConfirming = this.toolRegistry.isSelfConfirming(call.function.name);
+      const isReadOnly = registry.isCallReadOnly(call);
+      const isSelfConfirming = registry.isSelfConfirming(call.function.name);
 
       if (mode === 'readonly' && !isReadOnly) {
         const reason =
@@ -1344,7 +1465,11 @@ export class ChatController {
 
       if (!isReadOnly) this.lastUserSubmission = null;
       this.updateToolExecutionStatus(call.id, 'running');
-      const { toolContent, meta } = await this.toolRegistry.executeToolCallWithMeta(call, {
+      if (this.talks && selectedWorkspace(vscode.workspace.workspaceFolders) !== this.turnRoot) {
+        throw new Error('Выбранный проект изменился.');
+      }
+      const started = performance.now();
+      const { toolContent, meta } = await registry.executeToolCallWithMeta(call, {
         workspaceRoot,
         signal,
         autoApprove: mode === 'auto',
@@ -1355,9 +1480,16 @@ export class ChatController {
         toolContent.content ?? undefined,
         meta,
       );
-      results.push(toolContent);
+      results.push(this.talks ? edtResult(call.function.name, toolContent, Math.floor(performance.now() - started),
+        call.function.arguments, getConfig().uiLanguage) : toolContent);
     }
 
+    if (this.talks) results.forEach((result, index) => {
+      if (result.status === 'accepted' || result.status === 'rejected') {
+        result.name = calls[index].function.name;
+        if (result.status === 'accepted') result.details = { auto_call: true };
+      }
+    });
     return results;
   }
 
@@ -1399,11 +1531,11 @@ export class ChatController {
     );
   }
 
-  private async tryGenerateTitle(conversationUuid: string): Promise<void> {
+  private async tryGenerateTitle(conversationUuid: string, signal?: AbortSignal): Promise<void> {
     try {
       const res = await this.client.generateTitle(
         conversationUuid,
-        undefined,
+        signal,
         this.resolveConversationSource(conversationUuid),
       );
       if (this.activeConversationId === conversationUuid) {
@@ -1467,7 +1599,7 @@ export class ChatController {
             toolCallId: tc.id,
             name: tc.function.name,
             arguments: tc.function.arguments,
-            isServerTool: this.client.native && !this.toolRegistry.has(tc.function.name),
+            isServerTool: this.talks ? edtServerTool(tc.function.name) : this.client.native && !this.toolRegistry.has(tc.function.name),
             status: 'ok',
           };
           execByToolCallId.set(tc.id, exec);
@@ -1512,9 +1644,48 @@ export class ChatController {
     return result;
   }
 
+  private async uploadTalksAttachment(): Promise<void> {
+    const root = selectedWorkspace(vscode.workspace.workspaceFolders);
+    if (!this.talks || !vscode.workspace.isTrusted || !root) {
+      this.post({ type: 'toast', level: 'info', message: 'Выберите доверенный проект для загрузки вложения.' });
+      return;
+    }
+    const signal = this.client.signal;
+    const chat = this.activeConversationId;
+    const current = () => this.talks && !signal.aborted && chat === this.activeConversationId &&
+      vscode.workspace.isTrusted && root === selectedWorkspace(vscode.workspace.workspaceFolders);
+    try {
+      const mime = new Map([['png', 'image/png'], ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['gif', 'image/gif'],
+        ['pdf', 'application/pdf'], ['txt', 'text/plain'], ['md', 'text/markdown'], ['csv', 'text/csv']]);
+      const chosen = await vscode.window.showOpenDialog({
+        defaultUri: vscode.Uri.file(root), canSelectFiles: true, canSelectMany: false,
+        title: 'Отправить файл проекта в 1С:Напарник', openLabel: 'Загрузить в Напарник',
+        filters: { 'Вложения': [...mime.keys()] },
+      });
+      if (!chosen?.length || chosen[0].scheme !== 'file' || !current()) return;
+      const file = await edtPath(root, chosen[0].fsPath);
+      const type = mime.get(path.extname(file).slice(1).toLowerCase());
+      const stat = await fs.stat(file);
+      if (!type || !stat.isFile() || stat.size > 512 * 1024) throw new Error('Выберите поддерживаемый файл до 512 КБ.');
+      const data = await fs.readFile(file);
+      if (!current()) return;
+      const label = path.basename(file);
+      const uuid = await this.client.uploadTalksAttachment(label, new Blob([new Uint8Array(data)], { type }), signal);
+      if (current()) this.post({ type: 'attachmentAdded', attachment: { id: uuid, uuid, label, kind: 'file', content: '' } });
+    } catch (error) {
+      if (current()) this.post({ type: 'toast', level: 'error', message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   private async attachContextFromEditor(kind: 'file' | 'selection' | 'diagnostics'): Promise<void> {
     const uri = vscode.window.activeTextEditor?.document.uri;
     if (uri && privateFile(uri.fsPath)) return;
+    if (this.talks && uri) {
+      const root = selectedWorkspace(vscode.workspace.workspaceFolders);
+      if (!root || !vscode.workspace.isTrusted || uri.scheme !== 'file' ||
+          !await edtPath(root, uri.fsPath).catch(() => undefined) ||
+          uri !== vscode.window.activeTextEditor?.document.uri) return;
+    }
     if (kind !== 'diagnostics' && uri?.scheme === 'file' && isContainer(uri.fsPath)) {
       await this.addFilesToChat([uri]);
       return;
@@ -1551,6 +1722,9 @@ export class ChatController {
         label,
         kind,
         content,
+        code: { path: uri?.fsPath, content: kind === 'diagnostics' ? content :
+          vscode.window.activeTextEditor?.document.getText(kind === 'selection' ?
+            vscode.window.activeTextEditor.selection : undefined).slice(0, 16000) ?? content },
       },
     });
   }
@@ -1561,7 +1735,8 @@ export class ChatController {
       return;
     }
     try {
-      const fullPath = resolveWorkspacePath(workspaceRoot, relPath);
+      if (this.talks && !vscode.workspace.isTrusted) return;
+      const fullPath = this.talks ? await edtPath(workspaceRoot, relPath) : resolveWorkspacePath(workspaceRoot, relPath);
       const container = isContainer(fullPath);
       let raw: string;
       if (container) {
@@ -1581,6 +1756,7 @@ export class ChatController {
           id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           label: container ? `Сводка · ${relPath}` : `@${relPath}`,
           kind: 'file',
+          code: { path: fullPath, content: truncated },
           content: container
             ? `Сводка Развертки по файлу \`${relPath}\`\n\`\`\`text\n${truncated}\n\`\`\``
             : `Файл \`${relPath}\`:\n\`\`\`${ext}\n${truncated}\n\`\`\``,

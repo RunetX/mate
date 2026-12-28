@@ -141,8 +141,16 @@ export function createMetadataEditTools(deps: EditToolsDeps): RegisteredTool[] {
         }
       }
 
+      if (ctx.validateWrite) {
+        deps.readOnlyGuard.assertWritable(ctx.workspaceRoot, plan.targetFullPath);
+        await ctx.validateWrite(plan.targetFullPath, plan.existedBefore ? plan.originalContent : undefined);
+        if (plan.existedBefore && await fs.readFile(plan.targetFullPath, 'utf8') !== plan.originalContent) {
+          throw new Error('Файл изменён с момента подготовки правки.');
+        }
+        ctx.signal?.throwIfAborted();
+      }
       await fs.mkdir(path.dirname(plan.targetFullPath), { recursive: true });
-      await fs.writeFile(plan.targetFullPath, plan.proposedContent, 'utf8');
+      await fs.writeFile(plan.targetFullPath, plan.proposedContent, ctx.validateWrite && !plan.existedBefore ? { flag: 'wx' } : 'utf8');
 
       const rbEntry = deps.rollbackStack.push({
         fullPath: plan.targetFullPath,

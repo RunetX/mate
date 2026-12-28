@@ -15,6 +15,8 @@ import { ToolRegistry } from '../src/tools/registry';
 
 const settings = vi.hoisted(() => ({ root: '', max: 2, enabled: true }));
 vi.mock('vscode', () => ({
+  commands: {},
+  window: {},
   workspace: {
     get workspaceFolders() { return [{ uri: { fsPath: settings.root } }]; },
     getConfiguration: () => ({
@@ -39,13 +41,17 @@ function git(id: string, ...args: string[]) {
 }
 
 function chat(...replies: (string | AssistantMessageContent)[]) {
+  return chatFor('public_v1', ...replies);
+}
+
+function chatFor(source: 'chat_api' | 'public_v1', ...replies: (string | AssistantMessageContent)[]) {
   const requests: SendMessageRequest[] = [];
   const registry = new ToolRegistry();
   const [tool] = createGitTools();
   const execute = vi.spyOn(tool, 'execute');
   registry.register(tool);
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
-    getApiMode: () => 'chat_api',
+    getApiMode: () => source,
     getToken: async () => 'test',
     fetchImpl: async (url, init) => {
       if (!String(url).endsWith('/messages')) {
@@ -129,18 +135,33 @@ it('продолжение сохраняет план и не разрешае�
 });
 
 it('после «Заново» продолжает новую ветку с прежним списком инструментов', async () => {
-  const c = chat('Ответ.', stalled, { tool_calls: [git('init', 'init')] }, 'Готово.');
+  const c = chatFor('chat_api', 'Ответ.', {
+    content: stalled,
+    tool_calls: [{ id: 'init', function: { name: 'JGit', arguments: '{"args":["init"]}' } }],
+  }, 'Готово.');
   await c.controller.sendSkillPrompt({ prompt: 'Создай репозиторий', allowedTools: ['git'] });
   await c.controller.regenerateMessage('a1');
   expect(c.state().error).toBeNull();
   expect(c.requests[1]).toMatchObject({ parent_uuid: 'u1', regenerate: true });
-  expect(c.requests[2]).toMatchObject({ parent_uuid: 'a2', tools: [{ name: 'git' }] });
+  expect(c.requests[0].tools?.map(t => t.name)).toEqual(['JGit']);
+  expect(c.requests[2]).toMatchObject({ parent_uuid: 'a2', role: 'tool', content: [{ tool_call_id: 'init' }] });
   expect(c.approvals).toEqual([['init']]);
   expect(c.state().messages.map(m => m.id)).not.toContain('a1');
 });
 
+it.each([stalled, '<tool_calls>[{"name":"JGit"}]</tool_calls>', 'Обычный ответ.'])(
+  'talks завершает текстовый ответ без скрытой реплики — %s', async text => {
+    const c = chatFor('chat_api', text);
+    await c.controller.sendPromptFromCommand('Создай репозиторий');
+    expect(c.requests).toHaveLength(1);
+    expect(c.state().error).toBeNull();
+    expect(c.state().messages.at(-1)?.content).toBe(text);
+    expect(c.execute).not.toHaveBeenCalled();
+  },
+);
+
 it('после остановки генерации не отправляет запрос на продолжение', async () => {
-  const c = chat(stalled);
+  const c = chatFor('chat_api', stalled);
   c.controller.attachWebview(msg => {
     if (msg.type === 'state' && msg.state.isStreaming && msg.state.messages.at(-1)?.content === stalled) {
       c.controller.cancelGeneration();
@@ -152,7 +173,7 @@ it('после остановки генерации не отправляет �
 });
 
 it('не запрашивает недоступные инструменты и не исполняет напечатанные команды', async () => {
-  const c = chat(stalled, stalled, '<tool_code>git init</tool_code>');
+  const c = chatFor('chat_api', stalled, stalled, '<tool_code>git init</tool_code>');
   await c.controller.sendSkillPrompt({ prompt: 'Сводка', allowedTools: [] });
   expect(c.requests).toHaveLength(1);
   settings.enabled = false;
@@ -163,4 +184,39 @@ it('не запрашивает недоступные инструменты и
   expect(c.requests).toHaveLength(3);
   expect(c.execute).not.toHaveBeenCalled();
   expect(c.state().error).toBeNull();
+});
+
+it('останавливает противоречивую группу talks до исполнения первой команды', async () => {
+  const c = chatFor('chat_api', { tool_calls: [
+    { id: 'one', function: { name: 'JGit', arguments: '{"args":["init"]}' } },
+    { id: 'one', function: { name: 'JGit', arguments: '{"args":["status"]}' } },
+  ] });
+  await c.controller.sendPromptFromCommand('Создай репозиторий');
+  expect(c.state().error).toContain('ID вызова');
+  expect(c.execute).not.toHaveBeenCalled();
+  expect(c.requests).toHaveLength(1);
+});
+
+it('не выполняет повторно уже завершённую команду talks с тем же id', async () => {
+  const call = { id: 'git1', function: { name: 'JGit', arguments: '{"args":["init"]}' } };
+  const c = chatFor('chat_api', { tool_calls: [call] }, { tool_calls: [call] }, 'Ок');
+  await c.controller.sendPromptFromCommand('Создай репозиторий');
+  expect(c.state().error).toBeNull();
+  expect(c.execute).toHaveBeenCalledTimes(1);
+  expect(c.approvals).toEqual([['init']]);
+  expect(c.requests.map(r => r.role)).toEqual(['user', 'tool', 'tool']);
+  expect(c.requests[1].content).toEqual(c.requests[2].content);
+  expect(c.requests[2].parent_uuid).toBe('a2');
+});
+
+it.each(['plan', 'restricted', 'unknown'] as const)('запрещает недоступное действие в talks (%s)', async mode => {
+  const call = { id: 'git1', function: { name: mode === 'unknown' ? 'git' : 'JGit', arguments: '{"args":["init"]}' } };
+  const c = chatFor('chat_api', { tool_calls: [call] }, 'Ок');
+  if (mode === 'plan') c.controller.setWorkMode('plan');
+  if (mode === 'restricted') await c.controller.sendSkillPrompt({ prompt: 'Пример', allowedTools: [] });
+  else await c.controller.sendPromptFromCommand('Пример');
+  expect(c.state().error).toBeNull();
+  expect(c.requests[1]).toMatchObject({ role: 'tool', content: [{ tool_call_id: 'git1', status: 'rejected' }] });
+  expect(c.approvals).toEqual([]);
+  expect(c.execute).not.toHaveBeenCalled();
 });

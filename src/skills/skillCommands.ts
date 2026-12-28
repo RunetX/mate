@@ -813,7 +813,7 @@ export class SkillCommands {
       return;
     }
     const workspaceRoot = this.getWorkspaceRoot();
-    const skill = await this.deps.skillRegistry.getSkill(skillName, workspaceRoot);
+    const skill = await this.deps.skillRegistry.getSkill(skillName, workspaceRoot, this.deps.client.defaultSource === 'chat_api');
     if (!skill) {
       vscode.window.showErrorMessage(`Навык "${skillName}" не найден.`);
       return;
@@ -841,7 +841,7 @@ export class SkillCommands {
    */
   public async runSkillPicker(): Promise<void> {
     const workspaceRoot = this.getWorkspaceRoot();
-    const skills = await this.deps.skillRegistry.listSkills(workspaceRoot);
+    const skills = await this.deps.skillRegistry.listSkills(workspaceRoot, this.deps.client.defaultSource === 'chat_api');
     if (skills.length === 0) {
       vscode.window.showInformationMessage('Навыки SKILL.md не найдены.');
       return;

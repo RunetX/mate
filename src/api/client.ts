@@ -1,3 +1,7 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createTalksBody, talksLanguage, talksMessage } from './talks';
+import { streamTalks } from './talksStream';
+import { TalksProject, TalksSession } from './talksSession';
 import { interpretMessageStream, parseSseJsonStream, StreamEvent } from './sse';
 import {
   ApiErrorResponse,
@@ -24,23 +28,12 @@ export interface NaparnikClientOptions {
   getApiMode?: () => ApiMode;
   getUiLanguage?: () => UiLanguage;
   fetchImpl?: typeof fetch;
+  getProject?: () => TalksProject | undefined;
 }
 
 interface ChatApiFoldersResponse {
   folders?: ConversationSummary[];
   chats?: ConversationSummary[];
-}
-
-function isFallbackableError(err: unknown): boolean {
-  if (!(err instanceof NaparnikApiError)) {
-    return false;
-  }
-  return (
-    err.statusCode === 401 ||
-    err.statusCode === 403 ||
-    err.statusCode === 404 ||
-    err.statusCode === 405
-  );
 }
 
 function toTimestamp(value?: string): number {
@@ -57,6 +50,9 @@ export class NaparnikClient {
   private readonly getApiMode: () => ApiMode;
   private readonly getUiLanguage: () => UiLanguage;
   private readonly fetchImpl: typeof fetch;
+  private readonly session: TalksSession;
+  get talksIdentity() { return this.session.current; }
+  get defaultSource() { return this.resolvePrimarySource(); }
 
   constructor(options: NaparnikClientOptions) {
     this.getBaseUrl = options.getBaseUrl;
@@ -64,6 +60,7 @@ export class NaparnikClient {
     this.getApiMode = options.getApiMode ?? (() => 'public_v1');
     this.getUiLanguage = options.getUiLanguage ?? (() => 'ru');
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.session = new TalksSession(options.getProject);
   }
 
   private resolvePrimarySource(explicit?: ConversationSource): ConversationSource {
@@ -89,6 +86,7 @@ export class NaparnikClient {
   private async getAuthHeaders(
     source: ConversationSource,
     extra?: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<Record<string, string>> {
     const token = await this.getToken();
     if (!token) {
@@ -97,7 +95,7 @@ export class NaparnikClient {
     if (source === 'chat_api') {
       return {
         Authorization: token,
-        'Session-Id': '',
+        'Session-Id': await this.session.get(this.getBaseUrl().replace(/\/+$/, ''), token, this.getUiLanguage(), this.fetchImpl, signal),
         ...extra,
       };
     }
@@ -147,7 +145,8 @@ export class NaparnikClient {
   ): Promise<T> {
     const headers = await this.getAuthHeaders(
       source,
-      options?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      source === 'chat_api' || options?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      options?.signal,
     );
 
     options?.signal?.throwIfAborted();
@@ -171,7 +170,18 @@ export class NaparnikClient {
     if (!text.trim()) {
       return undefined as T;
     }
-    return JSON.parse(text) as T;
+    const data = JSON.parse(text) as T;
+
+    // The web client requests the session parameters after createChat and loadChat only.
+    if (source === 'chat_api' && headers['Session-Id'] && !options?.signal?.aborted &&
+        ((method === 'POST' && path.endsWith('/conversations/')) ||
+         (method === 'GET' && /^\/chat_api\/v1\/conversations\/(?!folders$|archived$)[^/]+$/.test(path)))) {
+      void this.fetchImpl(this.buildUrl('/chat_api/v1/conversations/user_parameters'), {
+        method: 'GET', redirect: 'error', signal: options?.signal,
+        headers: { Authorization: headers.Authorization, 'Session-Id': headers['Session-Id'] },
+      }).then(r => r.json()).catch(() => undefined);
+    }
+    return data;
   }
 
   private endpointPrefix(source: ConversationSource): string {
@@ -184,45 +194,11 @@ export class NaparnikClient {
     explicitSource?: ConversationSource,
   ): Promise<CreateConversationResponse> {
     const source = this.resolvePrimarySource(explicitSource);
-    const mode = this.getApiMode();
-
-    const createOn = async (target: ConversationSource): Promise<CreateConversationResponse> => {
-      if (target === 'chat_api') {
-        const body: Record<string, unknown> = {
-          skill_name: request.skill_name ?? 'custom',
-          ui_language: request.ui_language ?? this.getUiLanguage(),
-          programming_language: request.programming_language ?? '1c',
-          is_chat: true,
-        };
-        if (request.script_language) {
-          body.script_language = request.script_language;
-        }
-        const res = await this.requestJson<CreateConversationResponse>(
-          'chat_api',
-          'POST',
-          '/chat_api/v1/conversations/',
-          { body, signal },
-        );
-        return { ...res, source: 'chat_api' };
-      }
-
-      const res = await this.requestJson<CreateConversationResponse>(
-        'public_v1',
-        'POST',
-        '/public/v1/conversations',
-        { body: request, signal },
-      );
-      return { ...res, source: 'public_v1' };
-    };
-
-    try {
-      return await createOn(source);
-    } catch (err) {
-      if (!explicitSource && mode === 'auto' && source === 'chat_api' && isFallbackableError(err)) {
-        return createOn('public_v1');
-      }
-      throw err;
-    }
+    const res = await this.requestJson<CreateConversationResponse>(
+      source, 'POST', source === 'chat_api' ? '/chat_api/v1/conversations/' : '/public/v1/conversations',
+      { body: source === 'chat_api' ? createTalksBody(request, this.getUiLanguage()) : request, signal },
+    );
+    return { ...res, source };
   }
 
   public async listChatApiConversations(
@@ -232,11 +208,11 @@ export class NaparnikClient {
   ): Promise<ConversationSummary[]> {
     const clampedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
     const clampedOffset = Math.max(0, Math.floor(offset));
-    const uiLanguage = this.getUiLanguage();
+    const uiLanguage = talksLanguage(this.getUiLanguage());
 
     const [mainRes, foldersRes] = await Promise.allSettled([
       this.requestJson<ListConversationsResponse>('chat_api', 'GET', '/chat_api/v1/conversations/', {
-        query: { limit: clampedLimit, offset: clampedOffset, ui_language: uiLanguage },
+        query: { limit: clampedLimit + 1, offset: clampedOffset, ui_language: uiLanguage },
         signal,
       }),
       offset === 0
@@ -410,29 +386,10 @@ export class NaparnikClient {
     signal?: AbortSignal,
     explicitSource?: ConversationSource,
   ): Promise<ConversationDetails> {
-    const primary = this.resolvePrimarySource(explicitSource);
-    const mode = this.getApiMode();
-
-    const fetchFrom = async (target: ConversationSource): Promise<ConversationDetails> => {
-      const prefix = this.endpointPrefix(target);
-      const res = await this.requestJson<ConversationDetails>(
-        target,
-        'GET',
-        `${prefix}/conversations/${encodeURIComponent(conversationUuid)}`,
-        { signal },
-      );
-      return { ...res, source: target };
-    };
-
-    try {
-      return await fetchFrom(primary);
-    } catch (err) {
-      if (mode === 'auto' && isFallbackableError(err)) {
-        const fallback: ConversationSource = primary === 'chat_api' ? 'public_v1' : 'chat_api';
-        return fetchFrom(fallback);
-      }
-      throw err;
-    }
+    const source = this.resolvePrimarySource(explicitSource);
+    const res = await this.requestJson<ConversationDetails>(source, 'GET',
+      `${this.endpointPrefix(source)}/conversations/${encodeURIComponent(conversationUuid)}`, { signal });
+    return { ...res, source };
   }
 
   public async deleteConversation(
@@ -440,29 +397,9 @@ export class NaparnikClient {
     signal?: AbortSignal,
     explicitSource?: ConversationSource,
   ): Promise<void> {
-    const primary = this.resolvePrimarySource(explicitSource);
-    const mode = this.getApiMode();
-
-    const delFrom = async (target: ConversationSource): Promise<void> => {
-      const prefix = this.endpointPrefix(target);
-      await this.requestJson<void>(
-        target,
-        'DELETE',
-        `${prefix}/conversations/${encodeURIComponent(conversationUuid)}`,
-        { signal },
-      );
-    };
-
-    try {
-      await delFrom(primary);
-    } catch (err) {
-      if (mode === 'auto' && isFallbackableError(err)) {
-        const fallback: ConversationSource = primary === 'chat_api' ? 'public_v1' : 'chat_api';
-        await delFrom(fallback);
-        return;
-      }
-      throw err;
-    }
+    const source = this.resolvePrimarySource(explicitSource);
+    await this.requestJson<void>(source, 'DELETE',
+      `${this.endpointPrefix(source)}/conversations/${encodeURIComponent(conversationUuid)}`, { signal });
   }
 
   public async generateTitle(
@@ -546,6 +483,37 @@ export class NaparnikClient {
     );
   }
 
+  public async uploadTalksAttachment(name: string, file: Blob, signal?: AbortSignal): Promise<string> {
+    const headers = await this.getAuthHeaders('chat_api', undefined, signal);
+    const body = new FormData();
+    body.append('file', file, name);
+    const endpoint = this.buildUrl('/chat_api/v1/attachments');
+    signal?.throwIfAborted();
+    const response = await this.fetchImpl(endpoint, { method: 'POST', redirect: 'error', signal, headers, body });
+    if (!response.ok) await this.throwResponseError(response);
+    const uploaded = await response.json() as { uuid?: string; status?: string };
+    if (!uploaded.uuid || !/^[a-zA-Z0-9_-]+$/.test(uploaded.uuid)) throw new Error('Сервис не вернул UUID вложения.');
+    const uuid = uploaded.uuid;
+    const info = async () => {
+      signal?.throwIfAborted();
+      const res = await this.fetchImpl(endpoint + '/' + uuid, { method: 'GET', redirect: 'error', signal,
+        headers: { ...headers, 'Content-Type': 'application/json' } });
+      if (!res.ok) await this.throwResponseError(res);
+      return await res.json() as { status: string };
+    };
+    await info().catch(() => undefined);
+    signal?.throwIfAborted();
+    if (uploaded.status === 'ready') return uuid;
+    const end = Date.now() + 120000;
+    for (;;) {
+      const { status } = await info();
+      if (status === 'ready') return uuid;
+      if (status === 'error') throw new NaparnikApiError(409, 'attachment_processing_error', 'Ошибка обработки вложения.');
+      if (Date.now() > end) throw new NaparnikApiError(408, 'attachment_timeout', 'Время обработки вложения истекло.');
+      await sleep(1000, undefined, { signal });
+    }
+  }
+
   public async likeMessage(
     conversationUuid: string,
     messageUuid: string,
@@ -578,33 +546,7 @@ export class NaparnikClient {
       };
     }
 
-    if (request.regenerate) {
-      return {
-        parent_uuid: request.parent_uuid,
-        regenerate: true,
-      };
-    }
-
-    if (request.role === 'user') {
-      return {
-        parent_uuid: request.parent_uuid,
-        role: 'user',
-        content: {
-          content: {
-            instruction: typeof request.content === 'string' ? request.content : '',
-          },
-          tools: request.tools ?? [],
-          ...(request.mode ? { mode: request.mode } : {}),
-        },
-      };
-    }
-
-    return {
-      parent_uuid: request.parent_uuid,
-      role: 'tool',
-      content: request.content,
-      ...(request.no_generate !== undefined ? { no_generate: request.no_generate } : {}),
-    };
+    return talksMessage(request);
   }
 
   public async *streamMessage(
@@ -618,9 +560,17 @@ export class NaparnikClient {
     const headers = await this.getAuthHeaders(target, {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
-    });
+    }, signal);
 
     signal?.throwIfAborted();
+    if (target === 'chat_api') {
+      yield* streamTalks({
+        url: this.buildUrl(`${prefix}/conversations/${encodeURIComponent(conversationUuid)}/messages`),
+        headers, signal, fetchImpl: this.fetchImpl, payload: talksMessage(request),
+        previousParents: request.previousParents, responseError: response => this.throwResponseError(response),
+      });
+      return;
+    }
     const payload = this.buildStreamPayload(target, request);
     const response = await this.fetchImpl(
       this.buildUrl(`${prefix}/conversations/${encodeURIComponent(conversationUuid)}/messages`),

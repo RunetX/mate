@@ -1,0 +1,133 @@
+[
+  {
+    "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+    "method": "GET",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/folders",
+    "method": "GET",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat",
+    "method": "GET",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "chosen",
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "  План  ",
+          "code": [
+            {
+              "path": "Demo/m.bsl",
+              "content": "A = 1;"
+            }
+          ]
+        },
+        "tools": [],
+        "attachments": [
+          {
+            "uuid": "note"
+          }
+        ],
+        "mode": "plan",
+        "send_method": "text",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "u1",
+      "regenerate": true
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "a2",
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "Проверить"
+        },
+        "tools": [],
+        "mode": "plan",
+        "send_method": "command",
+        "command_name": "/check",
+        "command_args": "",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "a3",
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "Вложение"
+        },
+        "tools": [],
+        "attachments": [
+          {
+            "uuid": "note"
+          }
+        ],
+        "mode": "plan",
+        "send_method": "text",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  }
+]

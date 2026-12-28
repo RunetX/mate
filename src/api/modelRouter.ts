@@ -18,6 +18,24 @@ function activeMessages(data: ConversationDetails) {
   return selectActiveBranchMessages(data.messages, data.current_branch_uuid);
 }
 
+// GetProjects reports the session to its own talks service. Never copy that
+// value into a transcript which may be persisted or shared across providers.
+function historyResult(result: ToolContent): ToolContent {
+  const raw = result.content;
+  if (typeof raw !== 'string' || !raw.includes('"session_id"')) return result;
+  let projects;
+  try { projects = JSON.parse(raw); } catch { return result; }
+  if (!Array.isArray(projects) || !projects.some(p => typeof p?.path === 'string' &&
+      typeof p?.session_id === 'string' && typeof p?.is_current === 'boolean')) return result;
+  for (const project of projects) if (project && typeof project === 'object') delete project.session_id;
+  return { ...result, content: JSON.stringify(projects) };
+}
+
+function historyContent(content: ConversationMessage['content']) {
+  if (Array.isArray(content)) return content.map(historyResult);
+  return content && typeof content === 'object' && 'tool_call_id' in content ? historyResult(content) : content;
+}
+
 function now() { return new Date().toISOString(); }
 
 export class ModelRouter {
@@ -34,6 +52,8 @@ export class ModelRouter {
   get profile() { return this.provider.profile; }
   get label() { return modelLabel(this.profile); }
   private get providerId() { return providerIdentity(this.profile); }
+  get talksIdentity() { return this.native ? this.server.talksIdentity : undefined; }
+  get defaultSource() { return this.native ? this.server.defaultSource : undefined; }
   get native() { return this.provider instanceof NaparnikProvider; }
   get signal() { return this.parent ?? this.lifetime.signal; }
 
@@ -112,7 +132,9 @@ export class ModelRouter {
     const items: ConversationSummary[] = local.map(preview);
     if (this.native && !localOnly) {
       try {
-        const result = await this.server.listConversations(limit, offset, signal);
+        const result = this.defaultSource === 'chat_api'
+          ? { conversations: await this.server.listChatApiConversations(limit, offset, signal) }
+          : await this.server.listConversations(limit, offset, signal);
         signal.throwIfAborted();
         const hidden = new Set(local.flatMap(t => [t.uuid, t.remote?.id]));
         items.push(...result.conversations.filter(c => !hidden.has(c.uuid)));
@@ -137,14 +159,15 @@ export class ModelRouter {
     const existing = await this.store.get(uuid);
     signal.throwIfAborted();
     if (existing?.local) return existing;
-    const data = await this.server.getConversation(uuid, signal, source);
+    const data = await this.server.getConversation(uuid, signal, source ?? existing?.remote?.source);
     signal.throwIfAborted();
     const messages = activeMessages(data).map(m => ({
-      ...m, providerId: this.providerId, modelLabel: m.role === 'assistant' ? this.label : undefined,
+      ...m, ...(data.source === 'chat_api' && m.role === 'tool' && { content: historyContent(m.content) }),
+      providerId: this.providerId, modelLabel: m.role === 'assistant' ? this.label : undefined,
     }));
     const t: Thread = {
       uuid, messages, title: data.title, create_time: data.create_time, last_activity: now(),
-      local: false, source: data.source,
+      local: false, source: data.source, details: data.details, context_tokens: data.context_tokens,
       remote: { id: uuid, baseUrl: this.profile.baseUrl, source: data.source!,
         tip: messages.at(-1)?.uuid ?? null, synced: messages.length },
     };
@@ -166,7 +189,7 @@ export class ModelRouter {
         return this.store.save(thread);
       }
     } else {
-      await this.server.deleteConversation(id, signal, source);
+      await this.server.deleteConversation(id, signal, source ?? thread?.remote?.source);
     }
     signal.throwIfAborted();
     this.tools.delete(id);
@@ -177,7 +200,7 @@ export class ModelRouter {
     const signal = this.scoped(cancel);
     const t = await this.store.get(id);
     signal.throwIfAborted();
-    if (!t?.local) await this.server.updateTitle(id, title, signal, source);
+    if (!t?.local) await this.server.updateTitle(id, title, signal, source ?? t?.remote?.source);
     signal.throwIfAborted();
     if (t) {
       t.title = title;
@@ -263,11 +286,16 @@ export class ModelRouter {
     }
   }
 
+  uploadTalksAttachment(name: string, file: Blob, cancel?: AbortSignal) {
+    return this.server.uploadTalksAttachment(name, file, this.scoped(cancel));
+  }
+
   async rememberResults(id: string, content: ToolContent[]) {
     const store = this.store;
     const t = await store.get(id);
     if (!t || !content.length) return;
-    t.messages.push({ uuid: randomUUID(), role: 'tool', content, parent_uuid: t.messages.at(-1)?.uuid ?? null });
+    t.messages.push({ uuid: randomUUID(), role: 'tool', content: t.remote?.source === 'chat_api' ? content.map(historyResult) : content,
+      parent_uuid: t.messages.at(-1)?.uuid ?? null });
     t.last_activity = now();
     await store.save(t);
   }
@@ -287,9 +315,15 @@ export class ModelRouter {
       content: req.content ?? '', displayText: req.displayText, providerId: this.providerId,
     };
     const remote = this.native ? t.remote : undefined;
+    if (remote?.source === 'chat_api' && !isUser) pending.content = historyContent(pending.content);
     const request = remote ? {
       ...req, parent_uuid: req.regenerate ? req.parent_uuid : remote.tip,
-      content: isUser && !req.regenerate
+      ...(remote.source === 'chat_api' && !t.local && isUser && !req.regenerate && {
+        previousParents: t.messages.slice(0, remote.synced - 1).reverse()
+          .filter(m => m.role === 'assistant' && !!m.uuid && m.uuid !== remote.tip)
+          .map(m => m.uuid).slice(0, 5),
+      }),
+      content: isUser && !req.regenerate && (remote.source !== 'chat_api' || t.local)
         ? continuation(contextFrom(t, remote.synced), String(req.content ?? '')) : req.content,
     } : { ...req, history: contextFrom(t), tools: this.profile.tools ? this.tools.get(id) : undefined };
     let appended = !!req.regenerate;
@@ -313,6 +347,10 @@ export class ModelRouter {
     for await (const event of provider.streamMessage(remote?.id ?? id, request, signal, remote?.source)) {
       signal.throwIfAborted();
       if (event.type === 'echo' || event.type === 'assistant_final' || event.type === 'tool_result') {
+        if (remote?.source === 'chat_api' && event.type === 'echo' && event.role === pending.role) {
+          pending.uuid = event.uuid;
+          pending.parent_uuid = event.parentUuid;
+        }
         append(event.type === 'echo' ? event.uuid : undefined);
         if (event.type === 'assistant_final') {
           if (req.regenerate) {
@@ -320,12 +358,24 @@ export class ModelRouter {
             if (index >= 0) t.messages.splice(index + 1);
           }
           t.messages.push({
-            uuid: event.uuid, parent_uuid: t.messages.at(-1)?.uuid ?? null, role: 'assistant',
+            uuid: event.uuid, parent_uuid: (remote?.source === 'chat_api' ? event.parentUuid : null) ??
+              t.messages.at(-1)?.uuid ?? null, role: 'assistant',
             providerId: this.providerId, modelLabel: label,
             content: { content: event.content, reasoning_content: event.reasoningContent, tool_calls: event.toolCalls },
           });
         } else if (event.type === 'tool_result') {
-          t.messages.push({ uuid: event.uuid, parent_uuid: event.parentUuid, role: 'tool', content: event.toolContent });
+          // talks may echo the members of a submitted batch as separate messages.
+          // Keep unsent/unacknowledged results for recovery, but never store a result twice.
+          if (remote?.source === 'chat_api' && pending.role === 'tool' && Array.isArray(pending.content)) {
+            const index = t.messages.indexOf(pending);
+            const rest = pending.content.filter(item => item.tool_call_id !== event.toolContent.tool_call_id);
+            if (index >= 0 && rest.length !== pending.content.length) {
+              if (rest.length) pending.content = rest;
+              else t.messages.splice(index, 1);
+            }
+          }
+          t.messages.push({ uuid: event.uuid, parent_uuid: event.parentUuid, role: 'tool',
+            content: remote?.source === 'chat_api' ? historyResult(event.toolContent) : event.toolContent });
         }
         if (remote && event.uuid) {
           remote.tip = event.uuid;

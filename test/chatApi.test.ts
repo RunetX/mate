@@ -180,6 +180,7 @@ describe('NaparnikClient chat_api/v1 & auto mode', () => {
       role: 'user',
       content: {
         content: { instruction: 'Проверь модуль' },
+        send_method: 'text', plan_view: 'chat', auto_memory_enabled: true,
         tools: [{ name: 'read_file', description: 'Read file', parameters: {} }],
       },
     });

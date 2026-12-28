@@ -7,6 +7,7 @@ const DEFAULT_MAX_FIELD_LENGTH = 2000;
 
 export interface NavigationEntry {
   path: string;
+  absolutePath?: string;
   line: number; // 1-based
   column: number; // 1-based
   timestamp: number;
@@ -53,14 +54,14 @@ export class NavigationHistoryTracker implements vscode.Disposable {
     const last = this.entries[this.entries.length - 1];
 
     // Deduplicate minor cursor movements within 5 lines in the same file
-    if (last && last.path === relPath && Math.abs(last.line - line) <= 5) {
+    if (last && last.absolutePath === editor.document.uri.fsPath && Math.abs(last.line - line) <= 5) {
       last.line = line;
       last.column = column;
       last.timestamp = Date.now();
       return;
     }
 
-    this.entries.push({ path: relPath, line, column, timestamp: Date.now() });
+    this.entries.push({ path: relPath, absolutePath: editor.document.uri.fsPath, line, column, timestamp: Date.now() });
     if (this.entries.length > MAX_NAV_ENTRIES) {
       this.entries.shift();
     }

@@ -1,0 +1,55 @@
+[
+  {
+    "name": "SearchText",
+    "description": "Searches for text in files line by line.\n\nUsage:\n- Arguments must be a single JSON object.\n- Provide a search pattern in `search_query`. By default it is a Java regular expression, as in grep and rg: escape `.`, `(`, `[`, `|` and other special characters to match them literally (\"Найти\\(\"), and an invalid expression is reported as an error. The expression is applied to one line at a time, so `^` and `$` anchor to a line and a match never spans a line break (there is no multi-line or DOTALL mode). Set `regex` to false for a plain text pattern with only the wildcards \"*\" and \"?\" (everything else literal). Matching is case-sensitive by default; set `case_sensitive` to false for case-insensitive matching, which is Unicode-aware.\n- To find any of several words in one call, separate them with `|`: {\"search_query\": \"ПриСозданииНаСервере|ПриОткрытии|ПередЗаписью\"}. With `regex` false `|` is an ordinary character.\n- `output_mode` chooses what a result is: \"content\" (default) - each matching line; \"files_with_matches\" - each file with a match, once, with no line text (cheapest way to find which files mention something); \"count\" - each matching file with `count` of its matching lines, and `total_matches` over all of them. In the file modes `total_results`, `first_index` and `max_count` count files.\n- Optionally use `file_path_patterns` to filter by file types (e.g., [\"*.bsl\", \"*.mdo\"] or directory patterns like \"src/**/*.bsl\"). Same glob syntax as `Glob`: a pattern without \"/\" matches the name at any depth; a pattern with \"/\" is anchored to the root and needs \"**\" to span multiple directories (e.g. \"config/Configuration.xml\" only matches at the root, use \"**/config/Configuration.xml\" to match at any depth). Common 1C filters: [\"**/CommonModules/**/*.bsl\"], [\"**/Documents/**/*.bsl\"], [\"**/AccumulationRegisters/**/*.bsl\"], or by extension: [\"*.bsl\"], [\"*.mdo\"], [\"*.form\"].\n- Without `first_index` the search returns the first `max_count` matches it finds, in no fixed order - the fastest answer, and usually enough. Pass `first_index` (0 for the first page) together with `max_count` to page through matches in stable file order. The search stops as soon as it has enough matches for the requested page, so when `truncate_desc` is set `total_results` is only a lower bound. Ask for a wider page instead of paginating when you need many matches. At most the first 3000 matches are available for pagination.\n- Build output, caches and binary files (`bin`, `build`, `target`, `node_modules`, `.git`, dot-files, images, archives, 1C binaries such as `.cf`/`.epf`/`.dt`) are never searched.\n- Searches all open projects by default.\n- A file open in an editor with unsaved changes is searched in the editor's current text, the same text `Read` returns; its results carry `unsaved: true`.\n- Optionally set `path` to an absolute directory or file path to restrict the search to that location. Paths inside open projects are searched through the workspace; paths outside open projects use direct file-system search. Both `/` and `\\` are accepted as path segment separators.\n\nRelated tools:\n- Open/edit results: `Read`, `Edit`.\n\nExample:\n  Q: {\n  \"search_query\": \"Test.*Service\",\n  \"path\": \"C:\\\\workspace\\\\projects\\\\core-api\",\n  \"file_path_patterns\": [\"src/**/*.bsl\", \"*.mdo\", \"**/config/Configuration.xml\"],\n  \"case_sensitive\": true,\n  \"regex\": true,\n  \"first_index\": 0,\n  \"max_count\": 100\n}\n  A: {\n  \"results\": [\n    {\n      \"project_name\": \"core-api\",\n      \"path\": \"C:\\\\workspace\\\\projects\\\\core-api\\\\src\\\\services\\\\TestUserService.bsl\",\n      \"offset\": 243,\n      \"length\": 16,\n      \"line_offset\": 15,\n      \"line_length\": 16,\n      \"line_number\": 12,\n      \"line_content\": \"function TestUserService()\"\n    }\n  ],\n  \"total_results\": 101,\n  \"truncate_desc\": \"Result TRUNCATED: use first_index and max_count to retrieve more results.\"\n}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "max_count": {
+          "type": "integer",
+          "description": "Maximum number of elements to return. The search only scans until this many matches are found, so a small value is much faster. Use for pagination with first_index. Default: 100"
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute directory or file path that restricts the search to that location. Both `/` and `\\` are accepted as path segment separators. If omitted, searches all open projects."
+        },
+        "regex": {
+          "type": "boolean",
+          "description": "Treat `search_query` as a Java regular expression (default) or, when false, as a text pattern with the wildcards * and ?. The expression is matched against one line at a time. Default: true"
+        },
+        "case_sensitive": {
+          "type": "boolean",
+          "description": "Whether matching is case-sensitive. Default: true"
+        },
+        "output_mode": {
+          "type": "string",
+          "description": "\"content\" (matching lines, default), \"files_with_matches\" (matching files only) or \"count\" (matching files with the number of matching lines)."
+        },
+        "first_index": {
+          "type": "integer",
+          "description": "Index of first element to return (0-based), for pagination with max_count. Omit it for the fastest answer: the search returns the first max_count matches it finds, in no fixed order. Pass it (0 for the first page) to get matches in stable file order, so that the next page continues this one; that is slower on a large project."
+        },
+        "search_query": {
+          "type": "string",
+          "description": "Pattern to search for: a Java regular expression by default (`a|b` for alternatives, escape special characters to match them literally); a text pattern with the wildcards * and ? when `regex` is false."
+        },
+        "file_path_patterns": {
+          "type": "array",
+          "description": "File path patterns (e.g., [\"*.bsl\", \"*.mdo\", \"src/**/*.bsl\"]). Both `/` and `\\` are accepted as path segment separators. A pattern without a separator matches at any depth; a pattern with a separator is anchored to the root unless it contains `**`. If not specified, searches all files."
+        }
+      },
+      "required": [
+        "search_query"
+      ]
+    }
+  },
+  {
+    "name": "GetProjects",
+    "description": "Lists projects in the workspace with key metadata and editor context.\n\nUsage:\n- Arguments must be a single JSON object.\n- Use this tool to choose a target project or infer scope from open files.\n- `is_current` identifies the project resolved from the active editor or selection; if the workspace has only one accessible project, that project is current.\n- `session_id` is requested and returned only for the current project.\n- `read_only` = true means the 1C configuration is on full vendor support (objectBelonging = Adopted): the project must NOT be modified (no Write/Edit/Delete, no JShell mutations) until the user enables editing (switches the configuration back to Native).\n- `available_platform_versions` lists 1C platform versions supported by this EDT installation, sorted ascending (the last one is the newest). When creating a new configuration project, use the latest version by default; if the user did not specify a version and alternatives exist, offer the choice to the user first.\n\nResponse includes:\n- Project name and absolute path\n- Description from .project <comment>\n- Status flags (exists, open, is_current)\n- Build commands and project natures\n- Additional provider details (e.g., 1C project info)\n\nRelated tools:\n- Project issues/markers: `GetMarkers`.\n- Locate files: `Glob`.\n- File history: `LocalHistory`, `LocalChanges`.\n- Navigation history: `NavigationHistory`.\n\nExample output:\n[\n  {\n    \"name\": \"Warehouse\",\n    \"uuid\": \"0a1845cd-0c6a-46e9-94aa-fa34021e74ff\",\n    \"path\": \"D:\\\\Projects\\\\EDT_Plugin\\\\Warehouse\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"A:dd933ffc-a55d-4fef-b6bf-37d66e184209\",\n    \"comment\": \"Sample project\",\n    \"build_commands\": [\n      \"org.eclipse.xtext.ui.shared.xtextBuilder\"\n    ],\n    \"natures\": [\n      \"org.eclipse.xtext.ui.shared.xtextNature\",\n      \"com._1c.g5.v8.dt.core.V8ConfigurationNature\"\n    ],\n    \"details\": {\n      \"1C project details\": {\n        \"name\": \"Warehouse\",\n        \"type\": \"Configuration\",\n        \"script_language\": \"English\",\n        \"version\": \"1.1.3\",\n        \"platform_version\": \"8.3.24\",\n        \"available_platform_versions\": [\"8.3.22\", \"8.3.23\", \"8.3.24\"],\n        \"vendor\": \"Abc Inc\",\n        \"compatibility\": \"8.3.24\",\n        \"comment\": \"Sample configuration\",\n        \"brief_information\": {\n          \"en\": \"Warehouse operations and stock accounting\"\n        }\n      }\n    }\n  }\n]",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  }
+]

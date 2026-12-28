@@ -1,6 +1,7 @@
 .vscode/**
 .vscode-test/**
 .github/**
+AGENTS.md
 builds/**
 dist/bin/**
 out/**

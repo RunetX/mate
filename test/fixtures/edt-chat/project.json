@@ -1,0 +1,138 @@
+[
+  {
+    "url": "https://example.test/chat_api/v1/conversations/",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "skill_name": "custom",
+      "ui_language": "russian",
+      "programming_language": "",
+      "is_chat": true,
+      "user_instruct": {
+        "common_rules": null,
+        "workspace_rules": null,
+        "projects_rules": {}
+      },
+      "title_mode": "smart"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+    "method": "GET",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": null,
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "Что было сделано в рамках задачи NPL-754?"
+        },
+        "tools": "<tools>",
+        "mode": "build",
+        "send_method": "text",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/title",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json"
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "a1",
+      "role": "tool",
+      "content": [
+        {
+          "tool_call_id": "call1",
+          "status": "ok",
+          "content": "[{\"name\":\"Demo\"}]"
+        },
+        {
+          "tool_call_id": "call2",
+          "status": "ok",
+          "content": "{\"total_results\":1,\"results\":[{\"line_content\":\"// NPL-754 контроль\"}]}"
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "a2",
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "Мне нужна информация на основе исходников конфигурации в данном каталоге"
+        },
+        "tools": "<tools>",
+        "mode": "build",
+        "send_method": "text",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  },
+  {
+    "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+    "method": "POST",
+    "headers": {
+      "Authorization": "TEST-ONLY",
+      "Session-Id": "S:test",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "parent_uuid": "a3",
+      "role": "user",
+      "content": {
+        "content": {
+          "instruction": "А сейчас?"
+        },
+        "tools": "<tools>",
+        "mode": "build",
+        "send_method": "text",
+        "plan_view": "chat",
+        "auto_memory_enabled": true
+      }
+    }
+  }
+]

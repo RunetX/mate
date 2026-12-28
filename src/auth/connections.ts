@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { OpenAICompatibleProvider } from '../api/openai';
 import { Connection, LlmProvider, NaparnikProvider, naparnikConnection, normalizeUrl } from '../api/provider';
 import { getConfig } from '../config';
+import { componentPath, selectedWorkspace } from '../project/active';
 import { TokenManager } from './tokenManager';
 
 const PROFILES = 'kent.connections';
@@ -11,6 +12,14 @@ const SELECTED = 'kent.selectedConnection';
 export function providerFor(p: Connection, tokens: TokenManager, candidate?: string): LlmProvider {
   const getToken = () => candidate ? Promise.resolve(candidate) : tokens.getToken(p);
   return p.kind === 'naparnik' ? new NaparnikProvider(p, {
+    getProject: () => {
+      if (!vscode.workspace.isTrusted) return undefined;
+      const folders = vscode.workspace.workspaceFolders;
+      const root = selectedWorkspace(folders);
+      const folder = folders?.find(f => f.uri.scheme === 'file' && f.uri.fsPath === root);
+      if (!root || !folder) return undefined;
+      return { root, name: folder.name, component: componentPath(root) };
+    },
     getToken, getApiMode: () => getConfig().apiMode, getUiLanguage: () => getConfig().uiLanguage,
   }) : new OpenAICompatibleProvider(p, getToken);
 }

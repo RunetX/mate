@@ -145,6 +145,10 @@ function buildShell(): void {
             <span class="attach-menu-title">Ошибки редактора</span>
             <span class="attach-menu-hint">Панель «Проблемы»</span>
           </button>
+          <button type="button" class="attach-menu-item hidden" id="btn-upload-talks">
+            <span class="attach-menu-title">Загрузить вложение в Напарник</span>
+            <span class="attach-menu-hint">Файл проекта</span>
+          </button>
           <button type="button" class="attach-menu-item" id="btn-at-file">
             <span class="attach-menu-title">Выбрать файл проекта</span>
             <span class="attach-menu-hint">@</span>
@@ -245,6 +249,12 @@ function buildShell(): void {
       renderAttachMenu();
       post({ type: 'requestAttachment', kind });
     });
+  });
+
+  document.getElementById('btn-upload-talks')!.addEventListener('click', () => {
+    attachMenuOpen = false;
+    renderAttachMenu();
+    if (state.talks) post({ type: 'uploadTalksAttachment' });
   });
 
   document.getElementById('btn-at-file')!.addEventListener('click', (e) => {
@@ -432,7 +442,7 @@ function submitPrompt(): void {
   }
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
   const text = textarea.value.trim();
-  if (!text && attachments.length === 0) {
+  if (!text && (state.talks ? !attachments.some(a => a.uuid) : attachments.length === 0)) {
     return;
   }
 
@@ -456,7 +466,7 @@ function submitPrompt(): void {
     return;
   }
 
-  post({ type: 'sendMessage', text, attachments });
+  post({ type: 'sendMessage', text: state.talks ? textarea.value : text, attachments });
   textarea.value = '';
   textarea.style.height = '36px';
   textarea.style.overflowY = 'hidden';
@@ -716,6 +726,7 @@ function renderAttachMenu(): void {
   if (!popup || !btn) {
     return;
   }
+  document.getElementById('btn-upload-talks')?.classList.toggle('hidden', !state.talks);
   popup.classList.toggle('hidden', !attachMenuOpen);
   btn.classList.toggle('active', attachMenuOpen);
 }

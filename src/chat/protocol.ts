@@ -39,6 +39,8 @@ export interface UiAttachment {
   id: string;
   label: string;
   kind: 'file' | 'selection' | 'diagnostics';
+  code?: { path?: string; content: string };
+  uuid?: string;
   content: string;
 }
 
@@ -56,6 +58,7 @@ export interface UiWorkmateRuleSummary {
 export interface ChatStateSnapshot {
   modelLabel: string;
   nativeModel: boolean;
+  talks?: boolean;
   textOnly: boolean;
   localConversation: boolean;
   hasToken: boolean;
@@ -123,6 +126,7 @@ export type WebviewToHostMessage =
   | { type: 'setToolApprovalMode'; mode: ToolApprovalMode }
   | { type: 'setWorkMode'; mode: ChatWorkMode }
   | { type: 'requestAttachment'; kind: 'file' | 'selection' | 'diagnostics' }
+  | { type: 'uploadTalksAttachment' }
   | { type: 'attachWorkspaceFile'; path: string }
   | { type: 'searchWorkspaceFiles'; query: string }
   | { type: 'openFileLink'; path: string; line?: number; endLine?: number }

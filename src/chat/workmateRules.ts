@@ -1,3 +1,5 @@
+import type { TalksRule, TalksRules } from '../api/types';
+import { safe } from '../project/model';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -46,7 +48,13 @@ export function getDefaultWorkspaceRulesPath(workspaceRoot: string): string {
 export async function loadWorkmateRules(
   workspaceRoot?: string,
   homeDir = os.homedir(),
+  scoped = false,
 ): Promise<LoadedWorkmateRules> {
+  const read = async (root: string, file: string) => {
+    if (!scoped) return readIfNonEmpty(file);
+    const filePath = await safe(root, path.relative(root, file)).catch(() => undefined);
+    return filePath && readIfNonEmpty(filePath);
+  };
   const files: WorkmateRuleFile[] = [];
 
   const globalCandidates = [
@@ -55,7 +63,7 @@ export async function loadWorkmateRules(
     path.join(homeDir, '.1c-workmate', 'WORKMATE.md'),
   ];
   for (const candidate of globalCandidates) {
-    const content = await readIfNonEmpty(candidate);
+    const content = await read(homeDir, candidate);
     if (content) {
       files.push({ scope: 'global', path: candidate, content });
       break;
@@ -69,7 +77,7 @@ export async function loadWorkmateRules(
       path.join(workspaceRoot, '.naparnik', 'WORKMATE.md'),
     ];
     for (const candidate of wsCandidates) {
-      const content = await readIfNonEmpty(candidate);
+      const content = await read(workspaceRoot, candidate);
       if (content) {
         files.push({ scope: 'workspace', path: candidate, content });
       }
@@ -94,4 +102,40 @@ export async function loadWorkmateRules(
   ].join('\n');
 
   return { files, combinedPromptBlock };
+}
+
+function rule(file: TalksRule | undefined): TalksRule | null {
+  if (!file?.content) return null;
+  const value = file.content.trim();
+  const header = value.startsWith('# Правила работы с 1С:Напарником') ||
+    value.startsWith('# Workflow Tips for 1C:Workmate');
+  return { path: file.path, content: header ? value.split('\n').slice(1).join('\n').trim() : value };
+}
+
+async function edtRule(root?: string): Promise<TalksRule | undefined> {
+  if (!root) return;
+  const file = await safe(root, '.workmate/WORKMATE.md').catch(() => undefined);
+  if (!file) return;
+  const content = await readIfNonEmpty(file);
+  return content ? { path: file, content } : undefined;
+}
+
+/** VS Code has a single root for a folder; a selected component may provide a distinct project. */
+export async function talksRules(loaded: LoadedWorkmateRules, root?: string, project?: string,
+  projectName?: string, home = os.homedir()): Promise<TalksRules> {
+  const common = await edtRule(home) ?? loaded.files.find(f => f.scope === 'global');
+  const files = loaded.files.filter(f => f.scope === 'workspace');
+  const workspace = await edtRule(root) ?? files[0];
+  const component = root && project && project !== root
+    ? await safe(root, path.relative(root, project)).catch(() => undefined) : undefined;
+  const projectFile = await edtRule(component);
+  const additions = files.filter(f => f !== workspace);
+  const local = rule(projectFile ?? (additions.length ? {
+    path: additions[0].path, content: additions.map(f => f.content).join('\n\n'),
+  } : undefined));
+  const name = projectName || (project && path.basename(project)) || (root && path.basename(root));
+  return {
+    common_rules: rule(common), workspace_rules: rule(workspace),
+    projects_rules: name && local ? { [name]: local } : {},
+  };
 }

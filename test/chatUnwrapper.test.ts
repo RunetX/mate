@@ -29,6 +29,7 @@ const workspace = vi.hoisted(() => ({
   getConfiguration: () => ({ get: (_name: string, fallback: unknown) => fallback, update: vi.fn() }),
 }));
 vi.mock('vscode', () => ({
+  commands: {},
   workspace,
   ConfigurationTarget: { Global: 1 },
   Uri: { file: (fsPath: string) => ({ fsPath, scheme: 'file' }) },
@@ -36,6 +37,7 @@ vi.mock('vscode', () => ({
 }));
 
 it.each([
+  ['unknown-in-talks', 0, 'rejected'],
   ['approve', 1, 'ok'],
   ['deny', 1, 'rejected'],
   ['plan', 0, 'rejected'],
@@ -57,7 +59,9 @@ it.each([
     const results: ToolContent[] = [];
     const client = {
       native: true, label: 'Напарник', profile: { tools: true }, signal: new AbortController().signal,
-      createConversation: async () => ({ uuid: 'chat', source: 'chat_api' }),
+      // cf_new_epf belongs to Kent's native catalog. EDT must reject undeclared calls.
+      createConversation: async () => ({ uuid: 'chat',
+        source: mode === 'unknown-in-talks' || mode === 'restricted-skill' ? 'chat_api' : 'public_v1' }),
       listConversations: async () => [],
       generateTitle: async () => ({ title: 'Тест' }),
       getContextTokens: async () => null,

@@ -14,7 +14,17 @@ export type ToolStatus =
   | 'timeout'
   | 'ignored';
 
+export interface TalksRule { path: string; content: string }
+export interface TalksRules {
+  common_rules: TalksRule | null;
+  workspace_rules: TalksRule | null;
+  projects_rules: Record<string, TalksRule>;
+}
+
 export interface CreateConversationRequest {
+  user_instruct?: TalksRules;
+  title_mode?: 'smart' | 'always' | 'manual';
+  parent_uuid?: string;
   ui_language?: UiLanguage;
   programming_language?: string;
   script_language?: ScriptLanguage;
@@ -75,6 +85,10 @@ export interface ToolCallDelta {
 }
 
 export interface ToolContent {
+  name?: string;
+  role?: 'tool';
+  durationMs?: number;
+  plain_content?: string;
   content?: string | null;
   structured_content?: Record<string, unknown>;
   details?: Record<string, unknown>;
@@ -144,16 +158,35 @@ export interface ConversationDetails {
   skill_name?: string;
   title?: string | null;
   current_branch_uuid?: string | null;
+  context_tokens?: ContextTokensResponse;
   details?: {
     ui_language?: string;
     script_language?: string;
     programming_language?: string;
+    title_mode?: 'manual' | 'smart' | 'always';
+    plan_file_path?: string;
+    plan_file_exists?: boolean;
   };
   messages: ConversationMessage[];
   source?: ConversationSource;
 }
 
-export interface SendMessageRequest {
+export interface TalksUserFields {
+  code?: ChatApiCodeAttachment[];
+  attachments?: { uuid: string }[];
+  send_method?: 'command' | 'text' | 'voice';
+  command_name?: string;
+  command_args?: string;
+  plan_file_path?: string;
+  plan_file_exists?: boolean;
+  plan_view?: string;
+  auto_memory_enabled?: boolean;
+}
+
+export interface SendMessageRequest extends TalksUserFields {
+  /** Confirmed server anchors in this branch, for talks 404 recovery only. */
+  previousParents?: string[];
+  user_content?: TalksUserFields & { content: string; tools?: ClientTool[]; mode?: ChatWorkMode };
   parent_uuid: string | null;
   /** Text for the timeline, excluding injected rules and attachment bodies. */
   displayText?: string;
@@ -168,6 +201,9 @@ export interface SendMessageRequest {
 }
 
 export interface SseRawPacket {
+  details?: { finish_reason?: string; max_context_length?: number };
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  interrupted?: boolean;
   uuid?: string;
   parent_uuid?: string | null;
   role?: MessageRole | null;

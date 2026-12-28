@@ -1,0 +1,20 @@
+[
+  [
+    {"uuid":"user1","parent_uuid":null,"role":"user","finished":true},
+    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"tool_calls":[{"index":0,"id":"call1","function":{"name":"GetProjects","arguments":"{}"}},{"index":1,"id":"call2","function":{"name":"SearchText","arguments":"{\"search_"}}]}},
+    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"tool_calls":[{"id":"call2","function":{"name":"SearchText","arguments":"query\":\"NPL-754\"}"}}]}},
+    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":true,"content":{"content":null}}
+  ],
+  [
+    {"uuid":"result1","parent_uuid":"a1","role":"tool","finished":true,"content":null},
+    {"uuid":"a2","parent_uuid":"result1","role":"assistant","finished":true,"content":{"content":"Поиск завершён.","tool_calls":null}}
+  ],
+  [
+    {"uuid":"user2","parent_uuid":"a2","role":"user","finished":true},
+    {"uuid":"a3","parent_uuid":"user2","role":"assistant","finished":true,"content":{"content":"Проверил.","tool_calls":[]}}
+  ],
+  [
+    {"uuid":"user3","parent_uuid":"a3","role":"user","finished":true},
+    {"uuid":"a4","parent_uuid":"user3","role":"assistant","finished":true,"content":{"content":"Готово."}}
+  ]
+]

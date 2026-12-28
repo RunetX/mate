@@ -5,7 +5,7 @@ import { DiffPreviewManager } from '../editor/diffPreview';
 import { replaceContent } from './contentReplacer';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from './fileTracker';
 import { resolveWorkspacePath } from './pathSafety';
-import { RegisteredTool, ToolExecutionMeta } from './registry';
+import { RegisteredTool, ToolExecutionContext, ToolExecutionMeta } from './registry';
 
 export interface EditToolsDeps {
   diffPreview: DiffPreviewManager;
@@ -21,6 +21,7 @@ async function applyFullFileWrite(
   proposedContent: string,
   description: string,
   autoApprove = false,
+  validate?: ToolExecutionContext['validateWrite'],
 ): Promise<{ status: 'ok' | 'rejected' | 'error'; content: string; meta?: ToolExecutionMeta }> {
   const fullPath = resolveWorkspacePath(workspaceRoot, relPath);
   deps.readOnlyGuard.assertWritable(workspaceRoot, fullPath);
@@ -72,8 +73,12 @@ async function applyFullFileWrite(
     }
   }
 
+  if (validate) {
+    deps.readOnlyGuard.assertWritable(workspaceRoot, fullPath);
+    await validate(fullPath, fileExists ? originalContent : undefined);
+  }
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
-  await fs.writeFile(fullPath, proposedContent, 'utf8');
+  await fs.writeFile(fullPath, proposedContent, validate && !fileExists ? { flag: 'wx' } : 'utf8');
 
   const rbEntry = deps.rollbackStack.push({
     fullPath,
@@ -198,6 +203,10 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
         }
       }
 
+      if (ctx.validateWrite) {
+        deps.readOnlyGuard.assertWritable(ctx.workspaceRoot, fullPath);
+        await ctx.validateWrite(fullPath, originalContent);
+      }
       await fs.writeFile(fullPath, replaceResult.newContent, 'utf8');
       const rbEntry = deps.rollbackStack.push({
         fullPath,
@@ -275,6 +284,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
         proposedContent,
         description,
         Boolean(ctx.autoApprove),
+        ctx.validateWrite,
       );
     },
   };
@@ -351,6 +361,10 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
         }
       }
 
+      if (ctx.validateWrite) {
+        deps.readOnlyGuard.assertWritable(ctx.workspaceRoot, fullPath);
+        await ctx.validateWrite(fullPath, previousContent);
+      }
       await fs.unlink(fullPath);
       const rbEntry = deps.rollbackStack.push({
         fullPath,
@@ -420,6 +434,7 @@ export function createEditTools(deps: EditToolsDeps): RegisteredTool[] {
         proposedContent,
         description,
         Boolean(ctx.autoApprove),
+        ctx.validateWrite,
       );
     },
   };

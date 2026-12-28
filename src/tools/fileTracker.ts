@@ -92,6 +92,7 @@ export interface RollbackEntry {
   newContent?: string;
   appliedAt: number;
   rolledBack?: boolean;
+  validateRollback?: () => Promise<void>;
 }
 
 /**
@@ -150,6 +151,7 @@ export class EditRollbackStack {
     tracker?: FileModificationTracker,
   ): Promise<{ ok: boolean; entry: RollbackEntry; message: string }> {
     try {
+      await entry.validateRollback?.();
       if (!entry.existedBefore) {
         try {
           await fs.unlink(entry.fullPath);

@@ -120,7 +120,10 @@ export function activate(context: vscode.ExtensionContext): void {
     refreshBudgetSoon,
     {
       rollbackStack,
+      readOnlyGuard,
       fileTracker,
+      navTracker,
+      aiMarkers,
       skillRegistry,
     },
   );

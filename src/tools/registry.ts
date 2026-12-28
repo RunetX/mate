@@ -5,6 +5,8 @@ export interface ToolExecutionContext {
   signal?: AbortSignal;
   /** When true, self-confirming tools apply changes directly without modal/diff confirmation prompts (rollback stack is still recorded). */
   autoApprove?: boolean;
+  /** Recheck the resolved target immediately before committing a reviewed change. */
+  validateWrite?: (file: string, expected?: string) => Promise<void>;
 }
 
 export interface ToolExecutionMeta {

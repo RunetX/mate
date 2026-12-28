@@ -1,10 +1,12 @@
-import { selectedWorkspace } from '../project/active';
+import { componentPath, selectedWorkspace } from '../project/active';
 import * as vscode from 'vscode';
 import { ModelRouter } from '../api/modelRouter';
 import { ToolCall, ToolContent } from '../api/types';
 import { ChatController } from '../chat/chatController';
 import { ChatViewProvider } from '../chat/chatViewProvider';
 import { getConfig } from '../config';
+import { loadWorkmateRules, talksRules } from '../chat/workmateRules';
+import { edtRegistry, edtResult } from '../tools/edtTools';
 import { ToolRegistry } from '../tools/registry';
 import { looksLikeRawToolJson, SkillDefinition, stripCompletionMarker } from './skillParser';
 import { renderSkillPrompt } from './skillRenderer';
@@ -42,6 +44,8 @@ export class SkillRunner {
     selection.throwIfAborted();
     await this.deps.chatController.sendSkillPrompt({
       prompt: rendered.prompt,
+      commandName: '/' + skill.name,
+      commandArgs: vars.user_text ?? '',
       displayLabel: displayLabel ?? `Навык: ${skill.name}`,
       allowedTools: skill.allowedTools,
       startFresh: true,
@@ -69,8 +73,14 @@ export class SkillRunner {
     );
 
     signal.throwIfAborted();
+    const talks = client.defaultSource === 'chat_api';
+    const root = talks && !vscode.workspace.isTrusted ? undefined : workspaceRoot;
     const created = await client.createConversation(
-      {
+      talks ? {
+        ui_language: cfg.uiLanguage,
+        user_instruct: await talksRules(await loadWorkmateRules(root, undefined, true),
+          root, root && componentPath(root), vscode.workspace.workspaceFolders?.find(f => f.uri.fsPath === root)?.name),
+      } : {
         ui_language: cfg.uiLanguage,
         programming_language: cfg.programmingLanguage,
         script_language: cfg.scriptLanguage,
@@ -79,9 +89,13 @@ export class SkillRunner {
       signal,
     );
 
-    const allowedSet = skill.allowedTools ? new Set(skill.allowedTools) : undefined;
-    const rawTools = cfg.enableTools && client.profile.tools
-      ? this.deps.toolRegistry.getClientToolDefinitions(allowedSet)
+    const allowedSet = skill.allowedTools ? new Set(skill.allowedTools.map(n => n.toLowerCase())) : undefined;
+    const registry = talks ? await edtRegistry(this.deps.toolRegistry, {
+      root, identity: client.talksIdentity, readOnly: () => true,
+    }, allowedSet) : this.deps.toolRegistry;
+    const rawTools = cfg.enableTools && client.profile.tools && (!talks || vscode.workspace.isTrusted)
+      ? registry.getClientToolDefinitions(talks ? undefined : allowedSet)
+        .filter(t => !talks || registry.isReadOnly(t.name) && !registry.isSelfConfirming(t.name))
       : undefined;
     const clientTools = rawTools && rawTools.length > 0 ? rawTools : undefined;
 
@@ -112,6 +126,8 @@ export class SkillRunner {
         parent_uuid: null,
         role: 'user',
         content: rendered.prompt,
+        ...(talks && { mode: 'build' as const, send_method: 'command' as const,
+          command_name: '/' + skill.name, command_args: vars.user_text ?? '' }),
         tools: clientTools,
       });
 
@@ -121,10 +137,11 @@ export class SkillRunner {
         const toolResults: ToolContent[] = [];
 
         for (const call of pendingToolCalls) {
-          const isAllowed =
+          const isAllowed = talks ?
+            clientTools?.some(t => t.name === call.function.name) && root === this.getWorkspaceRoot() && vscode.workspace.isTrusted :
             allowedSet === undefined ||
             [...allowedSet].some((a) => a.toLowerCase() === call.function.name.toLowerCase());
-          const isReadOnly = this.deps.toolRegistry.isCallReadOnly(call);
+          const isReadOnly = registry.isCallReadOnly(call);
 
           if (signal?.aborted || !client.profile.tools || !cfg.enableTools || !isAllowed || !isReadOnly) {
             toolResults.push({
@@ -137,11 +154,13 @@ export class SkillRunner {
             continue;
           }
 
-          const res = await this.deps.toolRegistry.executeToolCall(call, {
+          const started = performance.now();
+          const res = await registry.executeToolCall(call, {
             workspaceRoot,
             signal,
           });
-          toolResults.push(res);
+          toolResults.push(talks ? edtResult(call.function.name, res, Math.floor(performance.now() - started),
+            call.function.arguments, cfg.uiLanguage) : res);
         }
 
         pendingToolCalls = await consumeOnce({
@@ -152,7 +171,7 @@ export class SkillRunner {
       }
 
       // Enforce `reject-tool-like-json` once if the model printed a raw tool JSON instead of final text
-      if (skill.rejectToolLikeJson && looksLikeRawToolJson(finalText) && !signal?.aborted) {
+      if (!talks && skill.rejectToolLikeJson && looksLikeRawToolJson(finalText) && !signal?.aborted) {
         await consumeOnce({
           parent_uuid: lastUuid,
           role: 'user',
@@ -162,7 +181,7 @@ export class SkillRunner {
       }
 
       signal.throwIfAborted();
-      this.deps.onApiActivity?.();
+      if (!talks) this.deps.onApiActivity?.();
       const cleaned = stripCompletionMarker(finalText, skill.completionMarker);
       return cleaned.text;
     } finally {
