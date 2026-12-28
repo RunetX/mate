@@ -101,7 +101,7 @@ export function registerProjects(
       if (s !== service || s.busy) return;
       if (file) touched.add(owner(file));
       else full = true;
-      if (!s.state.checked || s.state.phase === 'checking') full = true;
+      if (!s.state.checked || s.state.phase === 'checking' || s.state.phase === 'error') full = true;
       s.invalidate();
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -124,7 +124,8 @@ export function registerProjects(
     files(s.dir, '**/*', (uri) => {
       const f = within(s.dir, uri.fsPath);
       if (!f || /^(?:\.kent|\.git|\.vscode|node_modules)(?:\/|$)|\.tmp$/i.test(f)) return;
-      if (!f.includes('/') && !/^(?:Configuration\.xml|ParentConfigurations\.bin)$/i.test(f)) return;
+      // A checkout can replace a whole metadata directory with one event for its root.
+      if (!f.includes('/') && path.extname(f) && !/^(?:Configuration\.xml|ParentConfigurations\.bin)$/i.test(f)) return;
       s.sourcesChanged();
       schedule(path.extname(f) ? f : undefined);
     });
@@ -157,7 +158,13 @@ export function registerProjects(
     const doc = (d: vscode.TextDocument) => d.uri.scheme === 'file' && within(s.dir, d.uri.fsPath);
     watchers.push(
       vscode.workspace.onDidChangeTextDocument((e) => {
-        if (doc(e.document)) s.dirtyChanged();
+        const file = doc(e.document);
+        if (!file) return;
+        s.dirtyChanged();
+        if (!e.document.isDirty && e.contentChanges.length) {
+          s.sourcesChanged();
+          schedule(file);
+        }
       }),
       vscode.workspace.onDidOpenTextDocument((d) => {
         if (doc(d) && !s.busy && s.state.phase !== 'checking') schedule();
@@ -284,15 +291,14 @@ export function registerProjects(
     changed();
     await ready;
   }
-  async function setup() {
-    const r = root ?? (await pickRoot());
+  async function openOrSetup(r: string, action: 'select' | 'setup') {
     const p = await openProject(r);
+    checkIdle();
     if (p) {
-      await manage(ctx, r, p, settings(r));
+      if (action === 'setup') await manage(ctx, r, p, settings(r));
       await switchTo(r);
       return;
     }
-    checkIdle();
     ++epoch;
     clear();
     root = r;
@@ -374,10 +380,8 @@ export function registerProjects(
     await switchTo(r);
   }
   const commands: Record<string, (...a: any[]) => Promise<unknown>> = {
-    projectSetup: setup,
-    projectSelect: async () => {
-      await switchTo(await pickRoot());
-    },
+    projectSetup: async () => openOrSetup(root ?? (await pickRoot()), 'setup'),
+    projectSelect: async () => openOrSetup(await pickRoot(), 'select'),
     projectBinding: async () => {
       checkIdle();
       const { root: r, project } = requireService().session;

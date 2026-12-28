@@ -17,6 +17,7 @@ import {
   ConversationSource,
   ConversationSummary,
   NaparnikApiError,
+  SendMessageRequest,
   ToolApprovalMode,
   ToolCall,
   ToolContent,
@@ -35,7 +36,8 @@ import { resolveWorkspacePath } from '../tools/pathSafety';
 import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
 import { isContainer } from '../unwrapper/engine';
 import { privateFile } from '../project/model';
-import { shouldAutoContinue } from './autoContinuePolicy';
+import { beforeEmptyToolCode, shouldAutoContinue } from './autoContinuePolicy';
+import { externalWebUrl } from './links';
 import {
   ChatStateSnapshot,
   HostToWebviewMessage,
@@ -370,6 +372,17 @@ export class ChatController {
       case 'openFileLink':
         await this.openFileLink(msg.path, msg.line, msg.endLine);
         break;
+      case 'openExternalLink': {
+        const url = externalWebUrl(msg.url);
+        if (!url) break;
+        try {
+          if (await vscode.env.openExternal(vscode.Uri.parse(url, true))) break;
+        } catch {
+          // Keep the conversation open even if no browser is available.
+        }
+        this.post({ type: 'toast', level: 'error', message: 'Не удалось открыть ссылку в браузере.' });
+        break;
+      }
       case 'openToolDiff':
         await this.openToolDiff(msg.rollbackId);
         break;
@@ -730,7 +743,7 @@ export class ChatController {
     this.emitState();
 
     try {
-      let pendingToolCalls = await this.consumeStream(
+      await this.runChatTurn(
         this.activeConversationId,
         {
           parent_uuid: parentUuid,
@@ -740,25 +753,7 @@ export class ChatController {
         allowedTools,
       );
 
-      let loopGuard = 0;
-      while (pendingToolCalls.length > 0 && !signal.aborted && loopGuard < 15) {
-        loopGuard += 1;
-        const toolResults = await this.executeToolCalls(pendingToolCalls, signal, allowedTools);
-        if (signal.aborted) {
-          break;
-        }
-        pendingToolCalls = await this.consumeStream(
-          this.activeConversationId,
-          {
-            parent_uuid: this.lastMessageUuid,
-            role: 'tool',
-            content: toolResults,
-          },
-          signal,
-          allowedTools,
-        );
-      }
-
+      signal.throwIfAborted();
       await this.refreshContextTokens();
       this.onTurnCompleted?.();
     } catch (err) {
@@ -1013,77 +1008,12 @@ export class ChatController {
         this.lastMessageUuid = null;
       }
 
-      const rawClientTools = cfg.enableTools && this.client.profile?.tools !== false
-        ? this.toolRegistry.getClientToolDefinitions(options?.allowedTools)
-        : undefined;
-      const clientTools = rawClientTools && rawClientTools.length > 0 ? rawClientTools : undefined;
-
-      const runTurnWithTools = async (
-        initialRequest: Parameters<ModelRouter['streamMessage']>[1],
-      ): Promise<void> => {
-        let pendingToolCalls = await this.consumeStream(
-          this.activeConversationId!,
-          initialRequest,
-          signal,
-          options?.allowedTools,
-        );
-
-        let loopGuard = 0;
-        while (pendingToolCalls.length > 0 && !signal.aborted && loopGuard < 15) {
-          loopGuard += 1;
-          const toolResults = await this.executeToolCalls(pendingToolCalls, signal, options?.allowedTools);
-          if (signal.aborted) {
-            break;
-          }
-          pendingToolCalls = await this.consumeStream(
-            this.activeConversationId!,
-            {
-              parent_uuid: this.lastMessageUuid,
-              role: 'tool',
-              content: toolResults,
-            },
-            signal,
-            options?.allowedTools,
-          );
-        }
-      };
-
-      await runTurnWithTools({
+      await this.runChatTurn(this.activeConversationId, {
         parent_uuid: this.lastMessageUuid,
         role: 'user',
         content: fullPrompt,
         displayText: displayUserText,
-        tools: clientTools,
-        mode: this.workMode,
-      });
-
-      // EDT-style AutoContinuePolicy: automatically continue if the assistant stopped on a lead-in phrase
-      let autoContinues = 0;
-      while (!signal.aborted) {
-        const lastAssistant = this.messages[this.messages.length - 1];
-        if (!lastAssistant || lastAssistant.role !== 'assistant') {
-          break;
-        }
-        const hadTools = Boolean(lastAssistant.toolCalls && lastAssistant.toolCalls.length > 0);
-        if (
-          !shouldAutoContinue(
-            lastAssistant.content,
-            hadTools,
-            autoContinues,
-            cfg.maxAutoContinues,
-          )
-        ) {
-          break;
-        }
-        autoContinues += 1;
-        await runTurnWithTools({
-          parent_uuid: this.lastMessageUuid,
-          role: 'user',
-          content: 'Продолжай выполнение задачи. Если нужен инструмент — вызови его.',
-          tools: clientTools,
-          mode: this.workMode,
-        });
-      }
+      }, signal, options?.allowedTools);
 
       signal.throwIfAborted();
       if (isFirstMessage && this.activeConversationId && !this.activeTitle) {
@@ -1110,13 +1040,73 @@ export class ChatController {
     }
   }
 
-  private async consumeStream(
+  private async runChatTurn(
     conversationUuid: string,
-    request: Parameters<ModelRouter['streamMessage']>[1],
+    initial: SendMessageRequest,
     signal: AbortSignal,
     allowedTools?: ReadonlySet<string>,
-  ): Promise<ToolCall[]> {
-    let pendingToolCalls: ToolCall[] = [];
+  ): Promise<void> {
+    const cfg = getConfig();
+    const definitions = cfg.enableTools && this.client.profile?.tools !== false
+      ? this.toolRegistry.getClientToolDefinitions(allowedTools)
+      : [];
+    const tools = definitions.length ? definitions : undefined;
+    let request = initial.regenerate ? initial : { ...initial, tools, mode: this.workMode };
+    let autoContinues = 0;
+    let toolRounds = 0;
+
+    while (!signal.aborted) {
+      const reply = await this.consumeStream(conversationUuid, request, signal, allowedTools);
+      if (!reply || signal.aborted) return;
+      if (reply.toolCalls?.length) {
+        if (toolRounds >= 15) return;
+        toolRounds += 1;
+        const results = await this.executeToolCalls(reply.toolCalls, signal, allowedTools);
+        request = { parent_uuid: this.lastMessageUuid, role: 'tool', content: results };
+        continue;
+      }
+
+      const emptyBlock = beforeEmptyToolCode(reply.content) !== undefined;
+      const retry = shouldAutoContinue(reply.content, false, autoContinues, cfg.maxAutoContinues);
+      const available = tools && getConfig().enableTools;
+      if (!retry || (emptyBlock && !available)) {
+        if (emptyBlock) {
+          // Retrying the original submission could repeat a write from an earlier tool round.
+          this.lastUserSubmission = null;
+          this.error = 'Модель вернула пустой блок tool_code. ' +
+            (available
+              ? 'Проверьте предыдущие действия и укажите следующий шаг в чате.'
+              : 'В этом запросе инструменты Кента недоступны. Проверьте настройки модели и чата.');
+        }
+        return;
+      }
+
+      autoContinues += 1;
+      toolRounds = 0;
+      request = {
+        parent_uuid: this.lastMessageUuid,
+        role: 'user',
+        content: emptyBlock
+          ? 'В прошлом ответе был пустой блок tool_code. Вызов инструмента не поступил. ' +
+            'Продолжи с первого невыполненного шага в рамках запроса пользователя. ' +
+            'Учитывай результаты предыдущих вызовов и отказы пользователя. ' +
+            'Используй структурированный вызов доступного инструмента (tool_calls) без текстовых тегов. ' +
+            'Если не хватает данных, задай вопрос. Если вызов недоступен, объясни причину остановки.' +
+            (this.getEffectiveToolMode() === 'readonly' ? ' Разрешено только чтение.' : '')
+          : 'Продолжай выполнение задачи. Если нужен инструмент — вызови его.',
+        tools: available ? tools : undefined,
+        mode: this.workMode,
+      };
+    }
+  }
+
+  private async consumeStream(
+    conversationUuid: string,
+    request: SendMessageRequest,
+    signal: AbortSignal,
+    allowedTools?: ReadonlySet<string>,
+  ): Promise<UiMessage | undefined> {
+    let finalReply: UiMessage | undefined;
     const streamingByUuid = new Map<string, UiMessage>();
 
     for await (const event of this.client.streamMessage(
@@ -1210,16 +1200,14 @@ export class ChatController {
             isServerTool: this.client.native && !this.toolRegistry.has(tc.function.name),
             status: 'pending_approval',
           }));
-          pendingToolCalls = event.toolCalls;
-        } else {
-          pendingToolCalls = [];
         }
+        finalReply = msg;
 
         this.emitState();
       }
     }
 
-    return pendingToolCalls;
+    return finalReply;
   }
 
   private async executeToolCalls(

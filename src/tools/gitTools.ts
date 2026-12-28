@@ -206,7 +206,7 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
     definition: {
       name: 'git',
       description:
-        'Выполняет команды git в рабочем пространстве (status, diff, log, blame, show, branch, grep, ls-files и др.). Read-only команды выполняются автоматически, изменяющие требуют подтверждения пользователя.',
+        'Выполняет одну команду Git в рабочем пространстве (status, diff, log, init, remote, add, commit и др.). Перед изменениями проверь состояние репозитория. Дождись результата вызова перед следующим шагом.',
       parameters: {
         type: 'object',
         properties: {
@@ -214,7 +214,7 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
             type: 'array',
             items: { type: 'string' },
             description:
-              'Массив аргументов git без слова "git", например ["diff", "--cached", "--name-status"] или ["log", "-n", "10", "--oneline"]',
+              'Массив аргументов без слова "git". Примеры для проверки, инициализации и просмотра привязок — ["status", "--short"], ["init"], ["remote", "-v"].',
           },
           working_directory: {
             type: 'string',

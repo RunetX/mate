@@ -12,7 +12,8 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource): Promise<
   }
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) {
+    // Review rules are prompt data and must never appear as an executable slash command.
+    if (!entry.isDirectory() || entry.name === 'background-analysis-rules') {
       continue;
     }
     const dirPath = path.join(baseDir, entry.name);

@@ -8,16 +8,16 @@
 
 | Пакет | Когда выбрать |
 | --- | --- |
-| `kent-win32-x64-0.10.0.vsix` | Windows x64. В пакет входит [Развертка](https://github.com/RunetX/cf-unwrapper) для локальной работы с CF, CFE и EPF |
-| `kent-0.10.0.vsix` | Универсальный пакет. Для чата достаточно API-ключа. Развертку можно подключить отдельно |
+| `kent-win32-x64-0.11.0.vsix` | Windows x64. В пакет входит [Развертка](https://github.com/RunetX/cf-unwrapper) для локальной работы с CF, CFE и EPF |
+| `kent-0.11.0.vsix` | Универсальный пакет. Для чата достаточно API-ключа. Развертку можно подключить отдельно |
 
 В VS Code нажмите `Ctrl+Shift+P` → **Extensions: Install from VSIX...** и выберите файл. Для установки из терминала перейдите в каталог с пакетом и выполните команду для своей версии.
 
 ```bash
-code --install-extension kent-win32-x64-0.10.0.vsix
+code --install-extension kent-win32-x64-0.11.0.vsix
 ```
 
-Для универсального пакета замените имя файла на `kent-0.10.0.vsix`. Чтобы подключить [Развертку](unwrapper.md), укажите в пользовательской настройке `mate1c.cfUnwrapperPath` абсолютный путь к исполняемому файлу `cf-unwrapper` для своей системы. Кент игнорирует путь из настроек проекта.
+Для универсального пакета замените имя файла на `kent-0.11.0.vsix`. Чтобы подключить [Развертку](unwrapper.md), укажите в пользовательской настройке `mate1c.cfUnwrapperPath` абсолютный путь к исполняемому файлу `cf-unwrapper` для своей системы. Кент игнорирует путь из настроек проекта.
 
 После установки выполните **Кент: Открыть чат** из палитры команд. При обновлении сохраняются идентификатор `SemenTian.1c-mate`, настройки `mate1c.*` и доступ к прежнему API-ключу.
 
@@ -40,7 +40,7 @@ npm run package
 npm ci
 npm run package:win32-x64 -- "..\cf-unwrapper"
 npm test
-.\test\verify-vsix.ps1 -Vsix .\builds\kent-win32-x64-0.10.0.vsix
+.\test\verify-vsix.ps1 -Vsix .\builds\kent-win32-x64-0.11.0.vsix
 ```
 
 Сборка вызывает Cargo с `--locked` и помещает VSIX в `builds/`. Проверка в PowerShell 7.4+ запускает VS Code с временным профилем. Для отладки откройте репозиторий Кента в VS Code и нажмите **`F5`**.
@@ -77,7 +77,7 @@ npm test
 │   └── status/                    # Индикатор бюджета в Status Bar
 ├── media/
 │   ├── logo.png / icon.svg        # Иконки расширения и Activity Bar
-│   └── skills/                    # 18 встроенных навыков SKILL.md и препроцессорных tools/*.json
+│   └── skills/                    # 19 встроенных навыков SKILL.md и препроцессорных tools/*.json
 ├── webview/                       # UI боковой панели чата, безопасный Markdown-рендерер, стили VS Code
 ├── test/                          # Тесты Vitest и проверка в VS Code
 └── esbuild.mjs                    # Бандлинг extension host (Node/CJS) и webview (Browser/IIFE)

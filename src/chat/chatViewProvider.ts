@@ -22,9 +22,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     // Explorer may attach a file while the chat is still loading for the first time.
     const pending: HostToWebviewMessage[] = [];
     let ready = false;
+    const flush = () => {
+      if (!ready || !webviewView.visible) return;
+      for (const queued of pending.splice(0)) void webviewView.webview.postMessage(queued);
+    };
     this.controller.attachWebview((msg) => {
-      if (!ready) {
-        if (msg.type === 'attachmentAdded' || msg.type === 'toast') pending.push(msg);
+      if (!ready || !webviewView.visible) {
+        // The controller owns the current transcript. Do not queue a snapshot per streamed token.
+        if (msg.type === 'projectChanged') pending.length = 0;
+        if (msg.type === 'attachmentAdded' || msg.type === 'toast' || msg.type === 'projectChanged') pending.push(msg);
         return;
       }
       void webviewView.webview.postMessage(msg);
@@ -33,18 +39,21 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     webviewView.webview.onDidReceiveMessage((msg: WebviewToHostMessage) => {
       if (msg.type === 'ready') {
         ready = true;
-        for (const queued of pending.splice(0)) void webviewView.webview.postMessage(queued);
+        flush();
       }
       void this.controller.handleWebviewMessage(msg);
     });
 
     webviewView.onDidChangeVisibility(() => {
-      if (webviewView.visible) {
+      if (webviewView.visible && ready) {
+        flush();
+        this.controller.emitState();
         void this.controller.refreshConversations();
       }
     });
 
     webviewView.onDidDispose(() => {
+      if (this.view !== webviewView) return;
       this.controller.detachWebview();
       this.view = undefined;
     });

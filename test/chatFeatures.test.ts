@@ -43,6 +43,20 @@ describe('WORKMATE.md hierarchical rules loader', () => {
 });
 
 describe('AutoContinuePolicy', () => {
+  it('продолжает ответ с отдельным пустым tool_code, только если нужен новый вызов', () => {
+    const text = 'Сначала добавлю удалённый репозиторий, затем создам .gitignore.\r\n\r\n<tool_code>\r\n \r\n</tool_code>\r\n';
+    expect(shouldAutoContinue(text, false, 0, 2)).toBe(true);
+    expect(shouldAutoContinue('<tool_code></tool_code>', false, 1, 2)).toBe(true);
+    expect(shouldAutoContinue(text, true, 0, 2)).toBe(false);
+    expect(shouldAutoContinue(text, false, 2, 2)).toBe(false);
+    expect(shouldAutoContinue(text, false, 0, 0)).toBe(false);
+    expect(shouldAutoContinue('Какой адрес указать?\n<tool_code></tool_code>', false, 0)).toBe(false);
+    expect(shouldAutoContinue('Пример\n```xml\n<tool_code></tool_code>\n```', false, 0)).toBe(false);
+    expect(shouldAutoContinue('Тег `<tool_code></tool_code>`', false, 0)).toBe(false);
+    expect(shouldAutoContinue('Сейчас проверю\n<tool_code>git status</tool_code>', false, 0)).toBe(false);
+    expect(shouldAutoContinue('<tool_code></tool_code>\nГотово.', false, 0)).toBe(false);
+  });
+
   it('detects unfinished intent-to-continue assistant responses and respects limits', () => {
     expect(shouldAutoContinue('Сейчас проверю модуль документа.', false, 0, 2)).toBe(true);
     expect(shouldAutoContinue("I'll continue analyzing the register.", false, 1, 2)).toBe(true);

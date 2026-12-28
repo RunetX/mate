@@ -2,6 +2,15 @@ export const DEFAULT_MAX_AUTO_CONTINUES = 2;
 
 const MAX_CANDIDATE_LENGTH = 1024;
 
+// Keep the original transcript. Only an empty, standalone trailing block can indicate a stall.
+export function beforeEmptyToolCode(text: string): string | undefined {
+  const block = /(?:^|\n)[ \t]*<tool_code>\s*<\/tool_code>\s*$/i.exec(text);
+  if (!block) return undefined;
+  const before = text.slice(0, block.index).trimEnd();
+  if (before.endsWith('?') || /^(?:[ \t]*```|[ \t]*~~~)|<tool_code\b/im.test(before)) return undefined;
+  return before;
+}
+
 const CONTINUATION_MARKERS = [
   'сейчас проверю',
   'сейчас посмотрю',
@@ -49,6 +58,9 @@ export function shouldAutoContinue(
     return false;
   }
   const trimmed = assistantText.trim();
+  if (/<tool_code\b/i.test(trimmed)) {
+    return beforeEmptyToolCode(assistantText) !== undefined;
+  }
   if (!trimmed || trimmed.length > MAX_CANDIDATE_LENGTH) {
     return false;
   }

@@ -4,7 +4,7 @@
 
 ## Быстрый старт
 
-**Установка в Windows x64.** В VS Code 1.90+ нажмите `Ctrl+Shift+P` → **Extensions: Install from VSIX...** и выберите `kent-win32-x64-0.10.0.vsix` со встроенной Разверткой. [Другие варианты установки](docs/development.md)
+**Установка в Windows x64.** В VS Code 1.90+ нажмите `Ctrl+Shift+P` → **Extensions: Install from VSIX...** и выберите `kent-win32-x64-0.11.0.vsix` со встроенной Разверткой. [Другие варианты установки](docs/development.md)
 
 База и Git для старта не нужны. Если Кент предложит настроить проект, нажмите **Позже**.
 

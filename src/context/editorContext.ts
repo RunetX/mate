@@ -9,7 +9,7 @@ export interface ActiveProcedureInfo {
 }
 
 const PROC_START_RE = /^\s*(?:Процедура|Функция|Procedure|Function)\s+([А-Яа-яЁёA-Za-z0-9_]+)\s*\(/i;
-const PROC_END_RE = /^\s*(?:КонецПроцедуры|КонецФункции|EndProcedure|EndFunction)\b/i;
+const PROC_END_RE = /^\s*(?:КонецПроцедуры|КонецФункции|EndProcedure|EndFunction)(?![А-Яа-яЁёA-Za-z0-9_])/i;
 
 /**
  * Finds the BSL/OneScript procedure or function enclosing `cursorLine` (0-based).

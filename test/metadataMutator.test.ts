@@ -198,10 +198,11 @@ describe('1C Metadata Mutator (EDT .mdo & Configurator .xml)', () => {
     }
   });
 
-  it('registers all 18 bundled SKILL.md skills cleanly', async () => {
+  it('registers the bundled skills including the review rule editor', async () => {
     const builtinDir = path.resolve(__dirname, '..', 'media', 'skills');
     const registry = new SkillRegistry(builtinDir);
     const all = await registry.listSkills();
-    expect(all.length).toBeGreaterThanOrEqual(18);
+    expect(all.length).toBeGreaterThanOrEqual(19);
+    expect(all.find(s => s.name === 'configure-background-analysis')?.allowedTools).toEqual([]);
   });
 });

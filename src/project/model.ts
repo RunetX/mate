@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { isUtf8 } from 'node:buffer';
+import { setTimeout as pause } from 'node:timers/promises';
 import { XmlFormat, xmlFormats } from '../unwrapper/engine';
 
 export interface Component {
@@ -160,6 +161,22 @@ export async function parallel<T>(items: T[], process: (item: T) => Promise<void
   const error = results.find((x) => x.status === 'rejected');
   if (error?.status === 'rejected') throw error.reason;
 }
+// Another editor or Git can briefly lock a module while replacing it. Retry only that read.
+async function readSource(file: string, signal?: AbortSignal): Promise<Buffer> {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    try {
+      return await fs.readFile(file, { signal });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (attempt >= 4 || !code || !['EBUSY', 'EAGAIN', 'EMFILE', 'ENFILE', 'EPERM', 'ENOENT'].includes(code)) {
+        throw err;
+      }
+      await pause(100 * 2 ** attempt, undefined, { signal });
+    }
+  }
+}
+
 export async function inspectTree(
   root: string,
   signal?: AbortSignal,
@@ -209,7 +226,7 @@ export async function inspectTree(
     let uuid = '';
     for (const f of files.sort()) {
       signal?.throwIfAborted();
-      const b = await fs.readFile(path.join(root, f));
+      const b = await readSource(path.join(root, f), signal);
       hashes[f] = contentHash(f, b);
       if (f === name + '.xml')
         uuid = /\buuid="([a-f0-9-]{36})"/i.exec(b.toString('utf8', 0, 16384))?.[1].toLowerCase() ?? '';

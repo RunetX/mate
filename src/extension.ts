@@ -172,13 +172,13 @@ export function activate(context: vscode.ExtensionContext): void {
     const next = switching.then(async () => {
       const folder = root();
       const nextStore = folder !== historyRoot ? historyFor(folder) : undefined;
+      inlineProvider.reset();
+      backgroundReview.cancelPending();
       if (!profile && !nextStore) {
         chatController.cancelGeneration();
         await chatController.refreshWorkspaceMeta();
         return;
       }
-      inlineProvider.reset();
-      backgroundReview.cancelPending();
       await chatController.changeModel(providerFor(profile ?? tokenManager.profile, tokenManager), nextStore);
       historyRoot = folder;
       if (nextStore) await chatController.refreshWorkspaceMeta();
@@ -216,6 +216,10 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.languages.registerInlineCompletionItemProvider(bslSelector, inlineProvider),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('mate1c.inlineCompletion')) inlineProvider.reset();
+      if (e.affectsConfiguration('mate1c.backgroundReview') || e.affectsConfiguration('mate1c.enableTools')) {
+        backgroundReview.cancelPending();
+      }
       if (e.affectsConfiguration('mate1c.budgetRefreshMinutes')) {
         budgetStatusBar.restartTimer();
       }
@@ -297,7 +301,12 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       await backgroundReview.reviewDocument(editor.document);
     }),
+    vscode.commands.registerCommand('mate1c.configureBackgroundAnalysis',
+      (uri?: vscode.Uri, diagnostic?: vscode.Diagnostic) =>
+        skillCommands.configureBackgroundAnalysis(uri, diagnostic),
+    ),
     vscode.commands.registerCommand('mate1c.clearAiMarkers', () => {
+      backgroundReview.cancelPending();
       aiMarkers.clearAll();
       vscode.window.showInformationMessage('Все AI-маркеры Кента очищены.');
     }),

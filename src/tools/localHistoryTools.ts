@@ -183,7 +183,7 @@ export class LocalHistoryStore {
     this.maxPerFile = Math.max(2, maxPerFile);
   }
 
-  public recordSnapshot(fullPath: string, content: string): LocalHistoryRevision {
+  public recordSnapshot(fullPath: string, content: string, keepRevisionId?: string): LocalHistoryRevision {
     const key = normKey(fullPath);
     const list = this.history.get(key) ?? [];
     const digest = hashText(content);
@@ -202,7 +202,8 @@ export class LocalHistoryStore {
     };
     list.push(rev);
     if (list.length > this.maxPerFile) {
-      list.shift();
+      // A burst of saves can outlast the history window. Keep the outstanding review's base.
+      list.splice(list[0].id === keepRevisionId ? 1 : 0, 1);
     }
     this.history.set(key, list);
     return rev;

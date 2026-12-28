@@ -48,6 +48,24 @@ exports.run = async function () {
   const saved = await vscode.commands.executeCommand('mate1c.projectRefresh');
   assert.equal(saved.dirty.length, 0);
   assert.notEqual(saved.local.root.hash, state.local.root.hash);
+
+  // Verify the review action against a real VS Code diagnostic, without an API key.
+  const moduleUri = vscode.Uri.file(path.join(scratch, 'project/Module.bsl'));
+  fs.writeFileSync(moduleUri.fsPath, 'Процедура Тест()\nКонецПроцедуры\n');
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(moduleUri));
+  const markers = vscode.languages.createDiagnosticCollection('kent-test');
+  try {
+    const range = new vscode.Range(0, 0, 0, 9);
+    const marker = new vscode.Diagnostic(range, 'Проверка правила', vscode.DiagnosticSeverity.Warning);
+    marker.source = 'Кент AI';
+    markers.set(moduleUri, [marker]);
+    const actions = await vscode.commands.executeCommand('vscode.executeCodeActionProvider', moduleUri, range);
+    assert.ok(actions.some(action => action.command?.command === 'mate1c.configureBackgroundAnalysis'),
+      'Review rule editor should be offered on an AI diagnostic');
+  } finally {
+    markers.dispose();
+  }
+
   const file = path.join(scratch, 'Проверка Кента.epf');
   execFileSync(bin, ['new-epf', 'ПроверкаКента', file], { windowsHide: true });
   for (const [name, match] of [

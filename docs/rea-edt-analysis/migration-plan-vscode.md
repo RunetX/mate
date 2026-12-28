@@ -1,5 +1,7 @@
 # План миграции функциональности 1С:Напарник (из 1C:EDT) в расширение VS Code (`h:\Prj\mate`)
 
+Это исходный план для 1.0.7. [Разбор установки 1.1.1 и реализация в Кенте 0.11.0](naparnik-1.1.1.md).
+
 Документ описывает поэтапный перенос ключевых возможностей официального плагина **1С:Напарник для 1C:EDT** (`com.e1c.edt.ai` v1.0.7) в расширение **1С:Напарник для VS Code** (`h:\Prj\mate`) с опорой на публичный API `code.1c.ai/public/v1` и без зависимости от нестабильной JVM 1C:EDT.
 
 Основано на отчётах разбора:
@@ -14,7 +16,7 @@
 | --- | --- | --- | --- |
 | **Транспорт и API** | `public/v1` (SSE, reasoning, compact, title, budget) | Внутренний `api/v1`, `chat_api/v1`, `tools_api/v1` | **Оставить `public/v1`**. Не привязываться к закрытому протоколу EDT; перенести клиентскую логику, инструменты и промпты |
 | **Правка файлов** | `propose_edit` (полная перезапись файла + `vscode.diff`) | `Edit` с каскадом из 9 `Replacer`-стратегий, `FileModificationTracker`, `EditRollback`, `Delete` | **Мигрировать в P0** — критично для больших модулей `.bsl` (тысячи строк) |
-| **Движок навыков (`SKILL.md`)** | Жёстко зашитые промпты в `codeCommands.ts` | `SkillRegistry`, `SkillMdParser`, `!tool()` препроцессинг, `allowed-tools`, `#END#`, 19 `SKILL.md` | **Мигрировать в P1** — даёт расширяемость и 1-в-1 перенос сценариев |
+| **Движок навыков (`SKILL.md`)** | Жёстко зашитые промпты в `codeCommands.ts` | `SkillRegistry`, `SkillMdParser`, `!tool()` препроцессинг, `allowed-tools`, `#END#`, 22 `SKILL.md` | **Мигрировать в P1** — даёт расширяемость и 1-в-1 перенос сценариев |
 | **Git-сценарии** | Нет | `JGit` (38 команд) + 7 Git-навыков (`git-commit`, `git-review`, `git-impact-analysis`, `git-secrets-scan`, `git-blame-explain` и др.) | **Мигрировать в P1** через `git` CLI / встроенное расширение `vscode.git` |
 | **Фоновый AI-анализ и маркеры** | Только чтение `get_diagnostics` (BSL LS) | `background-code-analysis` по diff локальной истории + `SetMarkers`/`GetMarkers`/`DeleteMarkers` + `quick-fix-ai-marker` | **Мигрировать в P2** через `vscode.DiagnosticCollection` + локальные снапшоты/Git diff |
 | **Контекст 1С и метаданные** | `get_1c_metadata` (список имён объектов по папкам) | `1C_GetObject`, `1C_Find`, `RelatedEntities`, `CodePartsProvider` (BM/EMF/Xtext) | **Мигрировать в P2** — парсер `.mdo` / XML Конфигуратора / `.form` + граф связей BSL |

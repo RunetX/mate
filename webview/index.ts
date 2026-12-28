@@ -1,4 +1,5 @@
 import { ChatWorkMode, ToolApprovalMode } from '../src/api/types';
+import { beforeEmptyToolCode } from '../src/chat/autoContinuePolicy';
 import {
   ChatStateSnapshot,
   HostToWebviewMessage,
@@ -363,6 +364,12 @@ function buildShell(): void {
       if (block) {
         post({ type: 'codeAction', action, code: block.code, language: block.language });
       }
+      return;
+    }
+
+    const link = el.closest<HTMLButtonElement>('[data-external-url]');
+    if (link?.dataset.externalUrl) {
+      post({ type: 'openExternalLink', url: link.dataset.externalUrl });
       return;
     }
 
@@ -971,7 +978,11 @@ function renderMessages(): void {
     }
 
     assistantMessageRegistry.set(msg.id, msg.content || '');
-    const rendered = renderMarkdown(msg.content || '', msg.id);
+    const beforeBlock = msg.streaming ? undefined : beforeEmptyToolCode(msg.content);
+    const rendered = renderMarkdown(beforeBlock ?? msg.content, msg.id);
+    const missingCall = beforeBlock !== undefined && !msg.toolCalls?.length
+      ? '<div class="missing-tool-call">В этом ответе модель не вызвала инструмент.</div>'
+      : '';
     for (const [k, v] of rendered.codeBlocks) {
       codeBlockRegistry.set(k, v);
     }
@@ -1030,7 +1041,7 @@ function renderMessages(): void {
           </span>
         </div>
         ${reasoningHtml}
-        <div class="msg-body">${bodyInner}</div>
+        <div class="msg-body">${bodyInner}${missingCall}</div>
         ${toolsHtml}
         ${footerActions.length > 0 ? `<div class="msg-footer-actions">${footerActions.join('')}</div>` : ''}
       </div>
@@ -1235,5 +1246,10 @@ window.addEventListener('message', (event: MessageEvent<HostToWebviewMessage>) =
   }
 });
 
+function syncVisibility(): void {
+  document.body.classList.toggle('chat-hidden', document.hidden);
+}
+document.addEventListener('visibilitychange', syncVisibility);
+syncVisibility();
 buildShell();
 post({ type: 'ready' });

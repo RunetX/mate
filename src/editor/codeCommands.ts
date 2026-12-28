@@ -4,6 +4,7 @@ import { TokenManager } from '../auth/tokenManager';
 import { ChatController } from '../chat/chatController';
 import { ChatViewProvider } from '../chat/chatViewProvider';
 import { getConfig } from '../config';
+import { enclosingRegions } from '../context/bslAnalyzer';
 import {
   findCommentBlockAbove,
   findEnclosingBslProcedure,
@@ -96,11 +97,13 @@ export class CodeCommands {
       ),
     );
 
+    const regions = enclosingRegions(lines, cursorLine);
     const prompt = [
       `Сгенерируй код на языке 1С (${doc.languageId || 'bsl'}) по описанию ниже.`,
       'Верни ТОЛЬКО готовый код внутри одного блока ```bsl ... ``` без лишних пояснений.',
       '',
       `Описание задачи:\n${description.trim()}`,
+      regions.length ? `Области BSL: ${regions.join(' → ')}` : '',
       '',
       `Контекст перед курсором (${getRelativePath(doc.uri)}):\n\`\`\`bsl\n${prefix}\n\`\`\``,
       suffix.trim() ? `Контекст после курсора:\n\`\`\`bsl\n${suffix}\n\`\`\`` : '',

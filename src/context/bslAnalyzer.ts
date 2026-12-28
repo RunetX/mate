@@ -18,6 +18,7 @@ export interface BslMetadataReference {
 
 export interface BslCursorAnalysis {
   enclosingMethod?: BslMethodSummary;
+  regions: string[]; // outermost first, at the cursor
   methods: BslMethodSummary[];
   referencedObjects: BslMetadataReference[];
 }
@@ -31,6 +32,21 @@ const DIRECTIVE_RE =
 
 const METADATA_REF_RE =
   /(?<![А-Яа-яЁёA-Za-z0-9_])(Справочники|Документы|ОбщиеМодули|РегистрыСведений|РегистрыНакопления|РегистрыБухгалтерии|РегистрыРасчета|Перечисления|Отчеты|Обработки|Константы|ПланыОбмена|ПланыСчетов|ПланыВидовХарактеристик|ПланыВидовРасчета|БизнесПроцессы|Задачи|ЖурналыДокументов|Catalogs|Documents|CommonModules|InformationRegisters|AccumulationRegisters|AccountingRegisters|CalculationRegisters|Enums|Reports|DataProcessors|Constants|ExchangePlans|ChartsOfAccounts|ChartsOfCharacteristicTypes|ChartsOfCalculationTypes|BusinessProcesses|Tasks|DocumentJournals)\.([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)/gi;
+
+/** Only directives at the start of a line count. BSL string continuations start with |. */
+export function enclosingRegions(lines: readonly string[], cursorLine: number): string[] {
+  const regions: string[] = [];
+  for (let i = 0; i < lines.length && i <= cursorLine; i++) {
+    const line = lines[i];
+    if (/^\s*#\s*(?:КонецОбласти|EndRegion)\s*(?:\/\/.*)?$/i.test(line)) {
+      regions.pop();
+    } else if (i < cursorLine) {
+      const start = /^\s*#\s*(?:Область|Region)\s+([А-Яа-яЁёA-Za-z_][А-Яа-яЁёA-Za-z0-9_]*)\s*(?:\/\/.*)?$/i.exec(line);
+      if (start) regions.push(start[1]);
+    }
+  }
+  return regions;
+}
 
 /**
  * Lightweight BSL module analyzer (analog of 1C:EDT's `CodePartsProvider` + `RelatedEntities`):
@@ -132,6 +148,7 @@ export function analyzeBslModule(text: string, cursorLine0Based?: number): BslCu
 
   return {
     enclosingMethod,
+    regions: cursorLine0Based === undefined ? [] : enclosingRegions(lines, cursorLine0Based),
     methods,
     referencedObjects,
   };

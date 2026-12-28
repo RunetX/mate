@@ -61,12 +61,14 @@ export class SkillRunner {
     const workspaceRoot = this.getWorkspaceRoot();
     const client = this.deps.client.temporary();
     signal = signal ? AbortSignal.any([client.signal, signal]) : client.signal;
+    signal.throwIfAborted();
     const cfg = getConfig();
 
     const rendered = await renderSkillPrompt(skill, vars, (toolName, args) =>
       this.deps.toolRegistry.executeReadOnlyDirect(toolName, args, { workspaceRoot, signal }),
     );
 
+    signal.throwIfAborted();
     const created = await client.createConversation(
       {
         ui_language: cfg.uiLanguage,
@@ -89,6 +91,7 @@ export class SkillRunner {
     const consumeOnce = async (
       request: Parameters<ModelRouter['streamMessage']>[1],
     ): Promise<ToolCall[]> => {
+      signal.throwIfAborted();
       let pendingCalls: ToolCall[] = [];
       for await (const ev of client.streamMessage(created.uuid, request, signal)) {
         if (ev.type === 'echo' && ev.uuid) {
@@ -158,6 +161,7 @@ export class SkillRunner {
         });
       }
 
+      signal.throwIfAborted();
       this.deps.onApiActivity?.();
       const cleaned = stripCompletionMarker(finalText, skill.completionMarker);
       return cleaned.text;

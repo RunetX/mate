@@ -47,6 +47,15 @@ export class NaparnikCodeActionProvider implements vscode.CodeActionProvider {
       actions.push(explainDiag);
 
       if (isAiMarker) {
+        const configure = new vscode.CodeAction('Кент: Настроить правила ревью…', vscode.CodeActionKind.QuickFix);
+        configure.diagnostics = [primary];
+        configure.command = {
+          command: 'mate1c.configureBackgroundAnalysis',
+          title: configure.title,
+          arguments: [document.uri, primary],
+        };
+        actions.push(configure);
+
         const dismiss = new vscode.CodeAction(
           'Кент: Снять AI-маркер',
           vscode.CodeActionKind.QuickFix,

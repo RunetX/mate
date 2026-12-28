@@ -2,7 +2,7 @@
   "name": "1c-mate",
   "displayName": "Кент",
   "description": "AI-помощник для разработки на BSL и OneScript. Напарник, модели OpenAI Chat Completions и локальная работа с файлами 1С (.cf, .cfe, .epf) через Развертку.",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "publisher": "SemenTian",
   "icon": "media/logo.png",
   "repository": {
@@ -288,6 +288,11 @@
         "title": "Проверить последние изменения (AI-маркеры)",
         "category": "Кент",
         "icon": "$(search-fuzzy)"
+      },
+      {
+        "command": "mate1c.configureBackgroundAnalysis",
+        "title": "Настроить правила ревью…",
+        "category": "Кент"
       },
       {
         "command": "mate1c.clearAiMarkers",
@@ -663,7 +668,7 @@
           "default": 2,
           "minimum": 0,
           "maximum": 5,
-          "description": "Максимум автоматических продолжений ответа (AutoContinuePolicy), если ассистент остановился на промежуточной фразе без вызова инструмента. 0 — отключить."
+          "description": "Сколько раз Кент может попросить модель продолжить ответ после промежуточной фразы или пустого блока tool_code без вызова инструмента. 0 отключает автопродолжение."
         }
       }
     }

@@ -126,6 +126,7 @@ export type WebviewToHostMessage =
   | { type: 'attachWorkspaceFile'; path: string }
   | { type: 'searchWorkspaceFiles'; query: string }
   | { type: 'openFileLink'; path: string; line?: number; endLine?: number }
+  | { type: 'openExternalLink'; url: string }
   | { type: 'openToolDiff'; rollbackId: string }
   | { type: 'rollbackToolEdit'; rollbackId: string }
   | { type: 'openWorkmateRules' }

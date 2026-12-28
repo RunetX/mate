@@ -1,3 +1,5 @@
+import { externalWebUrl } from '../src/chat/links';
+
 export interface RenderedCodeBlock {
   id: string;
   language: string;
@@ -21,15 +23,20 @@ export function escapeHtml(input: string): string {
 const FILE_EXT_GROUP =
   '(?:bsl|os|mdo|xml|form|json|ts|tsx|js|jsx|md|css|html|yml|yaml|properties|txt)';
 const INLINE_FILE_REF_RE = new RegExp(
-  `^([A-Za-zА-Яа-яЁё0-9_./\\\\-]+\\.${FILE_EXT_GROUP})(?:(?::|#L)(\\d+)(?:(?:-|-#?L)(\\d+))?)?$`,
+  `^([A-Za-zА-Яа-яЁё0-9_./\\\\ -]+\\.${FILE_EXT_GROUP})(?:(?::|#L)(\\d+)(?:(?:-|-#?L)(\\d+))?)?$`,
   'i',
 );
 
 export function parseFileReference(
   raw: string,
 ): { path: string; line?: number; endLine?: number } | null {
-  const trimmed = raw.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed) || trimmed.includes('..')) {
+  let trimmed: string;
+  try {
+    trimmed = decodeURIComponent(raw.trim());
+  } catch {
+    return null;
+  }
+  if (!trimmed || /^[/\\]/.test(trimmed) || trimmed.includes('..')) {
     return null;
   }
   const m = trimmed.match(INLINE_FILE_REF_RE);
@@ -65,22 +72,25 @@ function renderInlineMarkdown(text: string): string {
         }
         return `<code class="inline-code">${escapeHtml(inner)}</code>`;
       }
-      let safe = escapeHtml(part);
-      safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-      safe = safe.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
-      safe = safe.replace(
-        /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
-      );
-      // Local workspace file links in markdown `[Label](src/Module.bsl#L42)`
-      safe = safe.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label: string, href: string) => {
+      // Parse targets before escaping and applying emphasis. Never reparse generated attributes.
+      const plain = (value: string) => escapeHtml(value)
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+      let safe = '';
+      let start = 0;
+      for (const link of part.matchAll(/\[([^\[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g)) {
+        const [full, label, href] = link;
+        const url = externalWebUrl(href);
         const ref = parseFileReference(href);
-        if (!ref) {
-          return full;
+        safe += plain(part.slice(start, link.index));
+        if (url) {
+          safe += `<button type="button" class="web-link" data-external-url="${escapeHtml(url)}" title="${escapeHtml(url)}">${plain(label)}</button>`;
+        } else {
+          safe += ref ? renderFileLinkButton(label, ref) : escapeHtml(full);
         }
-        return renderFileLinkButton(label, ref);
-      });
-      return safe;
+        start = link.index! + full.length;
+      }
+      return safe + plain(part.slice(start));
     })
     .join('');
 }

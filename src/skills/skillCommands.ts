@@ -1,4 +1,7 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { selectedWorkspace } from '../project/active';
+import { ensureReviewRules, rulesFile } from '../analysis/reviewRules';
 import * as vscode from 'vscode';
 import { AI_MARKER_SOURCE, AiMarkersManager } from '../analysis/aiMarkersManager';
 import { BackgroundReviewService } from '../analysis/backgroundReview';
@@ -463,6 +466,39 @@ export class SkillCommands {
     );
   }
 
+  public async configureBackgroundAnalysis(uri?: vscode.Uri, diagnostic?: vscode.Diagnostic): Promise<void> {
+    const project = uri ? vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath : this.getWorkspaceRoot();
+    const scopes = [{ label: 'Для всех проектов', root: os.homedir() }];
+    if (project && vscode.workspace.isTrusted) scopes.unshift({ label: 'Для этого проекта', root: project });
+    const scope = await vscode.window.showQuickPick(
+      scopes.map(item => ({ ...item, description: path.join(item.root, rulesFile) })),
+      { title: 'Кент · Открыть или создать правила ревью' },
+    );
+    if (!scope) return;
+
+    const marker = uri && diagnostic && this.deps.aiMarkers.findMarkerForDiagnostic(uri, diagnostic);
+    const rule = marker && await vscode.window.showInputBox({
+      title: 'Кент · Правило для замечания',
+      prompt: 'Отредактируйте правило. Кент вставит его в редактор без сохранения.',
+      value: `Не показывай замечание «${marker.message.replace(/\s+/g, ' ')}» в файле ${marker.relativePath}.`,
+      ignoreFocusOut: true,
+    });
+    if (marker && !rule?.trim()) return;
+    try {
+      const file = await ensureReviewRules(scope.root);
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+      const editor = await vscode.window.showTextDocument(doc, { preview: false });
+      if (rule) {
+        const end = doc.lineAt(doc.lineCount - 1).range.end;
+        const inserted = await editor.edit(edit => edit.insert(end, `${end.character ? '\n' : ''}- ${rule.trim()}\n`));
+        if (!inserted) throw new Error('Не удалось вставить правило.');
+        editor.revealRange(doc.lineAt(doc.lineCount - 1).range);
+      }
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Кент · Правила ревью. ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   /**
    * Dismisses a specific AI marker from the Problems panel.
    */
@@ -747,6 +783,9 @@ export class SkillCommands {
       case 'quick-fix-ai-marker':
         await this.quickFixDiagnostic();
         return;
+      case 'configure-background-analysis':
+        await this.configureBackgroundAnalysis();
+        return;
       case 'background-code-analysis': {
         const editor = vscode.window.activeTextEditor;
         if (editor) {
@@ -817,7 +856,7 @@ export class SkillCommands {
       })),
       {
         title: 'Кент — Запустить навык (SKILL.md)',
-        placeHolder: 'Выберите встроенный или проектный навык (.naparnik/skills/)',
+        placeHolder: 'Выберите встроенный или проектный навык (.mate/skills/)',
         matchOnDescription: true,
         matchOnDetail: true,
       },
