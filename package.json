@@ -689,6 +689,7 @@
     "esbuild": "^0.24.0",
     "ipaddr.js": "^2.5.0",
     "jszip": "^3.10.2",
+    "marked": "^16.4.2",
     "quickjs-emscripten-core": "^0.32.0",
     "sax": "^1.6.1",
     "sucrase": "^3.35.1",

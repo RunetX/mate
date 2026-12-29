@@ -1,3 +1,4 @@
+import { marked, Renderer, type Token, type Tokens } from 'marked';
 import { externalWebUrl } from '../src/chat/links';
 
 export interface RenderedCodeBlock {
@@ -50,141 +51,69 @@ export function parseFileReference(
 }
 
 function renderFileLinkButton(
-  label: string,
+  labelHtml: string,
   ref: { path: string; line?: number; endLine?: number },
 ): string {
   const lineAttr = ref.line ? ` data-file-line="${ref.line}"` : '';
   const endAttr = ref.endLine ? ` data-file-end-line="${ref.endLine}"` : '';
   const title = ref.line ? `Открыть ${ref.path}:${ref.line}` : `Открыть ${ref.path}`;
-  return `<button type="button" class="file-link" data-file-path="${escapeHtml(ref.path)}"${lineAttr}${endAttr} title="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+  return `<button type="button" class="file-link" data-file-path="${escapeHtml(ref.path)}"${lineAttr}${endAttr} title="${escapeHtml(title)}">${labelHtml}</button>`;
 }
 
-function renderInlineMarkdown(text: string): string {
-  // Split by inline code first so code spans aren't altered by bold/italic rules
-  const parts = text.split(/(`[^`\n]+`)/g);
-  return parts
-    .map((part) => {
-      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-        const inner = part.slice(1, -1);
-        const fileRef = parseFileReference(inner);
-        if (fileRef) {
-          return renderFileLinkButton(inner, fileRef);
-        }
-        return `<code class="inline-code">${escapeHtml(inner)}</code>`;
-      }
-      // Parse targets before escaping and applying emphasis. Never reparse generated attributes.
-      const plain = (value: string) => escapeHtml(value)
-        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
-      let safe = '';
-      let start = 0;
-      for (const link of part.matchAll(/\[([^\[\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g)) {
-        const [full, label, href] = link;
-        const url = externalWebUrl(href);
-        const ref = parseFileReference(href);
-        safe += plain(part.slice(start, link.index));
-        if (url) {
-          safe += `<button type="button" class="web-link" data-external-url="${escapeHtml(url)}" title="${escapeHtml(url)}">${plain(label)}</button>`;
-        } else {
-          safe += ref ? renderFileLinkButton(label, ref) : escapeHtml(full);
-        }
-        start = link.index! + full.length;
-      }
-      return safe + plain(part.slice(start));
-    })
-    .join('');
-}
+// Both local and remote history contain untrusted text. Only the renderer may
+// emit HTML and only the extension host may open a link or act on code.
+class ChatRenderer extends Renderer {
+  readonly codeBlocks = new Map<string, RenderedCodeBlock>();
+  private inLink = false;
 
-function renderTextBlock(block: string): string {
-  const lines = block.split('\n');
-  const out: string[] = [];
-  let inUl = false;
-  let inOl = false;
-
-  const closeLists = () => {
-    if (inUl) {
-      out.push('</ul>');
-      inUl = false;
-    }
-    if (inOl) {
-      out.push('</ol>');
-      inOl = false;
-    }
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-    if (!line.trim()) {
-      closeLists();
-      continue;
-    }
-
-    const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
-    if (headingMatch) {
-      closeLists();
-      const level = headingMatch[1].length;
-      out.push(`<h${level} class="md-h${level}">${renderInlineMarkdown(headingMatch[2])}</h${level}>`);
-      continue;
-    }
-
-    const ulMatch = line.match(/^\s*[-*]\s+(.+)$/);
-    if (ulMatch) {
-      if (inOl) {
-        out.push('</ol>');
-        inOl = false;
-      }
-      if (!inUl) {
-        out.push('<ul>');
-        inUl = true;
-      }
-      out.push(`<li>${renderInlineMarkdown(ulMatch[1])}</li>`);
-      continue;
-    }
-
-    const olMatch = line.match(/^\s*\d+\.\s+(.+)$/);
-    if (olMatch) {
-      if (inUl) {
-        out.push('</ul>');
-        inUl = false;
-      }
-      if (!inOl) {
-        out.push('<ol>');
-        inOl = true;
-      }
-      out.push(`<li>${renderInlineMarkdown(olMatch[1])}</li>`);
-      continue;
-    }
-
-    closeLists();
-    out.push(`<p>${renderInlineMarkdown(line)}</p>`);
+  constructor(private readonly idPrefix: string) {
+    super();
   }
 
-  closeLists();
-  return out.join('');
-}
+  override html({ text }: Tokens.HTML | Tokens.Tag): string {
+    if (/^<br\s*\/?>\s*$/i.test(text)) return '<br>';
+    return escapeHtml(text).replace(/\n/g, '<br>');
+  }
 
-export function renderMarkdown(source: string, idPrefix: string): MarkdownRenderResult {
-  const codeBlocks = new Map<string, RenderedCodeBlock>();
-  const normalized = source.replace(/\r\n/g, '\n');
+  override image({ text }: Tokens.Image): string {
+    return escapeHtml(text);
+  }
 
-  // Match fenced code blocks (including unclosed block during streaming)
-  const fenceRe = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)(?:```|$)/g;
-  let lastIndex = 0;
-  let blockIndex = 0;
-  const htmlParts: string[] = [];
-
-  let match: RegExpExecArray | null;
-  while ((match = fenceRe.exec(normalized)) !== null) {
-    if (match.index > lastIndex) {
-      htmlParts.push(renderTextBlock(normalized.slice(lastIndex, match.index)));
+  override link({ href, raw, tokens }: Tokens.Link): string {
+    if (this.inLink) return this.parser.parseInline(tokens);
+    const url = externalWebUrl(href);
+    if (url) {
+      const target = escapeHtml(url);
+      return `<button type="button" class="web-link" data-external-url="${target}" title="${target}">${this.linkLabel(tokens)}</button>`;
     }
+    const ref = parseFileReference(href);
+    return ref ? renderFileLinkButton(this.linkLabel(tokens), ref) : escapeHtml(raw);
+  }
 
-    const language = (match[1] || 'bsl').trim();
-    const code = match[2].replace(/\n$/, '');
-    const id = `${idPrefix}-code-${blockIndex++}`;
-    codeBlocks.set(id, { id, language, code });
+  // A code span or a nested link in the label must not create a second button.
+  private linkLabel(tokens: Token[]): string {
+    this.inLink = true;
+    const label = this.parser.parseInline(tokens);
+    this.inLink = false;
+    return label;
+  }
 
-    htmlParts.push(
+  override codespan({ text }: Tokens.Codespan): string {
+    const ref = !this.inLink && parseFileReference(text);
+    const label = escapeHtml(text);
+    return ref ? renderFileLinkButton(label, ref) : `<code class="inline-code">${label}</code>`;
+  }
+
+  override table(token: Tokens.Table): string {
+    return `<div class="md-table">${super.table(token)}</div>`;
+  }
+
+  override code({ text: code, lang }: Tokens.Code): string {
+    const language = lang?.trim().split(/\s+/, 1)[0] || 'bsl';
+    const id = `${this.idPrefix}-code-${this.codeBlocks.size}`;
+    this.codeBlocks.set(id, { id, language, code });
+
+    return (
       `<div class="code-block">` +
         `<div class="code-block-header">` +
           `<span class="code-lang">${escapeHtml(language)}</span>` +
@@ -195,18 +124,27 @@ export function renderMarkdown(source: string, idPrefix: string): MarkdownRender
           `</div>` +
         `</div>` +
         `<pre><code>${escapeHtml(code)}</code></pre>` +
-      `</div>`,
+      `</div>`
     );
-
-    lastIndex = match.index + match[0].length;
   }
+}
 
-  if (lastIndex < normalized.length) {
-    htmlParts.push(renderTextBlock(normalized.slice(lastIndex)));
+export function renderMarkdown(source: string, idPrefix: string): MarkdownRenderResult {
+  const renderer = new ChatRenderer(idPrefix);
+  try {
+    const html = marked.parse(source, {
+      async: false,
+      gfm: true,
+      breaks: true,
+      renderer,
+      walkTokens(token) {
+        // Marked assumes text inside raw HTML (e.g. <code>) is already safe.
+        if (token.type === 'text') token.escaped = false;
+      },
+    });
+    return { html, codeBlocks: renderer.codeBlocks };
+  } catch {
+    // An excessively nested message must not prevent opening the conversation.
+    return { html: escapeHtml(source).replace(/\r?\n/g, '<br>'), codeBlocks: new Map() };
   }
-
-  return {
-    html: htmlParts.join(''),
-    codeBlocks,
-  };
 }

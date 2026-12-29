@@ -7,6 +7,7 @@ const production = process.argv.includes('--production');
 
 mkdirSync(resolve('dist'), { recursive: true });
 copyFileSync(resolve('webview/styles.css'), resolve('dist/webview.css'));
+copyFileSync(resolve('node_modules/marked/LICENSE.md'), resolve('dist/marked-LICENSE.txt'));
 
 /** @type {esbuild.BuildOptions} */
 const extensionConfig = {

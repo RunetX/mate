@@ -1,5 +1,4 @@
 import { ChatWorkMode, ToolApprovalMode } from '../src/api/types';
-import { beforeEmptyToolCode } from '../src/chat/autoContinuePolicy';
 import {
   ChatStateSnapshot,
   HostToWebviewMessage,
@@ -7,7 +6,8 @@ import {
   UiToolExecution,
   WebviewToHostMessage,
 } from '../src/chat/protocol';
-import { escapeHtml, RenderedCodeBlock, renderMarkdown } from './markdown';
+import { escapeHtml } from './markdown';
+import { MessageMarkdown } from './messageMarkdown';
 
 declare function acquireVsCodeApi(): {
   postMessage(message: WebviewToHostMessage): void;
@@ -64,7 +64,7 @@ const STOP_ICON_SVG =
   '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"/></svg>';
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let toastState: { level: 'info' | 'error'; message: string } | null = null;
-const codeBlockRegistry = new Map<string, RenderedCodeBlock>();
+const messageMarkdown = new MessageMarkdown();
 const assistantMessageRegistry = new Map<string, string>();
 
 const appEl = document.getElementById('app')!;
@@ -370,7 +370,7 @@ function buildShell(): void {
     if (codeBtn) {
       const action = codeBtn.dataset.codeAction as 'copy' | 'insert' | 'diff';
       const id = codeBtn.dataset.codeId ?? '';
-      const block = codeBlockRegistry.get(id);
+      const block = messageMarkdown.codeBlocks.get(id);
       if (block) {
         post({ type: 'codeAction', action, code: block.code, language: block.language });
       }
@@ -928,6 +928,8 @@ function renderMessages(): void {
   const container = document.getElementById('messages')!;
   const wasNearBottom =
     container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+  const messages = messageMarkdown.render(state.messages);
+  assistantMessageRegistry.clear();
 
   if (!state.hasToken && !state.messages.length) {
     container.innerHTML = `
@@ -962,47 +964,29 @@ function renderMessages(): void {
     return;
   }
 
-  codeBlockRegistry.clear();
-  assistantMessageRegistry.clear();
   const parts: string[] = [];
 
-  for (const msg of state.messages) {
-
+  for (const { msg, body, reasoning, missingCall } of messages) {
     if (msg.role === 'user') {
-      let userBodyHtml: string;
-      if (msg.content.includes('```')) {
-        const renderedUser = renderMarkdown(msg.content, `u-${msg.id}`);
-        for (const [k, v] of renderedUser.codeBlocks) {
-          codeBlockRegistry.set(k, v);
-        }
-        userBodyHtml = renderedUser.html;
-      } else {
-        userBodyHtml = escapeHtml(msg.content).replace(/\n/g, '<br/>');
-      }
       parts.push(`
         <div class="msg msg-user">
           <div class="msg-role">Вы</div>
-          <div class="msg-body user-text">${userBodyHtml}</div>
+          <div class="msg-body user-text">${body}</div>
         </div>
       `);
       continue;
     }
 
     assistantMessageRegistry.set(msg.id, msg.content || '');
-    const beforeBlock = msg.streaming ? undefined : beforeEmptyToolCode(msg.content);
-    const rendered = renderMarkdown(beforeBlock ?? msg.content, msg.id);
-    const missingCall = beforeBlock !== undefined && !msg.toolCalls?.length
+    const missingCallHtml = missingCall
       ? '<div class="missing-tool-call">В этом ответе модель не вызвала инструмент.</div>'
       : '';
-    for (const [k, v] of rendered.codeBlocks) {
-      codeBlockRegistry.set(k, v);
-    }
 
     const isThinkingNow = Boolean(msg.streaming && msg.reasoningContent && !msg.content);
     const reasoningHtml = msg.reasoningContent
       ? `<details class="reasoning-box ${isThinkingNow ? 'reasoning-active' : ''}"${isThinkingNow ? ' open' : ''}>
            <summary>${isThinkingNow ? '<span class="spinner spinner-xs" aria-hidden="true"></span> Размышляет…' : 'Размышления'}</summary>
-           <div class="reasoning-body">${escapeHtml(msg.reasoningContent).replace(/\n/g, '<br/>')}</div>
+           <div class="reasoning-body">${reasoning}</div>
          </details>`
       : '';
 
@@ -1037,8 +1021,8 @@ function renderMessages(): void {
       ? `<span class="streaming-badge"><span class="spinner spinner-xs" aria-hidden="true"></span>${escapeHtml(isThinkingNow ? 'Размышляет…' : msg.content ? 'Готовит ответ…' : 'Думает…')}</span>`
       : '';
 
-    const bodyInner = rendered.html
-      ? `${rendered.html}${msg.streaming ? '<span class="streaming-cursor" aria-hidden="true"></span>' : ''}`
+    const bodyInner = body
+      ? `${body}${msg.streaming ? '<span class="streaming-cursor" aria-hidden="true"></span>' : ''}`
       : msg.streaming
         ? `<div class="thinking-inline"><span class="thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span><span>${escapeHtml(isThinkingNow ? 'Анализирует задачу…' : 'Готовит ответ…')}</span></div>`
         : '';
@@ -1052,7 +1036,7 @@ function renderMessages(): void {
           </span>
         </div>
         ${reasoningHtml}
-        <div class="msg-body">${bodyInner}${missingCall}</div>
+        <div class="msg-body">${bodyInner}${missingCallHtml}</div>
         ${toolsHtml}
         ${footerActions.length > 0 ? `<div class="msg-footer-actions">${footerActions.join('')}</div>` : ''}
       </div>

@@ -311,11 +311,12 @@ body,
   margin-bottom: 4px;
 }
 
-.msg-body {
+.msg-body,
+.reasoning-body {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  line-height: 1.5;
 }
 
 .missing-tool-call {
@@ -324,28 +325,99 @@ body,
   color: var(--vscode-descriptionForeground);
 }
 
-.msg-body a {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+:is(.msg-body, .reasoning-body) :is(p, ul, ol) {
+  margin: 0.45em 0;
 }
 
-.msg-body p {
-  margin: 4px 0;
-  line-height: 1.45;
+:is(.msg-body, .reasoning-body) ul {
+  padding-inline-start: 1.5em;
 }
 
-.msg-body ul,
-.msg-body ol {
-  margin: 4px 0;
-  padding-left: 18px;
+:is(.msg-body, .reasoning-body) ol {
+  padding-inline-start: 2.1em;
 }
 
-.msg-body .md-h1,
-.msg-body .md-h2,
-.msg-body .md-h3,
-.msg-body .md-h4 {
-  margin: 8px 0 4px;
-  font-size: 13px;
+:is(.msg-body, .reasoning-body) li > :is(ul, ol) {
+  margin: 0.15em 0;
+}
+
+:is(.msg-body, .reasoning-body) ul > li:has(> input[type="checkbox"], > p:first-child > input[type="checkbox"]) {
+  list-style: none;
+}
+
+:is(.msg-body, .reasoning-body) :is(ul > li, ul > li > p:first-child) > input[type="checkbox"] {
+  width: 1em;
+  height: 1em;
+  margin: 0 0.1em 0 -1.4em;
+  vertical-align: -0.1em;
+}
+
+:is(.msg-body, .reasoning-body) :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.9em 0 0.3em;
+  font-size: 1em;
+  line-height: 1.3;
+}
+
+:is(.msg-body, .reasoning-body) h1 {
+  font-size: 1.35em;
+}
+
+:is(.msg-body, .reasoning-body) h2 {
+  font-size: 1.2em;
+}
+
+:is(.msg-body, .reasoning-body) h3 {
+  font-size: 1.1em;
+}
+
+:is(.msg-body, .reasoning-body) blockquote {
+  margin: 0.6em 0;
+  padding: 0.3em 0.75em;
+  border-left: 3px solid var(--vscode-textBlockQuote-border, var(--vscode-textLink-foreground));
+  background: var(--vscode-textBlockQuote-background);
+}
+
+:is(.msg-body, .reasoning-body) hr {
+  margin: 0.9em 0;
+  border: 0;
+  border-top: 1px solid var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
+}
+
+:is(.msg-body, .reasoning-body) > :first-child,
+:is(.msg-body, .reasoning-body) blockquote > :first-child {
+  margin-top: 0;
+}
+
+:is(.msg-body, .reasoning-body) > :last-child,
+:is(.msg-body, .reasoning-body) blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.md-table {
+  margin: 0.6em 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.md-table :is(th, td) {
+  min-width: 6em;
+  padding: 0.3em 0.55em;
+  border: 1px solid var(--vscode-panel-border);
+  vertical-align: top;
+}
+
+.md-table th {
+  background: var(--vscode-sideBarSectionHeader-background);
+}
+
+.md-table th:not([align]) {
+  text-align: left;
 }
 
 .inline-code {
@@ -354,6 +426,7 @@ body,
   background: var(--vscode-textCodeBlock-background);
   padding: 1px 4px;
   border-radius: 3px;
+  white-space: break-spaces;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -411,9 +484,14 @@ body,
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  white-space: pre;
   font-family: var(--vscode-editor-font-family);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.code-block pre code {
+  font: inherit;
 }
 
 .reasoning-box {
@@ -433,9 +511,6 @@ body,
 .reasoning-body {
   margin-top: 4px;
   opacity: 0.85;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .tool-list {
