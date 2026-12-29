@@ -8,6 +8,10 @@ import { EdtDialogs, type DialogContext } from '../src/tools/edtDialog';
 import { assertExternal, pageContent, pageUrl } from '../src/tools/edtExternal';
 import { SkillRegistry } from '../src/skills/skillRegistry';
 import { ToolRegistry } from '../src/tools/registry';
+import * as enterprise from '../src/project/enterprise';
+import * as updates from '../src/project/updateInfobase';
+import type { Binding } from '../src/project/model';
+import { Declined, type ProjectStateService } from '../src/project/service';
 import { createOneCTools } from '../src/tools/oneCTools';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
 import { talksMessage } from '../src/api/talks';
@@ -65,6 +69,7 @@ beforeEach(async () => {
   registry = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   store.clear();
   await fs.rm(host.root, { recursive: true, force: true });
@@ -228,6 +233,109 @@ it('limits infobase creation to the current project and never exposes existing c
   expect(create).not.toHaveBeenCalled();
   expect(host.approve).not.toHaveBeenCalled();
   expect(host.requests).not.toHaveBeenCalled();
+});
+
+async function application() {
+  const binding: Binding = { id: 'db', label: 'Тест', role: 'test', type: 'file', provider: 'designer',
+    mode: 'strict', address: path.join(host.root, 'db'), exe: path.join(host.root, 'bin', '1cv8.exe') };
+  await fs.mkdir(binding.address);
+  await fs.writeFile(path.join(binding.address, '1Cv8.1CD'), '1CDBMSV8');
+  const valid = vi.fn(() => true);
+  const state = { phase: 'ready', changes: [], dirty: [], local: { root: {} }, probe: { pending: false } };
+  const refresh = vi.fn(async () => state);
+  const service = { refresh, state, session: { binding, component: {}, valid, dirty: () => [] } } as unknown as ProjectStateService;
+  dialog.infobases = { bindings: () => [binding], active: () => binding.id, create: vi.fn(),
+    current: () => service, resolve: async () => ({ service, valid }) };
+  const launch = vi.spyOn(enterprise, 'runEnterprise').mockResolvedValue(12345);
+  const update = vi.spyOn(updates, 'updateInfobase').mockResolvedValue();
+  return { binding, launch, update, valid, state, refresh, service };
+}
+const runParams = { projectName: 'Demo', applicationId: 'db', mode: 'run' };
+
+it.each(['launch', 'launchByProjectNameAndAppId', 'launchByConfigName', 'launchByProjectAndObjectNames'])(
+  'runs %s after a verified update, without a debugging session', async command => {
+    const { launch, update, binding, service } = await application();
+    const file = path.join(host.root, 'Пример.epf');
+    await fs.writeFile(file, 'example');
+    const external = command === 'launchByProjectAndObjectNames';
+    const params = command === 'launchByConfigName' ? { launchConfigurationName: 'тест', mode: 'run' }
+      : { ...runParams, ...(external && { objectName: 'ExternalDataProcessor.Пример' }) };
+    expect(await json('1c_debug', { command, params })).toMatchObject({
+      success: true, action: 'launch', launchConfigName: 'Тест', mode: 'run', applicationId: 'db',
+      ...(external && { externalObject: 'ExternalDataProcessor.Пример', externalObjectProject: 'Demo' }),
+    });
+    expect(host.approve).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledWith(service, expect.objectContaining({ fullReload: false }));
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(launch.mock.invocationCallOrder[0]);
+    expect(launch).toHaveBeenCalledWith(binding, external
+      ? { file, bytes: Buffer.from('example'), valid: expect.any(Function) } : undefined, expect.any(AbortSignal));
+    expect(host.requests).not.toHaveBeenCalled();
+    expect((await json('1c_debug', { command: 'listApplications' })).applications[0].updateState).toBe('UPDATED');
+  });
+
+it('does not launch when update fails, is refused or was skipped with pending changes', async () => {
+  const { launch, update, state, refresh } = await application();
+  const command = 'launch';
+  update.mockRejectedValueOnce(new Error('Ошибка сверки')).mockRejectedValueOnce(new Declined());
+  expect(await json('1c_debug', { command, params: runParams })).toMatchObject({ success: false, error: 'Ошибка сверки' });
+  expect((await run('1c_debug', { command, params: runParams })).status).toBe('rejected');
+  state.probe.pending = true;
+  expect(await json('1c_debug', { command, params: { ...runParams, updateBeforeLaunch: false } }))
+    .toMatchObject({ success: false, updateState: 'INCREMENTAL_UPDATE_REQUIRED' });
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(launch).not.toHaveBeenCalled();
+});
+
+it('refuses implicit debugging, other projects, stale IDs, protected bases and revoked permissions', async () => {
+  const { launch, update, binding, valid } = await application();
+  const command = 'launch';
+  for (const p of [{ mode: undefined }, { mode: 'debug' }, { applicationId: 'other' },
+    { projectName: 'other' }, { launchConfigurationName: 'unknown' }, { updateBeforeLaunch: 'false' },
+    { args: ['/Execute', 'other.epf'] }]) {
+    expect((await json('1c_debug', { command, params: { ...runParams, ...p } })).success).toBe(false);
+  }
+  binding.role = 'production';
+  expect((await json('1c_debug', { command, params: runParams })).success).toBe(false);
+  binding.role = 'test';
+  binding.mode = 'read';
+  expect((await json('1c_debug', { command: 'updateInfobase', params: runParams })).success).toBe(false);
+  binding.mode = 'auto';
+  expect(host.approve).not.toHaveBeenCalled();
+  host.approve.mockImplementationOnce(async () => { valid.mockReturnValue(false); return 'Разрешить'; });
+  expect((await run('1c_debug', { command, params: runParams })).status).toBe('rejected');
+  expect(launch).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it('blocks replacing the database while the prompt is open', async () => {
+  const { launch, update, binding } = await application();
+  host.approve.mockImplementationOnce(async () => {
+    await fs.rename(binding.address, binding.address + '-old');
+    await fs.mkdir(binding.address);
+    await fs.writeFile(path.join(binding.address, '1Cv8.1CD'), 'replacement');
+    return 'Разрешить';
+  });
+  expect((await run('1c_debug', { command: 'launch', params: runParams })).status).toBe('rejected');
+  expect(launch).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it('blocks paths, ambiguous or replaced external objects', async () => {
+  const { launch } = await application();
+  const command = 'launchByProjectAndObjectNames';
+  for (const ext of ['erf', 'epf']) await fs.writeFile(path.join(host.root, 'Example.' + ext), 'a');
+  for (const objectName of ['../Example', 'Example', 'absent']) {
+    expect((await json('1c_debug', { command, params: { ...runParams, objectName } })).success).toBe(false);
+  }
+  expect(host.approve).not.toHaveBeenCalled();
+  host.approve.mockImplementationOnce(async () => {
+    await fs.writeFile(path.join(host.root, 'Example.erf'), 'other');
+    return 'Разрешить';
+  });
+  expect(await json('1c_debug', { command, params: { ...runParams, objectName: 'ExternalReport.Example' } }))
+    .toMatchObject({ success: false, error: expect.stringContaining('изменился') });
+  expect(launch).not.toHaveBeenCalled();
 });
 
 it('uses VS Code breakpoints and filters out stack frames outside the project', async () => {

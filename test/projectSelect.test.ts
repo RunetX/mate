@@ -7,6 +7,7 @@ import { persist, planPath } from '../src/project/model';
 import { ProjectStateService } from '../src/project/service';
 import { registerProjects } from '../src/project/ui';
 import { createFileInfobase } from '../src/project/fileInfobase';
+import { Designer } from '../src/project/providers';
 import { ReadOnlyPathGuard } from '../src/tools/fileTracker';
 import { ToolRegistry } from '../src/tools/registry';
 import { Unwrapper } from '../src/unwrapper/engine';
@@ -66,6 +67,7 @@ function start(...names: string[]) {
 const select = () => commands.get('mate1c.projectSelect')!();
 
 beforeEach(async () => {
+  vi.spyOn(Designer.prototype, 'probe').mockResolvedValue({ revision: 'empty', pending: false });
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-select-'));
   vi.spyOn(ProjectStateService.prototype, 'refresh').mockImplementation(async function (this: ProjectStateService) {
     return this.state;
@@ -154,6 +156,8 @@ it('создаёт тестовую базу из палитры и привяз
   const [b] = infobases.bindings(root);
   expect(b).toMatchObject({ label: 'Проект', type: 'file', mode: 'strict', role: 'test', exe });
   expect(current(root)?.session.binding).toEqual(b);
+  expect((await infobases.resolve(root, b)).service).toBe(current(root));
+  await expect(infobases.resolve(root, { ...b, address: path.join(temp, 'other') })).rejects.toThrow('Выберите');
   expect(confirm).toHaveBeenCalledWith(expect.any(String), {
     modal: true, detail: expect.stringContaining(b.address),
   }, 'Создать');
@@ -172,11 +176,35 @@ it('разрешает пустую базу для папки без .kent и �
   const options = { infobaseName: 'Стенд', platformVersion: '8.3.27', loadConfiguration: false };
   const b = await infobases.create(root, options, async () => true);
   expect(b?.address).toBe(path.join(temp, 'projects', 'infobases', b!.id));
+  expect(b?.emptyRevision).toBe('empty');
   expect(await fs.readdir(root)).toEqual([]);
+  const standalone = await infobases.resolve(root, b!);
+  expect(standalone.service).toBeUndefined();
+  expect(standalone.valid()).toBe(true);
   pick.mockResolvedValueOnce({ value: 'empty' }).mockResolvedValueOnce({ value: 'none' });
   await select();
   expect(error).not.toHaveBeenCalled();
   expect(infobases.bindings(root)).toEqual([b]);
+  expect(standalone.valid()).toBe(false);
+  await expect(infobases.resolve(root, b!)).rejects.toThrow('Выберите');
+});
+
+it('использует выгрузку основной конфигурации для созданной Кентом базы без файла проекта', async () => {
+  await platform();
+  const root = path.join(temp, 'Пример');
+  const xml = path.join(root, 'src', 'cf');
+  await fs.mkdir(xml, { recursive: true });
+  await fs.writeFile(path.join(xml, 'Configuration.xml'),
+    '<MetaDataObject version="2.21"><Configuration uuid="1"/></MetaDataObject>');
+  const { infobases } = start('Пример');
+  const binding = await infobases.create(root, {
+    infobaseName: 'База', platformVersion: '8.3.27', loadConfiguration: true,
+  }, async () => true);
+  const { service } = await infobases.resolve(root, binding!);
+  expect(service?.session.binding).toEqual(binding);
+  expect(service?.session.implicit).toBe(true);
+  expect(service?.dir).toBe(xml);
+  expect(await fs.readdir(root)).toEqual(['src']);
 });
 
 it('останавливается до запуска Конфигуратора при ошибке параметров, отказе или смене прав', async () => {

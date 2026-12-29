@@ -26,6 +26,7 @@ export interface Binding {
   address: string;
   exe?: string;
   user?: string;
+  emptyRevision?: string;
 }
 export interface Revision {
   name: string;

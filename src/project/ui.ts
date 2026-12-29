@@ -7,13 +7,13 @@ import type { ReadOnlyPathGuard } from '../tools/fileTracker';
 import type { ToolRegistry } from '../tools/registry';
 import type { Unwrapper } from '../unwrapper/engine';
 import { selectRoot, selectedWorkspace } from './active';
-import { installedRuntimes, projectInfobases } from './infobases';
+import { configurationFolders, installedRuntimes, projectInfobases, type Infobases } from './infobases';
 import { Component, message, owner, persist, Project, safe, slash, titleOf } from './model';
 import { Panel, approve } from './panel';
 import { Declined, Operation, ProjectStateService } from './service';
 import { gitStatus, openProject, projectFile } from './storage';
 import { createProjectTools } from './tools';
-import { addComponent, choose, home, keys, layout, manage, providerFor, Settings, wizard } from './wizard';
+import { addComponent, choose, detectComponent, home, keys, layout, manage, providerFor, Settings, wizard } from './wizard';
 
 function folders() {
   return vscode.workspace.workspaceFolders?.filter((f) => f.uri.scheme === 'file') ?? [];
@@ -92,6 +92,15 @@ export function registerProjects(
       ...config, bindings: [binding], active: binding.id, layout: project && layout(project),
     });
     if (project && root === r) await activate(r);
+    if (!project && !binding.emptyRevision) {
+      // Record a common revision before a subsequent BSL edit in a plain XML folder.
+      try {
+        const target = await resolve(r, binding);
+        await target.service?.refresh();
+      } catch (err) {
+        void vscode.window.showWarningMessage('База создана. Не удалось выполнить первую сверку. ' + message(err));
+      }
+    }
     void vscode.window.showInformationMessage(
       'Кент · Создана тестовая база «' + binding.label + '» в ' + binding.address, 'Скопировать путь',
     ).then(choice => {
@@ -202,14 +211,15 @@ export function registerProjects(
       }),
     );
   }
-  function build(r: string, p: Project, c: Component, config: Settings, id: number) {
-    const b = config.layout === layout(p) ? config.bindings.find((x) => x.id === config.active) : undefined;
+  function build(r: string, p: Project, c: Component, config: Settings, id: number, implicit = false) {
+    const b = implicit || config.layout === layout(p) ? config.bindings.find((x) => x.id === config.active) : undefined;
     const dir = path.resolve(r, c.folder);
     if (b?.type === 'file' && (path.resolve(b.address) === dir || within(dir, b.address)))
       throw new Error('Расположите базу вне каталога выгрузки');
     return new ProjectStateService(
       {
         root: r,
+        implicit,
         project: p,
         component: c,
         home: home(ctx),
@@ -231,6 +241,36 @@ export function registerProjects(
       () => panel.update(),
     );
   }
+  // A standalone folder can already have a test database created by Kent, without a project file.
+  // Never apply this fallback to a detached binding or to a changed project layout.
+  const resolve: NonNullable<Infobases['resolve']> = async (r, binding) => {
+    assertTrusted();
+    checkIdle();
+    const id = epoch;
+    const config = settings(r);
+    if (config.active !== binding.id || !config.bindings.some(b => JSON.stringify(b) === JSON.stringify(binding)))
+      throw Error('Выберите эту базу в панели «Проект» перед запуском или обновлением.');
+    const valid = () => id === epoch && vscode.workspace.isTrusted && r === selectedWorkspace(folders()) &&
+      JSON.stringify(settings(r)) === JSON.stringify(config);
+    const project = await openProject(r);
+    if (project) {
+      const selected = current(r);
+      if (selected?.session.binding?.id !== binding.id ||
+          JSON.stringify(selected.session.project) !== JSON.stringify(project))
+        throw Error('Проверьте привязку и состав проекта в панели «Проект».');
+      return { service: selected, valid };
+    }
+    if (config.layout || binding.type !== 'file' || binding.role !== 'test' ||
+        path.relative(path.join(home(ctx), 'infobases', binding.id), binding.address))
+      throw Error('Сначала настройте проект и привязку базы.');
+    for (const folder of configurationFolders) {
+      const c = await detectComponent(r, folder);
+      if (!c || c.extension) continue;
+      const implicit: Project = { name: path.basename(r), version: 1, git: false, components: [c] };
+      return { service: build(r, implicit, c, config, id, true), valid };
+    }
+    return { valid };
+  };
   async function activate(r?: string, offer = false) {
     checkIdle();
     const id = ++epoch;
@@ -531,5 +571,5 @@ export function registerProjects(
     },
   );
   initial();
-  return { current, infobases };
+  return { current, infobases: { ...infobases, active: (r: string) => settings(r).active, current, resolve } };
 }

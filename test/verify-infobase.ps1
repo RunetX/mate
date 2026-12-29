@@ -1,7 +1,8 @@
 #requires -Version 7
 param(
   [ValidateSet('8.3.24.1819','8.3.27.2342','8.5.1.1529')]
-  [string]$Version='8.3.27.2342'
+  [string]$Version='8.3.27.2342',
+  [switch]$Launch
 )
 # No connection parameters or pre-existing databases accepted.
 $ErrorActionPreference='Stop'
@@ -47,10 +48,12 @@ if($Version -eq '8.3.27.2342'){
 Set-Content -LiteralPath "$lab\fixture.txt" -Value $Version -Encoding utf8NoBOM
 $priorId=$env:KENT_TEST_FIXTURE
 $priorEngine=$env:KENT_TEST_ENGINE
+$priorLaunch=$env:KENT_TEST_ENTERPRISE
 Push-Location -LiteralPath $root
 try{
   $env:KENT_TEST_FIXTURE=$id
   $env:KENT_TEST_ENGINE=$engine
+  $env:KENT_TEST_ENTERPRISE=if($Launch){'1'}else{'0'}
   npm.cmd test -- test/project.test.ts -t 'интеграция'
   if($LASTEXITCODE -ne 0){throw "Failed. Fixture retained in $lab"}
   "Passed. Disposable fixture retained in $lab"
@@ -58,4 +61,5 @@ try{
   Pop-Location
   $env:KENT_TEST_FIXTURE=$priorId
   $env:KENT_TEST_ENGINE=$priorEngine
+  $env:KENT_TEST_ENTERPRISE=$priorLaunch
 }

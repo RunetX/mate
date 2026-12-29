@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { installedRuntimes, type Infobases } from '../project/infobases';
 import { message, slash } from '../project/model';
 import { confirmAction, declined } from './edtExternal';
+import { applicationCommand, launches, updateState } from './edtApplications';
 import { edtPath, projectInfo, source, walk } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
 
@@ -97,7 +98,7 @@ export function debugDenied(raw: string) {
   const command = typeof args?.command === 'string' ? args.command.trim() : '';
   if (['status', 'terminate', 'listApplications', 'listConfigurations', 'listRuntimes', 'createInfobase', 'updateInfobase']
     .includes(command)) return;
-  if (['launch', 'launchByProjectNameAndAppId', 'launchByConfigName', 'launchByProjectAndObjectNames'].includes(command)) {
+  if (launches.includes(command)) {
     let params = args.params;
     if (typeof params === 'string') {
       try { params = JSON.parse(params); } catch { params = {}; }
@@ -142,18 +143,25 @@ export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: 
   }
   const root = rootOf(ctx);
   const projectName = project ?? projectInfo(root)?.name;
+  if (typeof command === 'string' && (launches.includes(command) || command === 'updateInfobase' ||
+      (command === 'listConfigurations' && bases))) {
+    if (!bases || !projectName) throw Error('Недоступны привязки текущего проекта Кента.');
+    return applicationCommand(command, debugParams(args.params), projectName, root, bases, ctx, permitted);
+  }
   if (command === 'listApplications' || command === 'createInfobase') {
     const p = debugParams(args.params);
     if (!bases || !projectName) throw Error('Недоступны привязки текущего проекта Кента.');
     const filter = typeof p.projectName === 'string' ? p.projectName.trim() : '';
     const bindings = !filter || filter === projectName ? bases.bindings(root) : [];
     if (command === 'listApplications') {
+      const s = bases.current?.(root);
       const applications = bindings.map(b => ({
-        applicationId: b.id, name: b.label, project: projectName, updateState: 'UNKNOWN',
+        applicationId: b.id, name: b.label, project: projectName,
+        updateState: updateState(s?.session.binding?.id === b.id ? s : undefined),
       }));
       return ok({ success: true, action: command, applications, count: applications.length,
         ...(filter && { projectFilter: filter }), hint: applications.length
-          ? 'These infobases are bound to the current project.'
+          ? 'To launch: command=launchByProjectNameAndAppId + projectName + applicationId (or command=launchByConfigName by launch configuration name - see command=listConfigurations).'
           : 'No applications: the project has no infobase yet - create one with command=createInfobase projectName=<project>.' });
     }
     if (!filter || filter !== projectName) return ok({ success: false, error: 'Project not found or not open: ' + filter });
@@ -184,8 +192,6 @@ export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: 
       return ok({ success: false, error: message(error) });
     }
   }
-  if (command === 'updateInfobase') return ok({ success: false,
-    error: 'Обновление существующей базы через 1c_debug недоступно. При создании базы createInfobase загружает конфигурацию по умолчанию.' });
   const p = args.params as Args;
   if (!p || typeof p !== 'object' || Array.isArray(p) || typeof command !== 'string' ||
       (p.projectName && p.projectName !== projectInfo(root)?.name) || p.sessionIndex && p.sessionIndex !== 0) {

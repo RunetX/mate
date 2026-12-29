@@ -17,10 +17,12 @@ import {
   stamp,
 } from '../src/project/model';
 import { Designer, Native, pendingFromReport, Provider } from '../src/project/providers';
-import { Declined, ProjectStateService, Session } from '../src/project/service';
+import { Declined, ProjectStateService, Session, sameMetadataXml } from '../src/project/service';
 import { createProjectTools } from '../src/project/tools';
 import { locked, publish } from '../src/project/storage';
-import { projectInfobases } from '../src/project/infobases';
+import { databaseIdentity, projectInfobases } from '../src/project/infobases';
+import { updateInfobase } from '../src/project/updateInfobase';
+import { runEnterprise } from '../src/project/enterprise';
 
 const c: Component = { folder: 'src/cf', format: '2.21' };
 const project: Project = { version: 1, name: 'KentFixture', components: [c], git: false };
@@ -99,6 +101,15 @@ afterEach(async () => {
 });
 const pull = () => service.run({ action: 'export' });
 describe('Проекты Кента', () => {
+  it('принимает отступы Конфигуратора, сохраняя значимые различия XML', () => {
+    const xml = (inner: string) => Buffer.from('<MetaDataObject>' + inner + '</MetaDataObject>');
+    expect(sameMetadataXml(xml('<Name>A</Name><Empty/>'), xml('\n\t<Name>A</Name>\r\n\t<Empty/>\n'))).toBe(true);
+    for (const leaf of [' B', 'A ', '\n\t', ' '])
+      expect(sameMetadataXml(xml('<Name>' + leaf + '</Name>'), xml('<Name></Name>'))).toBe(false);
+    expect(sameMetadataXml(xml('<A/><B/>'), xml('<B/><A/>'))).toBe(false);
+    expect(sameMetadataXml(xml('<A x="1"/>'), xml('<A x="2"/>'))).toBe(false);
+    expect(sameMetadataXml(xml('<![CDATA[<A/>\n<B/>]]>'), xml('<![CDATA[<A/><B/>]]>'))).toBe(false);
+  });
   it('проверяет структуру и границы каталогов', () => {
     for (const folder of [
       '../src',
@@ -366,6 +377,35 @@ const live = process.env.KENT_TEST_FIXTURE;
     for (const file of [moduleFile, other]) expect(await read(dump, file)).toBe(await read(local, file));
     await expect(bases.create(root, options, approve)).rejects.toThrow('уже привязана');
     expect(approve).toHaveBeenCalledOnce();
+    const synced = new ProjectStateService({ ...session, binding: created, provider: designer, home });
+    const initial = await synced.refresh();
+    expect(initial.changes).toEqual([]);
+    const modified = (await read(local)).replace('Возврат 42;', 'Возврат 128;');
+    expect(modified).toContain('Возврат 128;');
+    await write(local, moduleFile, modified);
+    const originalDb = databaseIdentity(created!);
+    await updateInfobase(synced, { fullReload: false, permitted: () => databaseIdentity(created!) === originalDb });
+    const after = await designer.probe(c);
+    expect(after.pending).toBe(false);
+    const recheck = path.join(temp, 'recheck');
+    await designer.export(c, recheck, after);
+    expect(await read(recheck)).toBe(modified);
+    const firstLoad = new ProjectStateService({ ...session, binding: empty, provider: blank, home });
+    const emptyDb = databaseIdentity(empty!);
+    await updateInfobase(firstLoad, { fullReload: false, permitted: () => databaseIdentity(empty!) === emptyDb });
+    const populated = await blank.probe(c);
+    expect(populated.pending).toBe(false);
+    await blank.export(c, path.join(temp, 'populated'), populated);
+    expect(await read(path.join(temp, 'populated'))).toBe(modified);
+    if (process.env.KENT_TEST_ENTERPRISE === '1') {
+      const pid = await runEnterprise(created!, undefined, undefined, true);
+      try {
+        expect(pid).toBeGreaterThan(0);
+        process.kill(pid, 0);
+      } finally {
+        process.kill(pid);
+      }
+    }
   }, 180_000);
 it.skipIf(!live)(
   'интеграция с одноразовой ИБ из builds/lab',

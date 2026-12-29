@@ -1,13 +1,28 @@
 import { randomUUID } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { identifyXmlRoot } from '../unwrapper/engine';
 import { createFileInfobase } from './fileInfobase';
 import { Binding, inspectTree, message, Project, safe } from './model';
-import { temporary } from './providers';
+import { Designer, temporary } from './providers';
 import { locked, materialize, openProject } from './storage';
+import type { ProjectStateService } from './service';
 
 export const configurationFolders = ['.', 'src/cf', 'cf', 'src'];
+
+// Pin the actual database through every confirmation and the final write checks.
+export function databaseIdentity(binding: Binding) {
+  if (binding.type === 'server') return binding.address;
+  const filename = path.join(binding.address, '1Cv8.1CD');
+  try {
+    const dir = lstatSync(binding.address, { bigint: true });
+    const db = lstatSync(filename, { bigint: true });
+    if (dir.isDirectory() && db.isFile() && db.nlink === 1n &&
+        !path.relative(filename, realpathSync.native(filename))) return [dir.dev, dir.ino, db.dev, db.ino].join(':');
+  } catch { /* Do not expose the private connection path. */ }
+  throw Error('Проверьте путь к файловой базе. Файл 1Cv8.1CD должен быть доступен без ссылок.');
+}
 
 export async function installedRuntimes() {
   const result: { version: string; exe: string; arch: string; location: string }[] = [];
@@ -37,6 +52,12 @@ interface CreateOptions {
 }
 export interface Infobases {
   bindings(root: string): Binding[];
+  active?(root: string): string | undefined;
+  current?(root: string): ProjectStateService | undefined;
+  resolve?(root: string, binding: Binding): Promise<{
+    service?: ProjectStateService;
+    valid: () => boolean;
+  }>;
   create(root: string, options: CreateOptions, confirm: (detail: string) => Promise<boolean>,
     signal?: AbortSignal, permitted?: () => boolean): Promise<Binding | undefined>;
 }
@@ -97,6 +118,14 @@ export function projectInfobases(
         await createFileInfobase(runtime.exe, address, xml, signal);
         try {
           check();
+          if (!xml) {
+            // Authorize the first load only against the exact empty configuration just created here.
+            const designer = new Designer(binding, path.join(home, 'tmp'), async () => undefined);
+            const empty = await designer.probe({ folder: '.', format: '2.21' }, signal).catch(() => undefined);
+            // CREATEINFOBASE may leave the platform's own initial configuration pending.
+            if (empty && empty.pending !== null) binding.emptyRevision = empty.revision;
+            check();
+          }
           await save(root, binding, project);
         } catch (err) {
           throw Error('База создана в ' + address + '. Проверьте привязку вручную. ' + message(err));

@@ -14,8 +14,11 @@ import type { TokenManager } from '../src/auth/tokenManager';
 import { ChatController } from '../src/chat/chatController';
 import type { ChatStateSnapshot } from '../src/chat/protocol';
 import type { DiffPreviewManager } from '../src/editor/diffPreview';
+import * as enterprise from '../src/project/enterprise';
 import * as projectInfobases from '../src/project/infobases';
 import type { Binding } from '../src/project/model';
+import type { ProjectStateService } from '../src/project/service';
+import * as updates from '../src/project/updateInfobase';
 import { SkillRegistry } from '../src/skills/skillRegistry';
 import { createEditTools } from '../src/tools/editTools';
 import { EditRollbackStack, ReadOnlyPathGuard, FileModificationTracker } from '../src/tools/fileTracker';
@@ -563,6 +566,59 @@ it.each(['default', 'empty', 'declined', 'readonly'])('posts 1c_debug infobase r
     ...emptyList, count: 1, applications: [{ applicationId: binding.id, name: binding.label,
       project: projectName, updateState: expect.any(String) }],
   } : emptyList);
+});
+
+it('posts 1c_debug update and launch by configuration on one branch with debugging off', async () => {
+  host.root = path.join(temp, 'Demo');
+  await fs.mkdir(host.root);
+  const binding: Binding = {
+    id: 'test-id', label: 'Demo Test', role: 'test', mode: 'strict', provider: 'designer', type: 'file',
+    address: path.join(temp, 'private-base'), exe: path.join(temp, '1cv8', '8.3.27.2342', 'bin', '1cv8.exe'),
+  };
+  await fs.mkdir(binding.address);
+  await fs.writeFile(path.join(binding.address, '1Cv8.1CD'), '1CDBMSV8');
+  const state = { phase: 'ready', local: { root: {} }, dirty: [], changes: [], probe: { pending: false } };
+  const service = {
+    session: { binding, component: {}, valid: () => true, dirty: () => [] },
+    state, refresh: vi.fn(async () => state),
+  } as unknown as ProjectStateService;
+  const resolve = vi.fn(async () => ({ service, valid: () => true }));
+  const update = vi.spyOn(updates, 'updateInfobase').mockResolvedValue(undefined);
+  const launch = vi.spyOn(enterprise, 'runEnterprise').mockResolvedValue(34567);
+  host.approve.mockResolvedValue('Разрешить');
+  const projectName = 'Demo';
+  const batches = [
+    [planCall('configs', '1c_debug', { command: 'listConfigurations', params: { projectName } })],
+    [planCall('update', '1c_debug', { command: 'updateInfobase', params: { projectName, fullReload: true } })],
+    [planCall('run', '1c_debug', { command: 'launchByConfigName',
+      params: { launchConfigurationName: binding.label, mode: 'run', updateBeforeLaunch: false } })],
+  ];
+  const { user, results } = await toolDialog('auto', () => batches.shift() ?? [], {
+    infobases: { bindings: () => [binding], create: vi.fn(), resolve },
+  });
+  expect(user.parent_uuid).toBeNull();
+  expect(results).toMatchObject([
+    { parent_uuid: 'a1', content: [{ tool_call_id: 'configs', status: 'ok' }] },
+    { parent_uuid: 'a2', content: [{ tool_call_id: 'update', status: 'ok' }] },
+    { parent_uuid: 'a3', content: [{ tool_call_id: 'run', status: 'ok' }] },
+  ]);
+  const [configs, updated, launched] = results.map(post => post.content[0]);
+  expect(JSON.parse(configs.content!)).toEqual({ success: true, action: 'listConfigurations', count: 1,
+    configurations: [{ name: binding.label, project: projectName, applicationId: binding.id,
+      platformAuto: false, platform: '8.3.27.2342' }], projectFilter: projectName, hint: expect.any(String) });
+  expect(JSON.parse(updated.content!)).toEqual({ action: 'updateInfobase', projectName,
+    applicationId: binding.id, success: true, updateState: 'UPDATED' });
+  expect(JSON.parse(launched.content!)).toEqual({ success: true, action: 'launch', projectName,
+    applicationId: binding.id, applicationName: binding.label, launchConfigName: binding.label,
+    mode: 'run', message: 'Application launched in run mode.', durationMs: expect.any(Number) });
+  expect(launched.details?.response_markdown).toBe('Команда отладки launchByConfigName выполнена');
+  expect(JSON.stringify(results)).not.toContain('private-base');
+  expect(resolve.mock.calls).toEqual([[host.root, binding], [host.root, binding]]);
+  expect(host.approve).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenCalledOnce();
+  expect(update).toHaveBeenCalledWith(service, expect.objectContaining({ fullReload: true }));
+  expect(launch).toHaveBeenCalledOnce();
+  expect(launch).toHaveBeenCalledWith(binding, undefined, expect.any(AbortSignal));
 });
 
 it.each(['auto', 'changes', 'confirm', 'readonly'] as const)('restores write approval after plan (%s)', async mode => {

@@ -32,6 +32,8 @@ export interface Request {
   auto?: boolean;
   expected?: string;
   signal?: AbortSignal;
+  fullReload?: boolean;
+  validateWrite?: (state: State) => void;
 }
 export interface Approval {
   action: Operation;
@@ -48,6 +50,7 @@ export interface Session {
   root: string;
   home: string;
   project: Project;
+  implicit?: boolean;
   component: Component;
   binding?: Binding;
   provider?: Provider;
@@ -81,6 +84,50 @@ interface Cache {
   revision: string;
   manifest: Manifest;
   folder: string;
+  aligned?: boolean;
+}
+
+// Designer indents metadata on export. Compare only line breaks between tags,
+// preserving leaf text (including whitespace), attribute values and child order.
+export function sameMetadataXml(a: Buffer, b: Buffer) {
+  const key = (data: Buffer) => {
+    const xml = data.toString('utf8');
+    if (!/^\uFEFF?(?:<\?xml[^>]+>\s*)?<MetaDataObject\b/.test(xml) ||
+        /<!|xml:space|\uFFFD/.test(xml)) return;
+    return xml.replace(/\r\n/g, '\n').replace(/\n+$/, '')
+      .replace(/(<[^<>]+>)\n[\t ]*(?=<)/g, (whole, tag: string, index: number, input: string) =>
+        !tag.startsWith('</') && !tag.endsWith('/>') && input.startsWith('</', index + whole.length) ? whole : tag);
+  };
+  const left = key(a);
+  return left !== undefined && left === key(b);
+}
+
+// Only the private, freshly exported comparison tree is adjusted. The workspace,
+// approved file hashes and before-write checks keep their original bytes.
+async function alignDesignerXml(dir: string, local: Manifest, mirror: string, remote: Manifest, signal?: AbortSignal) {
+  await parallel(Object.entries(remote), async ([id, object]) => {
+    const file = object.name + '.xml';
+    const hash = local[id]?.files[file];
+    if (!hash || !object.files[file] || hash === object.files[file]) return;
+    signal?.throwIfAborted();
+    const original = await checkedRead(dir, file, hash);
+    const exported = await checkedRead(mirror, file, object.files[file]);
+    if (original && exported && sameMetadataXml(original, exported)) {
+      await fs.writeFile(await safe(mirror, file), original, { signal });
+      object.files[file] = hash;
+      object.hash = digest(JSON.stringify(object.files));
+    }
+  });
+}
+// Reloading an unchanged configuration still requires review of every source path.
+function fullImport(state: State, pristine: boolean) {
+  if (!pristine && state.changes.some(d => d.direction !== 'local'))
+    throw new Error('Перед полной загрузкой согласуйте изменения в базе');
+  const selected = compare(state.local, state.remote, state.base).map(d => ({
+    ...d,
+    paths: [...new Set([...d.paths, ...Object.keys(state.local[d.id]?.files ?? {})])],
+  }));
+  return { selected, structure: true };
 }
 export class Declined extends Error {
   constructor() {
@@ -125,6 +172,15 @@ export class ProjectStateService {
   get busy() {
     return this.working;
   }
+  isPristine(state: State) {
+    const { binding, component, provider } = this.session;
+    return binding?.role === 'test' && binding.type === 'file' && !component.extension &&
+      provider?.kind === 'designer' && !!state.probe && state.probe.pending !== null && !!binding.emptyRevision &&
+      binding.emptyRevision === state.probe.revision;
+  }
+  ownsPending(probe: Probe) {
+    return probe.pending === true && this.history.imported === probe.revision;
+  }
   dirtyChanged() {
     this.set({});
   }
@@ -142,7 +198,8 @@ export class ProjectStateService {
   }
   private async validate() {
     const s = this.session;
-    if (!s.valid() || JSON.stringify(await openProject(s.root)) !== JSON.stringify(s.project))
+    const expected = s.implicit ? undefined : s.project;
+    if (!s.valid() || JSON.stringify(await openProject(s.root)) !== JSON.stringify(expected))
       throw new Error('Изменился проект или привязка. Откройте проект заново.');
     await safe(s.root, s.component.folder);
   }
@@ -168,6 +225,7 @@ export class ProjectStateService {
         !rebuild &&
         !interrupted &&
         last?.revision === probe.revision &&
+        (provider.kind !== 'designer' || last.aligned) &&
         /^tree-[0-9a-f-]+$/.test(last.folder) &&
         (await fs.stat(path.join(this.storage, last.folder, 'Configuration.xml')).catch(() => false))
       ) {
@@ -180,6 +238,7 @@ export class ProjectStateService {
         try {
           await provider.export(component, next, probe, signal);
           remote = await inspectTree(next, signal);
+          if (provider.kind === 'designer') await alignDesignerXml(this.dir, local, next, remote, signal);
           if (!remote.root?.files['Configuration.xml']) throw new Error('Выгрузка без Configuration.xml');
           if (
             provider.kind === 'native' &&
@@ -187,7 +246,7 @@ export class ProjectStateService {
           )
             throw new Error(stale);
           signal?.throwIfAborted();
-          cache = { revision: probe.revision, manifest: remote, folder };
+          cache = { revision: probe.revision, manifest: remote, folder, aligned: true };
           await persist(this.cachePath, cache);
         } catch (e) {
           await fs.rm(next, { recursive: true, force: true, maxRetries: 3 });
@@ -399,6 +458,7 @@ export class ProjectStateService {
     } else {
       const s = (previous = await this.observe(signal));
       if (req.expected && req.expected !== s.key) throw new Error(stale);
+      req.validateWrite?.(s);
       if (action === 'check') {
         feedback = await p.check(component, signal);
       } else {
@@ -421,14 +481,9 @@ export class ProjectStateService {
           confirm ||= this.history.imported !== probe.revision || !!s.changes.length;
         } else {
           const push = action === 'import';
-          const plan = selectChanges(
-            s.local,
-            s.remote,
-            s.base,
-            push ? 'local' : 'incoming',
-            ids,
-            req.resolve,
-          );
+          const plan = push && req.fullReload
+            ? fullImport(s, this.isPristine(s))
+            : selectChanges(s.local, s.remote, s.base, push ? 'local' : 'incoming', ids, req.resolve);
           prompt.names = plan.selected.map((x) => x.name);
           prompt.files = plan.selected.reduce((n, d) => n + d.paths.length, 0);
           prompt.conflict = plan.selected.some((x) => x.direction === 'conflict');
@@ -458,9 +513,17 @@ export class ProjectStateService {
           signal?.throwIfAborted();
           if (this.event !== event || this.session.dirty().length || !this.session.valid())
             throw new Error(stale);
+          req.validateWrite?.(s);
           await persist(this.pendingPath, { action, key: s.key, at: Date.now() });
           await this.record('started', action, prompt.names.length);
           this.set({ phase: 'writing' });
+          // The chat can be cancelled while the journal is being flushed.
+          try {
+            req.validateWrite?.(s);
+          } catch (err) {
+            if (!s.interrupted) await fs.rm(this.pendingPath, { force: true });
+            throw err;
+          }
         };
         if (action === 'export') {
           await publish(
@@ -505,7 +568,8 @@ export class ProjectStateService {
       this.history.branch = next.git?.branch === '(detached)' ? next.git.head : next.git?.branch;
       if (action === 'import')
         this.history.imported =
-          previous?.probe?.pending !== false && this.history.imported !== previous?.probe?.revision
+          previous?.probe?.pending !== false && this.history.imported !== previous?.probe?.revision &&
+          !(previous && this.isPristine(previous))
             ? undefined
             : next.probe?.revision;
       if (action === 'update' || action === 'recover') delete this.history.imported;
