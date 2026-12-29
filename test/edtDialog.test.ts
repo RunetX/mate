@@ -1,0 +1,280 @@
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { edtRegistry, edtResult } from '../src/tools/edtTools';
+import { EdtDialogs, type DialogContext } from '../src/tools/edtDialog';
+import { findShell } from '../src/tools/edtShell';
+import { assertExternal, pageContent, pageUrl } from '../src/tools/edtExternal';
+import { SkillRegistry } from '../src/skills/skillRegistry';
+import { ToolRegistry } from '../src/tools/registry';
+import { createOneCTools } from '../src/tools/oneCTools';
+import { createWorkspaceTools } from '../src/tools/workspaceTools';
+import { talksMessage } from '../src/api/talks';
+import webResults from './fixtures/edt-chat/reference/web-results.json';
+
+const host = vi.hoisted(() => ({
+  root: '', approve: vi.fn(), update: vi.fn(), add: vi.fn(), remove: vi.fn(), points: [] as unknown[],
+  requests: vi.fn(), active: false, dns: vi.fn(), get: vi.fn(),
+}));
+vi.mock('node:dns/promises', () => ({ lookup: host.dns }));
+vi.mock('node:https', async original => ({ ...await original<typeof import('node:https')>(), get: host.get }));
+vi.mock('vscode', () => {
+  const file = (fsPath: string) => ({ scheme: 'file', fsPath, toString: () => fsPath });
+  return {
+    workspace: {
+      get workspaceFolders() { return [{ name: 'Demo', uri: file(host.root) }]; },
+      getConfiguration: () => ({ get: () => [] }), updateWorkspaceFolders: host.update,
+      isTrusted: true, textDocuments: [],
+    },
+    Uri: { file },
+    commands: { getCommands: async () => ['editor.action.formatDocument'], executeCommand: vi.fn() },
+    languages: { getLanguages: async () => [] },
+    window: { showWarningMessage: host.approve },
+    Position: class { constructor(public line: number, public character: number) {} },
+    Location: class { range; constructor(public uri: unknown, start: unknown) { this.range = { start }; } },
+    SourceBreakpoint: class { enabled = true; constructor(public location: unknown) {} },
+    debug: { get breakpoints() { return host.points; }, addBreakpoints: host.add, removeBreakpoints: host.remove,
+      get activeDebugSession() { return host.active ? session : undefined; } },
+  };
+});
+const session = { type: 'bsl', name: 'BSL', customRequest: host.requests,
+  get workspaceFolder() { return { uri: { scheme: 'file', fsPath: host.root } }; } };
+let base: ToolRegistry, registry: ToolRegistry, dialog: DialogContext, skills: SkillRegistry;
+let mode: 'plan' | 'build', permit: boolean;
+const store = new EdtDialogs();
+const bsl = 'Процедура Первый()\n  Второй();\nКонецПроцедуры\nПроцедура Второй()\n  Первый();\nКонецПроцедуры\n';
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  host.root = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-dialog-'));
+  host.points = [];
+  host.active = false;
+  host.approve.mockResolvedValue('Разрешить');
+  host.update.mockReturnValue(true);
+  mode = 'build';
+  permit = true;
+  await fs.writeFile(path.join(host.root, 'Example.bsl'), bsl);
+  await fs.writeFile(path.join(host.root, '.project'), '<projectDescription><name>Demo</name></projectDescription>');
+  base = new ToolRegistry();
+  for (const t of [...createWorkspaceTools(), ...createOneCTools()]) base.register(t);
+  dialog = { state: store.get('chat', host.root), mode: () => mode, permitNested: () => permit, permitExternal: () => permit };
+  skills = new SkillRegistry(path.resolve('media/skills'));
+  registry = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  store.clear();
+  await fs.rm(host.root, { recursive: true, force: true });
+});
+
+async function run(name: string, args: Record<string, unknown> = {}, id = 'call') {
+  const raw = JSON.stringify(args);
+  const call = { id, function: { name, arguments: raw } };
+  const result = await registry.executeToolCall(call, { workspaceRoot: host.root, autoApprove: true });
+  return edtResult(name, result, 3, raw);
+}
+async function json(name: string, args: Record<string, unknown> = {}) {
+  const result = await run(name, args);
+  expect(result.status, result.content ?? '').toBe('ok');
+  return JSON.parse(result.content!);
+}
+
+it('matches original Skill and NoCall results on the tool POST and keeps the command palette separate', async () => {
+  expect((await skills.listSkills()).some(s => s.id === 'git-commit')).toBe(true);
+  expect((await skills.listEdtSkills()).map(s => s.id)).toEqual(['docstring', 'review', 'explain', 'element']);
+  const builtin = (await run('Skill', { name: 'review' })).content!;
+  expect(builtin).toContain('Ревью кода');
+  expect(builtin).toContain('[Skill path: ' + path.resolve('media/edt/skills/review') + ']');
+  const dir = path.join(host.root, 'common', 'review');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'SKILL.md'), '---\nname: BSL Review\n---\nRead the file.');
+  registry = await edtRegistry(base, { root: host.root, dialog, skillRegistry: new SkillRegistry('', path.dirname(dir)) });
+  const skill = await run('Skill', { name: 'review' }, 'call1');
+  expect(skill.content).toContain(dir);
+  skill.content = skill.content!.replace(dir, 'C:/Home/.workmate/skills/review');
+  const message = talksMessage({ role: 'tool', parent_uuid: 'a1', content: [skill, await run('NoCall', {}, 'call2')] });
+  expect(message.content).toEqual(webResults.slice(0, 2));
+  expect((await run('NoCall', { command: 'x' })).status).toBe('error');
+});
+
+it('keeps both copies of a scoped skill and prefers the workspace copy for a short id', async () => {
+  const dir = path.join(host.root, '.workmate/skills/review');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'SKILL.md'), '---\nname: review\ndisplay_name: Review here\n---\nMy local rules.');
+  registry = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
+  expect(registry.get('Skill')!.definition.description).toContain('review-workspace\x60 — Review here [workspace]');
+  expect((await run('Skill', { name: 'review' })).content).toContain('My local rules.');
+  expect((await run('Skill', { name: 'review-common' })).content).not.toContain('My local rules.');
+});
+
+it('isolates the four plan actions per conversation, rejects paths and never writes files', async () => {
+  expect((await run('WritePlanFile', { content: 'Step' })).status).toBe('error');
+  mode = 'plan';
+  expect((await run('WritePlanFile', { path: '../bad', content: 'Step' })).status).toBe('error');
+  expect((await run('WritePlanFile', { content: 'Step' })).status).toBe('ok');
+  expect((await run('WritePlanFile', { content: 'Replace' })).status).toBe('error');
+  expect((await run('EditPlanFile', { old_content: 'Step', new_content: 'Next' })).status).toBe('ok');
+  expect((await run('ReadPlanFile')).plain_content).toContain('1:Next');
+  expect(store.get('other', host.root).plan.text).toBeUndefined();
+  expect(store.get('chat', 'other').plan.text).toBeUndefined();
+  expect((await run('DeletePlanFile')).status).toBe('ok');
+  expect((await run('ReadPlanFile')).status).toBe('error');
+  expect(await fs.readdir(host.root)).toEqual(['.project', 'Example.bsl']);
+});
+
+it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden tools and denied calls', async () => {
+  const result = await json('Code', {
+    language: 'ts', code: `
+      const files: string[] = (await tools.Glob({pattern:'*.bsl'})).items.map((i:any)=>i.path);
+      const text = await Promise.all(files.map(path=>tools.Read.raw({path})));
+      console.log(files.length);
+      return [text[0].includes('Второй'), typeof process, typeof require, typeof fetch, listTools().includes('Code'),
+        describeTool('Read').parameters.type, (await tools.safe('Execute',{})).kind];`,
+  });
+  expect(result.result).toEqual([true, 'undefined', 'undefined', 'undefined', false, 'object', 'permission_required']);
+  expect(result.logs).toEqual(['1']);
+  permit = false;
+  expect((await json('Code', { code: 'return (await tools.safe("GetProjects",{})).kind;' })).result).toBe('permission_required');
+  permit = true;
+  registry = await edtRegistry(base, { root: host.root, dialog }, new Set(['code']));
+  expect((await json('Code', { code: 'return [listTools(),(await tools.safe("Read",{})).kind]' })).result)
+    .toEqual([[], 'permission_required']);
+  expect(host.approve).not.toHaveBeenCalled();
+});
+
+it('limits time, tool count and path access inside Code', async () => {
+  expect((await run('Code', { code: 'while(true){}', timeout_ms: 100 })).status).toBe('error');
+  const tooMany = await run('Code', { code: 'for (let i=0;i<21;i++) await callTool("GetProjects",{});' });
+  expect(tooMany.status).toBe('error');
+  expect((await json('Code', { code: 'return (await tools.safe("Read",{path:"../private"})).ok' })).result).toBe(false);
+});
+
+it('gets a real version without a shell, rechecks permission and rejects non-whitelisted executables', async () => {
+  const args = { executable: 'node', args: ['--version'] };
+  expect(await json('Execute', args)).toMatchObject({ exit_code: 0, std_out: expect.stringContaining(process.version) });
+  expect(host.approve).toHaveBeenCalledOnce();
+  host.approve.mockResolvedValueOnce(undefined);
+  expect((await run('Execute', args)).status).toBe('rejected');
+  host.approve.mockImplementationOnce(() => { permit = false; return 'Разрешить'; });
+  expect((await run('Execute', args)).status).toBe('rejected');
+  expect((await run('Execute', { executable: 'cmd', args: ['/c', 'dir'] })).status).toBe('error');
+  expect((await run('Execute', { ...args, working_directory: '..' })).status).toBe('error');
+});
+
+it('checks Fetch targets, consent and the plain response with no network', async () => {
+  for (const url of ['file:///test', 'https://user@test.com', 'https://localhost/', 'http://127.1/',
+    'http://[::1]/', 'https://google.com/', 'http://169.254.169.254', 'https://example.com:1000']) {
+    expect(() => pageUrl(url)).toThrow();
+  }
+  for (const address of ['10.0.0.1', '192.168.0.1', '::ffff:127.0.0.1', 'fc00::1']) expect(() => assertExternal(address)).toThrow();
+  host.approve.mockResolvedValueOnce(undefined);
+  expect((await run('Fetch', { url: 'https://example.test/page' })).status).toBe('rejected');
+  const data = pageContent({ max_length: 4 }, 'https://example.test/', 404, 'text/html', Buffer.from('<b>Demo</b>'));
+  expect(data).toMatchObject({ content: '**De', next_index: 4, truncated: true, error: expect.stringContaining('404') });
+  const result = edtResult('Fetch', { tool_call_id: 'call', status: 'ok', content: JSON.stringify(data) }, 4);
+  expect(result.plain_content).toContain('next_index: 4\ntruncated: true');
+  expect(result.plain_content).toContain('---\n**De');
+});
+
+it('scans and imports real Eclipse descriptors under the selected root without touching project sources', async () => {
+  const child = path.join(host.root, 'Child');
+  await fs.mkdir(child);
+  await fs.writeFile(path.join(child, '.project'), '<projectDescription><name>Child</name></projectDescription>');
+  expect((await json('Glob', { pattern: '**/.project' })).items).toHaveLength(2);
+  const scan = await json('ImportProjects', { operation: 'scan' });
+  expect(scan.projects.map((p: { name: string }) => p.name)).toEqual(['Demo', 'Child']);
+  expect(host.update).not.toHaveBeenCalled();
+  expect((await json('ImportProjects', { path: child })).imported_count).toBe(1);
+  expect(host.update).toHaveBeenCalledWith(1, 0, expect.objectContaining({ name: 'Child' }));
+  expect((await run('ImportProjects', { path: '..' })).status).toBe('error');
+  expect((await run('ImportProjects', { operation: 'remove', delete_contents: true, projects: ['Child'] })).status).toBe('error');
+  expect(await fs.readFile(path.join(child, '.project'), 'utf8')).toContain('Child');
+});
+
+it('uses VS Code breakpoints and filters out stack frames outside the project', async () => {
+  const params = { modulePath: 'Example.bsl', lineNumber: 2 };
+  expect(await json('1c_debug', { command: 'status', params: {} })).toMatchObject({ sessions: [] });
+  await json('1c_debug', { command: 'addBreakpoint', params });
+  host.points = host.add.mock.calls[0][0];
+  expect(await json('1c_debug', { command: 'listBreakpoints', params: {} })).toMatchObject([params]);
+  await json('1c_debug', { command: 'removeBreakpoint', params });
+  expect(host.remove).toHaveBeenCalledWith(host.points);
+  host.active = true;
+  host.requests.mockResolvedValueOnce({ threads: [{ id: 1 }] }).mockResolvedValueOnce({ stackFrames: [
+    { source: { path: '../outside.bsl' }, line: 3 }, { name: 'Test', source: { path: 'Example.bsl' }, line: 2 },
+  ] });
+  expect(await json('1c_debug', { command: 'getState', params: {} })).toMatchObject({ frames: [params] });
+  expect((await run('1c_debug', { command: 'evaluate', params: {} })).status).toBe('error');
+});
+
+it('reads CPU profile samples with line selection and excludes unrelated files', async () => {
+  const f = path.join(host.root, 'Example.bsl');
+  const nodes = [f, path.join(host.root, '../foreign.bsl')].map((file, id) => ({
+    id, callFrame: { url: pathToFileURL(file).href, functionName: 'Первый', lineNumber: 1 },
+  }));
+  await fs.writeFile(path.join(host.root, 'example.cpuprofile'), JSON.stringify({
+    nodes, samples: [0, 1, 0], timeDeltas: [2000, 1000, 1000], startTime: 0, endTime: 4000,
+  }));
+  const summary = await json('GetProfilingHistory', { result_type: 'last' });
+  expect(summary.results[0].measurement).toMatchObject({ coveragePct: 75, methodsCount: 1, ownSumMs: 3 });
+  const scoped = await json('GetProfilingHistory', { result_type: 'all', scope: 'Example.bsl#Первый', min_percentile: 90 });
+  expect(scoped.results[0].methods[0].lines[0].code).toContain('Второй');
+});
+
+it('checks SELECT fields against metadata and refuses to certify unsupported queries', async () => {
+  const dir = path.join(host.root, 'src/Catalogs/Товары');
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, 'Товары.mdo'), '<Catalog><name>Товары</name><attributes><name>Цена</name></attributes></Catalog>');
+  expect((await json('ValidateQuery', { query: 'ВЫБРАТЬ Т.Цена ИЗ Справочник.Товары КАК Т' })).errors).toBe(0);
+  expect((await json('ValidateQuery', { query: 'ВЫБРАТЬ Скидка ИЗ Справочник.Товары' })).errors).toBe(1);
+  expect((await run('ValidateQuery', { query: 'ВЫБРАТЬ * ИЗ A JOIN B' })).status).toBe('error');
+  expect((await run('ValidateQuery', { query: '1+1', dcs_mode: true })).status).toBe('error');
+});
+
+it('walks a recursive BSL call graph without a language extension', async () => {
+  const root = { module_path: 'Example.bsl', project_name: 'Demo', line_number: 1, method_signature: 'Первый()' };
+  for (const direction of ['CALLERS', 'CALLEES']) {
+    const result = await json('GetCallHierarchy', { ...root, direction });
+    expect(result.entries).toMatchObject([{ method_signature: 'Второй', children: [{ method_signature: 'Первый', recursive: true }] }]);
+  }
+});
+
+it('uses an actual local JShell across calls and rejects unapproved Java expressions', async context => {
+  if (!await findShell(host.root)) return context.skip();
+  const manual = await json('JShellManual', { scenario: 'workspace_projects' });
+  const session = await json('JShellSession');
+  const args = { repl_session_id: session.repl_session_id, scope: 'eclipse', manual_ids: [manual.matched_scenarios[0].manual_id],
+    request_description: 'Read projects', response_description: 'Names' };
+  const initial = await json('JShell', { ...args,
+    code: 'var a = 123; for (IProject p : workspaceRoot.getProjects()) {System.out.println(p.getName());}' });
+  expect(initial.std_out.trim()).toBe('Demo');
+  expect((await json('JShell', { ...args, code: 'System.out.println(a + 2);' })).std_out.trim()).toBe('125');
+  expect((await run('JShell', { ...args, code: 'System.out.println(System.getenv("HOME"));' })).status).toBe('error');
+  expect((await run('JShell', { ...args, code: 'System.out.println(42);', manual_ids: [] })).status).toBe('error');
+  expect((await run('JShell', { ...args, code: 'System.out.println(42);', repl_session_id: 'unknown' })).status).toBe('error');
+}, 30000);
+
+it('pins the approved address in Fetch, never follows redirects or contacts a private IP', async () => {
+  host.dns.mockResolvedValueOnce([{ address: '93.184.216.34', family: 4 }]);
+  host.get.mockImplementationOnce((_url, options, resolve) => {
+    expect(options.agent).toBe(false);
+    expect(options.headers).not.toHaveProperty('Authorization');
+    options.lookup('example.test', {}, (_error: unknown, ip: string) => expect(ip).toBe('93.184.216.34'));
+    resolve({ headers: { 'content-type': 'text/plain', location: 'http://127.0.0.1/' }, statusCode: 302,
+      async * [Symbol.asyncIterator]() { yield Buffer.from('text'); } });
+    return { on: vi.fn() };
+  });
+  expect(await json('Fetch', { url: 'https://example.test/doc' })).toMatchObject({ status: 302, content: 'text' });
+  host.dns.mockResolvedValueOnce([{ address: '192.168.0.8', family: 4 }]);
+  expect((await run('Fetch', { url: 'https://example.test/doc' })).status).toBe('error');
+  expect(host.get).toHaveBeenCalledOnce();
+});
+
+it('does not offer Java services with a missing local runtime', async () => {
+  vi.stubEnv('JAVA_HOME', path.join(host.root, 'missing'));
+  const noJdk = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
+  expect(noJdk.getClientToolDefinitions().filter(t => t.name.startsWith('JShell'))).toEqual([]);
+  expect(noJdk.has('Code')).toBe(true);
+});

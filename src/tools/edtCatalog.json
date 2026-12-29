@@ -109,6 +109,32 @@
     }
   },
   {
+    "name": "JShellManual",
+    "description": "Provides scenario-oriented guidance for writing Java code for JShell.\n\nThis does NOT cover editing 1C metadata or configurations: all 1C-entity editing (objects, attributes, forms, templates, subordinate objects, the configuration) MUST use the 1C_EditMetadata tool. The scenarios here are general (non-1C-entity) guidance only.\n\nUse this tool to retrieve scenario-oriented markdown guidance before writing JShell code for APIs covered by the manual.\nThe authoritative workflow rules are in the matched markdown guides. Confirm APIs not covered by the matched guide in the documentation or a source file.\n\nWhen calling JShell, always pass `scope`, `request_description`, and `response_description`. Use the scope that matches the selected binding provider. The request description says what will be done; the response description says what was done. After JShell, inspect JSON field `required_next_step` when present.\n\nPass a scenario id from the categorized list below directly; you can also pass free text and the tool will fuzzy-match.\n\nAvailable scenarios by category:\n\n- **misc** (4): active_workbench, eclipse_overview, execute_command, workspace_projects\n\n\nResponse shape:\n- `matched_scenarios`: hits with full guide_markdown and the scenario `manual_id`.\n- `available_scenarios`: compact `{manual_id, category}` directory; present only when match is fuzzy or absent.\n- `suggestions`: did-you-mean list when no match (instead of error).\n- `status`: exact | fuzzy | not_matched | browse | directory.\n\nThe `manual_id` from `matched_scenarios` MUST be passed back to JShell in its required `manual_ids` parameter. JShell rejects calls whose `manual_ids` is empty or contains ids not in this catalog, so loading a scenario here is the only way to obtain a valid id.\n\nSuggested workflow:\n1. Call JShellManual with a convention-matching scenario id.\n2. If status is `not_matched` or `fuzzy`, refine using `suggestions` or `available_scenarios`.\n3. Create or reuse a session with JShellSession.\n4. Confirm API calls not already proven by the matched guide in the documentation or in a source file before writing them.\n5. Execute the generated code with JShell.\n6. Follow the matched markdown guide for validation and follow-up tools.\n7. If JShell returns an API-specific error, return to JShellManual with a better matching scenario id.\n",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "api_scope": {
+          "type": "string",
+          "description": "Optional scope filter: edt, eclipse, or both."
+        },
+        "scenario": {
+          "type": "string",
+          "description": "Scenario id (e.g. `execute_command`) or free-text topic. Naming convention: <verb>_<entity>. See tool description for the categorized list of ids. 1C metadata/configuration CRUD (create/edit/delete catalogs, documents, etc.) is NOT covered here — use the dedicated metadata-editing tool for that instead."
+        },
+        "max_results": {
+          "type": "integer",
+          "description": "Optional max number of matched scenarios. Default 5."
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional category filter: create | edit | delete | composite | enhanced | reference | configuration. Combine with empty `scenario` to browse a category."
+        }
+      },
+      "required": []
+    }
+  },
+  {
     "name": "ZipExtract",
     "description": "Extracts entries of a ZIP archive (ZipExtract) into a directory of the same IDE project.\n\nUsage:\n- Arguments must be a single JSON object.\n- The whole call is validated before the first write: an entry name that escapes the destination, an existing file without `overwrite`, or a total over 268435456 bytes or 10000 entries fails the call as a whole, and nothing is extracted.\n- `pattern` narrows which entries are extracted, with '/' as the separator.\n- An existing file is refused unless \"overwrite\": true is passed.\n- Use this tool to unpack an archive the user asked to unpack; prefer ZipRead when one file is enough.",
     "parameters": {
@@ -178,6 +204,27 @@
     }
   },
   {
+    "name": "1c_debug",
+    "description": "Runs a 1C project in normal or debug mode and performs debug operations (breakpoints, call stack, variables, stepping) through the 1C:EDT API.\n\nUse it whenever the user wants to start, restart or close a 1C application, debug it, set or remove breakpoints, see where execution stopped, read or change variable values, evaluate a BSL expression, or step through code (step over / step into / step out / continue / pause). Never answer such questions from the source text - the answer is the live state of the running application.\n\nDo not send the user to EDT for what this tool does itself: an infobase is created with createInfobase and updated with updateInfobase, and a launch configuration is created automatically by launchByProjectNameAndAppId.\n\nTypical flow: listApplications (no infobase -> createInfobase) -> launchByProjectNameAndAppId (mode=debug, updateBeforeLaunch=true) -> addBreakpoint -> waitForSuspend -> getState / getVariables / getVariable / evaluate / setVariable -> stepAction -> terminate.\n\nBefore launching anything, call status: when hasSuspendedThreads is true a session is ALREADY suspended at a breakpoint - work with it instead of launching again, because a new launch terminates the suspended session. sessionIndex/threadIndex may always be omitted: the suspended thread is then found automatically.\n\nWhat the user asks -> what to call: \"run/start/launch it\" -> launchByProjectNameAndAppId or launchByConfigName; \"close/stop the application\" -> terminate; \"the project has no infobase\" -> createInfobase; \"update the database\" -> updateInfobase; \"where did it stop\" -> getState; \"what is X equal to\" -> getVariable; \"step / next line\" -> stepAction stepOver; \"go inside the procedure/function\" -> stepAction stepInto; \"step out / finish this procedure\" -> stepAction stepReturn; \"continue\" -> stepAction resume; \"pause\" -> stepAction suspend.\n\nSupported commands:\n\n**addBreakpoint**\n  Adds breakpoints: ordinary ones (module path + line number), conditional, hit-count based, and EXCEPTION breakpoints (onException=true).\n\tCommands:\n\taddBreakpoint\n\tParameters:\n\t- Call name: modulePath\n\t  Required: yes\n\t  Type: String\n\t  Description: Module path (format: CommonModules/MyModule/Module.bsl, Documents/Receipt/Forms/Form/Module.bsl)\n\t- Call name: lineNumber\n\t  Required: yes\n\t  Type: Integer\n\t  Description: Line number (a positive integer)\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project, when the module exists in several projects\n\t- Call name: condition\n\t  Required: no\n\t  Type: String\n\t  Description: Condition - a BSL expression (optional)\n\t- Call name: hitCount\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Hit count - suspend on the N-th hit\n\t- Call name: hitCondition\n\t  Required: no\n\t  Default value: equals\n\t  Type: String\n\t  Description: Comparison rule: equals, greaterOrEqual, lessOrEqual, multiple\n\t- Call name: replace\n\t  Required: no\n\t  Default value: false\n\t  Type: Boolean\n\t  Description: Remove all breakpoints of the file before adding\naddBreakpointsOnException\n\tParameters:\n\t- Call name: exceptionMessage\n\t  Required: no\n\t  Type: String\n\t  Description: Error text filter (empty = all errors)\naddBreakpoints\n\tParameters:\n\t- Call name: breakpoints\n\t  Required: yes\n\t  Type: List\n\t  Description: Array of breakpoints: [{\"modulePath\":\"...\",\"lineNumber\":N,\"condition\":\"...\"}}\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project to look the modules up in (optional)\n\n\n\n**createInfobase**\n  Creates a new file infobase for a 1C project, binds it to the project and loads the configuration into it, so the project can be launched and debugged. Use it when listApplications shows no infobase for the project. It never touches an existing infobase.\n\tCommands:\n\tcreateInfobase\n\tParameters:\n\t- Call name: projectName\n\t  Required: yes\n\t  Type: String\n\t  Description: 1C project name\n\t- Call name: infobaseName\n\t  Required: no\n\t  Type: String\n\t  Description: Name of the new infobase in the infobase list (optional - generated from the project name)\n\t- Call name: platformVersion\n\t  Required: no\n\t  Type: String\n\t  Description: Platform version to create it with, e.g. 8.3.24 (optional - the version the project declares)\n\t- Call name: loadConfiguration\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Load the project configuration into the new infobase right away (true by default)\n\n\n\n**evaluate**\n  Evaluates an arbitrary BSL expression in the context of a suspended frame.\n\tCommands:\n\tevaluate\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\t- Call name: frameIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Stack frame index (0 by default)\n\t- Call name: expression\n\t  Required: yes\n\t  Type: String\n\t  Description: BSL expression to evaluate (required)\n\n\n\n**getState**\n  Call stack and current execution position: the frames with their line numbers and variable counts.\n\tCommands:\n\tgetState\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\t- Call name: maxFrames\n\t  Required: no\n\t  Default value: 10\n\t  Type: Integer\n\t  Description: Maximum number of frames (10 by default)\n\n\n\n**getVariable**\n  Value of a single variable by name, optionally expanding its nested properties.\n\tCommands:\n\tgetVariable\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\t- Call name: frameIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Stack frame index (0 by default)\n\t- Call name: variableName\n\t  Required: yes\n\t  Type: String\n\t  Description: Variable name (required)\n\t- Call name: maxDepth\n\t  Required: no\n\t  Default value: 2\n\t  Type: Integer\n\t  Description: Depth of nested property expansion (2 by default)\n\n\n\n**getVariables**\n  All variables of a frame - locals, module variables and properties - with their values and types. Expansion depth is 1 by default.\n\tCommands:\n\tgetVariables\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\t- Call name: frameIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Stack frame index (0 by default - the topmost frame)\n\t- Call name: maxDepth\n\t  Required: no\n\t  Default value: 1\n\t  Type: Integer\n\t  Description: Depth of nested variable expansion (1 by default)\n\n\n\n**launch**\n  Starts 1C:Enterprise in debug mode. Updates the infobase, starts the client and attaches the debug server. Pass either projectName + applicationId, or launchConfigurationName\n\tCommands:\n\tlaunchByProjectNameAndAppId\n\tParameters:\n\t- Call name: projectName\n\t  Required: yes\n\t  Type: String\n\t  Description: 1C project name\n\t- Call name: applicationId\n\t  Required: yes\n\t  Type: String\n\t  Description: Application id (get it with listApplications)\n\t- Call name: updateBeforeLaunch\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Update the infobase before launching\n\t- Call name: mode\n\t  Required: no\n\t  Default value: debug\n\t  Type: String\n\t  Description: Launch mode (debug or run)\n\t- Call name: terminateSuspended\n\t  Required: no\n\t  Default value: false\n\t  Type: Boolean\n\t  Description: Allow the launch when another session is suspended at a breakpoint (it is terminated then)\nlaunchByConfigName\n\tParameters:\n\t- Call name: launchConfigurationName\n\t  Required: yes\n\t  Type: String\n\t  Description: EDT launch configuration name\n\t- Call name: updateBeforeLaunch\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Update the infobase before launching\n\t- Call name: mode\n\t  Required: no\n\t  Default value: debug\n\t  Type: String\n\t  Description: Launch mode (debug or run)\n\t- Call name: terminateSuspended\n\t  Required: no\n\t  Default value: false\n\t  Type: Boolean\n\t  Description: Allow the launch when another session is suspended at a breakpoint (it is terminated then)\nlaunchByProjectAndObjectNames\n\tParameters:\n\t- Call name: projectName\n\t  Required: yes\n\t  Type: String\n\t  Description: External data processors/reports project\n\t- Call name: objectName\n\t  Required: yes\n\t  Type: String\n\t  Description: Data processor/report object name (when the project has several)\n\t- Call name: applicationId\n\t  Required: no\n\t  Type: String\n\t  Description: Application id of the main configuration (when the data processor has no infobase of its own)\n\t- Call name: updateBeforeLaunch\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Update the infobase before launching\n\t- Call name: mode\n\t  Required: no\n\t  Default value: debug\n\t  Type: String\n\t  Description: Launch mode (debug or run)\n\t- Call name: terminateSuspended\n\t  Required: no\n\t  Default value: false\n\t  Type: Boolean\n\t  Description: Allow the launch when another session is suspended at a breakpoint (it is terminated then)\n\n\n\n**listApplications**\n  Lists the applications (infobases) registered for 1C projects: id, name, project and infobase update state. This is where the applicationId for the launchByProjectNameAndAppId scenario comes from.\n\tCommands:\n\tlistApplications\n\tParameters:\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project name to filter by (optional - without it all projects are listed)\n\n\n\n**listBreakpoints**\n  Lists all breakpoints with their module path, line number, enabled state, condition and hit count.\n\tCommands:\n\tlistBreakpoints\n\tParameters:\n\n\n\n**listConfigurations**\n  Lists the EDT launch configurations with their name, project and infobase.\n\tCommands:\n\tlistConfigurations\n\tParameters:\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project name to filter by (optional)\n\n\n\n**listRuntimes**\n  Lists the 1C:Enterprise platform installations registered in EDT (version, architecture, location). Use it when a launch fails to resolve a platform: the version the project needs must be among them.\n\tCommands:\n\tlistRuntimes\n\tParameters:\n\n\n\n**removeBreakpoint**\n  Removes breakpoints: ordinary ones, exception breakpoints, all of them, a single one or an array.\n\tCommands:\n\tremoveBreakpointsOnException\n\tParameters:\nremoveAllBreakpoints\n\tParameters:\nremoveBreakpoints\n\tParameters:\n\t- Call name: modulePath\n\t  Required: yes\n\t  Type: String\n\t  Description: Module path\n\t- Call name: lineNumber\n\t  Required: no\n\t  Type: Integer\n\t  Description: Line number (when omitted, all breakpoints of the module)\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project, when the path is not unique\nremoveBreakpointsBatch\n\tParameters:\n\t- Call name: breakpoints\n\t  Required: yes\n\t  Type: List\n\t  Description: Array of breakpoints: [{\"modulePath\":\"...\",\"lineNumber\":N}]\n\n\n\n**setVariable**\n  Changes a variable value on the fly: the variable is changed in the suspended frame and execution continues with the new value.\n\tCommands:\n\tsetVariable\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\t- Call name: frameIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Stack frame index (0 by default)\n\t- Call name: variableName\n\t  Required: yes\n\t  Type: String\n\t  Description: Variable name (required)\n\t- Call name: value\n\t  Required: yes\n\t  Type: String\n\t  Description: New value as a BSL literal: a number 5, a quoted string \"text\", Истина/Ложь, a date '20260101' and so on\n\n\n\n**status**\n  State of the debug sessions: threads, breakpoints, debug server URL and execution state.\n\tCommands:\n\tstatus\n\tParameters:\n\n\n\n**stepAction**\n  Controls execution: resume, stepOver (step without entering), stepInto (step entering the call), stepReturn (step out), suspend.\n\tCommands:\n\tstepAction\n\tParameters:\n\t- Call name: action\n\t  Required: yes\n\t  Type: String\n\t  Description: Action to perform: \"resume\", \"stepOver\", \"stepInto\", \"stepReturn\", \"suspend\"\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Debug session index (0 by default)\n\t- Call name: threadIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Thread index (0 by default)\n\n\n\n**terminate**\n  Terminates a debug or run session (the 1C client is closed together with the session).\n\tCommands:\n\tterminate\n\tParameters:\n\t- Call name: sessionIndex\n\t  Required: no\n\t  Default value: 0\n\t  Type: Integer\n\t  Description: Session index as printed by the status command (0 by default)\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Terminate the session of this project instead of addressing it by index - preferred when several sessions run\n\t- Call name: launchConfigurationName\n\t  Required: no\n\t  Type: String\n\t  Description: Terminate the session started from this launch configuration\n\n\n\n**toggleBreakpoint**\n  Enables or disables a breakpoint.\n\tCommands:\n\ttoggleBreakpoint\n\tParameters:\n\t- Call name: modulePath\n\t  Required: yes\n\t  Type: String\n\t  Description: Module path\n\t- Call name: lineNumber\n\t  Required: yes\n\t  Type: Integer\n\t  Description: Line number (a positive integer)\n\t- Call name: enabled\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Enable (true) or disable (false)\n\t- Call name: projectName\n\t  Required: no\n\t  Type: String\n\t  Description: Project, when the path is not unique\n\n\n\n**updateInfobase**\n  Updates the infobase of a project from its sources (the headless equivalent of 'Update database configuration' in EDT). Use it when listApplications reports updateState INCREMENTAL_UPDATE_REQUIRED or FULL_UPDATE_REQUIRED: on an out-of-date infobase breakpoints do not fire and variable values are wrong.\n\tCommands:\n\tupdateInfobase\n\tParameters:\n\t- Call name: projectName\n\t  Required: yes\n\t  Type: String\n\t  Description: 1C project name\n\t- Call name: applicationId\n\t  Required: no\n\t  Type: String\n\t  Description: Infobase id from listApplications (optional - the only infobase of the project, or its default one, is used)\n\t- Call name: fullReload\n\t  Required: no\n\t  Default value: false\n\t  Type: Boolean\n\t  Description: Reload the whole configuration instead of an incremental update - slow, for a damaged increment journal\n\t- Call name: terminateSessions\n\t  Required: no\n\t  Default value: true\n\t  Type: Boolean\n\t  Description: Close the 1C sessions holding the infobase; without it the update fails while a session is connected\n\n\n\n**waitForSuspend**\n  Waits until execution suspends at a breakpoint and returns the position it stopped at. Call it right after a launch instead of polling status: the 1C client needs several seconds to start.\n\tCommands:\n\twaitForSuspend\n\tParameters:\n\t- Call name: timeoutSeconds\n\t  Required: no\n\t  Default value: 60\n\t  Type: Integer\n\t  Description: How long to wait, in seconds (60 by default, 240 at most)\n\n\n\n\n\n\nUsage:\n\tThe request is JSON with the fields: command (either a command name OR a scenario name from the list above - both work) and params (the scenario parameters; pass an empty object when the scenario has none).\n\tWhen a command has several scenarios, the scenario is chosen by the parameters you pass - pass the parameters of exactly one scenario.\nRequest example:\n{\r\n  \"command\": \"launchByConfigName\",\r\n  \"params\": {\r\n    \"launchConfigurationName\": \"confgNumber9\",\r\n    \"updateBeforeLaunch\": true,\r\n    \"mode\": \"run\"\r\n  }\r\n}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "description": "Scenario parameters; pass an object without fields when the scenario has none"
+        },
+        "command": {
+          "type": "string",
+          "description": "Name of the command to call, or of one of its scenarios listed in the description. Required."
+        }
+      },
+      "required": [
+        "command",
+        "params"
+      ]
+    }
+  },
+  {
     "name": "ZipCreate",
     "description": "Packs files and directories of an IDE project into a ZIP archive (ZipCreate).\n\nUsage:\n- Arguments must be a single JSON object.\n- A directory contributes its files recursively under its own name, with forward slashes; version-control and build directories (.vs, node_modules, .vscode, obj, bin, .idea, .git, artifacts) are skipped unless \"exclude_defaults\": false.\n- At most 1024 paths and 268435456 bytes of source are accepted in one call.\n- An existing archive is refused unless \"overwrite\": true is passed.\n- The archive is written to a temporary file and moved into place only once it is complete, so a failed call leaves no half-written archive behind.",
     "parameters": {
@@ -223,6 +270,44 @@
     }
   },
   {
+    "name": "ImportProjects",
+    "description": "Brings projects that already exist on disk into the workspace, and removes them again.\n\nUse it right after `JGit` clone: a clone only writes files, so until this tool runs the workspace has no project, no builders and no markers, and `JGit` connect has nothing to share with the Git team provider.\n\nOperations:\n- `scan` - report what could be imported under `path`, changing nothing.\n- `import` (default) - import every directory with a `.project` file, in place (the project stays inside the working tree, so git keeps seeing the files), then register the repository in \"Git Repositories\", share the projects, and wait for the build.\n- `remove` - remove the named projects from the workspace (`delete_contents` also deletes their files). Needed to run a scenario twice on the same workspace.\n\nWhat it cannot do:\n- 1C:EDT sources without a `.project` file, and 1C:Enterprise platform XML dumps, are reported with `status: \"not_importable\"` and the reason. They are NOT imported. Report that to the user - do not claim the repository was loaded into the workspace.\n\nUsage:\n- Arguments must be a single JSON object.\n- `path` is the directory to scan, normally the clone's root.\n- Read `warnings` and every project's `status`: a non-empty `warnings` means the import was partial, whatever the count says.\n\nRelated tools:\n- Clone and share: `JGit`.\n- List what the workspace has: `GetProjects`.\n- Read the problems of an imported project: `GetMarkers`.\n\nExample:\n  Q: {\n  \"path\": \"D:\\\\Projects\\\\_Eclipse\\\\EDT_Plugin\\\\GitConverter\",\n  \"operation\": \"import\"\n}\n  A: {\n  \"operation\": \"import\",\n  \"root\": \"D:\\\\Projects\\\\_Eclipse\\\\EDT_Plugin\\\\GitConverter\",\n  \"projects\": [\n    { \"name\": \"GitConverter\", \"path\": \"…\\\\GitConverter\", \"kind\": \"eclipse\",\n      \"status\": \"imported\", \"natures\": [\"org.eclipse.jdt.core.javanature\"], \"message\": null }\n  ],\n  \"imported_count\": 1,\n  \"git\": { \"repository_registered\": true, \"repository_added_now\": true,\n            \"shared_projects\": [\"GitConverter\"] },\n  \"build_settled\": true,\n  \"warnings\": []\n}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path of the directory to scan for projects (the clone's root). Required for scan and import; not used by remove, which takes `projects` instead."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Project names AS WRITTEN IN .project: the ones to remove, or - for import - the only ones to import. It is a filter on what is found, not the name to give them. Omit to import everything found."
+        },
+        "on_name_conflict": {
+          "type": "string",
+          "description": "What to do when the workspace already has a project with that name at another location: fail (default), skip, or rename."
+        },
+        "wait_build": {
+          "type": "boolean",
+          "description": "Wait for the build and validation of the imported projects to settle before answering. Default true - without it markers read afterwards may be incomplete."
+        },
+        "delete_contents": {
+          "type": "boolean",
+          "description": "For remove: also delete the project's own directory from disk. Default false. It deletes the project directory, NOT the clone around it - inside a working tree git then reports those files as deleted, so remove the clone directory separately if that is what was meant."
+        },
+        "operation": {
+          "type": "string",
+          "description": "One of: scan, import (default), remove. Optional: omitted operation means import."
+        },
+        "import_as": {
+          "type": "object",
+          "description": "Name to import a project under, keyed by its name in .project, e.g. {\"HelloPlugin\": \"HelloPlugin2\"}. Use this to choose the name instead of editing the .project file, which changes the working tree behind git's back. The new name is written into .project by the import, which git will show as a change."
+        }
+      },
+      "required": []
+    }
+  },
+  {
     "name": "Delete",
     "description": "Deletes a project file.\n\nUsage:\n- Arguments must be a single JSON object.\n- Verify the file exists before deletion.\n- This operation cannot be undone.\n- Review file content and impact before deleting.\n\nRelated tools:\n- Read file: `Read`.\n- Review history: `JGit`, `LocalHistory`.\n\nExample:\n  Q: {\n  \"path\": \"C:/Projects/AccountingSystem/src/MainModule.bsl\"\n}\n  A: File deleted: \"C:/Projects/AccountingSystem/src/MainModule.bsl\"",
     "parameters": {
@@ -257,6 +342,15 @@
         "project_name",
         "object_id"
       ]
+    }
+  },
+  {
+    "name": "JShellSession",
+    "description": "Creates a new JShell REPL session.\n\n**Purpose:**\n- JShell provides access to APIs exposed by installed binding providers\n- Use when you need to perform operations not available via other tools\n- Session preserves state between JShell calls\n- NOT for 1C metadata: creating/editing/deleting 1C entities or configurations must use the 1C_EditMetadata tool, not JShell. JShell is a general-purpose fallback only\n\n**When to use:**\n- **AFTER** calling JShellManual to get the scenario-specific template and its `manual_id`. JShell rejects calls whose required `manual_ids` parameter is empty or contains ids not in the live catalog, so you must load a manual scenario first regardless\n- Before calling JShell for execution\n- To check available bindings\n- To get a fresh `repl_session_id` for JShell calls\n\n**Usage:**\n- Takes no parameters\n- Does not accept `code`, `scope`, `request_description`, or `response_description`\n- Always creates a new session\n- Returns: `repl_session_id` and available bindings\n- Use the returned `repl_session_id` in subsequent JShell calls\n- Pass `scope`, descriptions, and code only to JShell\n- Available JShell scopes from binding providers: eclipse\n\n### Available bindings:\nPre-configured objects available in JShell sessions:\n\n**`handlerService`**\nEclipse IHandlerService: execute commands and obtain the live IEvaluationContext\n```java\nObject result = handlerService.executeCommand(\"org.eclipse.ui.file.save\", null);\nSystem.out.println(result);\n```\n**`workspaceRoot`**\nEclipse workspace root for accessing all projects\n```java\n## IWorkspaceRoot - Workspace Root\n\nEclipse workspace root for accessing all projects.\n\n### Get Project by Name\n```java\n// Get project by name\nIProject project = workspaceRoot.getProject(\"MyProject\");\nif (project.exists()) {\n    System.out.println(\"Project exists: \" + project.getName());\n}\n```\n\n### Get All Projects\n```java\n// Get all projects in workspace\nIProject[] projects = workspaceRoot.getProjects();\nfor (IProject project : projects) {\n    System.out.println(\"Project: \" + project.getName());\n}\n```\n\n\n```\n**`workbench`**\nEclipse workbench instance\n```java\nvar activeWindow = workbench.getActiveWorkbenchWindow();\nSystem.out.println(\"Active window: \" + activeWindow);\nvar activePage = activeWindow != null ? activeWindow.getActivePage() : null;\nSystem.out.println(\"Active page: \" + activePage);\n```\n**`commandService`**\nEclipse ICommandService: lookup Command objects and build ParameterizedCommand\n```java\nvar cmd = commandService.getCommand(\"org.eclipse.ui.file.save\");\nSystem.out.println(\"defined=\" + cmd.isDefined());\n```\n\n**Examples:**\n  Create session: Q: {}\n  A: {\"repl_session_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"available_bindings\":[\"workbench\"]}",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
     }
   },
   {
@@ -726,6 +820,47 @@
     }
   },
   {
+    "name": "JShell",
+    "description": "Executes Java code using JShell REPL. Preserves state across executions.\n\n**IMPORTANT:**\n- Do NOT use JShell to create, modify, rename, delete, move, attach, link, or unlink 1C metadata or configurations — Catalog, Document, Enum, registers, ChartOf*, BusinessProcess, Task, ExchangePlan, CommonModule, CommonAttribute, Subsystem, DefinedType, Constant, forms, templates, subordinate objects, the configuration project and the Configuration root, etc. All 1C-entity editing MUST go through the 1C_EditMetadata tool. JShell is only a general-purpose fallback for operations that are not 1C-entity editing\n- The `manual_ids` parameter is required and validated against the live scenario catalog. Call JShellManual first, read the `manual_id` from its response, and pass it back here. Calls with empty `manual_ids` or unknown ids are rejected before execution\n- NEVER invent Java API calls, method overloads, enum constants, package names, or type names. Confirm an unfamiliar API in a source file with Read or SearchText, or execute a small exploratory snippet that prints the API before relying on it\n- If a previous execution failed with `cannot find symbol`, `method not found`, or `package does not exist`, read the failing type's source or documentation instead of guessing APIs\n- Choose `scope` from the allowed values listed in the `scope` parameter. Scope-specific required next steps are returned in JSON field `required_next_step` by the matching `IJShellBindingProvider`\n- Scope providers pre-import common safe API classes. Do not add redundant wildcard imports; when a missing type is truly needed, add an explicit import or use a fully-qualified class name\n- You MUST call JShellSession tool first to create or get a valid session ID\n- This tool will fail with error if you provide an invalid or non-existent session ID\n- NEVER block the calling thread inside a snippet. This code runs on the Eclipse UI thread, so Job.join(), Future.get(), CountDownLatch.await(), Thread.sleep(), Object.wait(), or any other blocking wait will FREEZE the IDE and can DEADLOCK — the awaited job often needs the UI thread to finish. To run background work, schedule it (e.g. Job.schedule()) and return immediately without joining; do the work inline only if it does not wait on another thread. Snippets that block too long are interrupted by a UI watchdog and fail with a retryable error\n\n**When to use:**\n- Use when other IDE tools (JGit , Read, etc.) cannot accomplish the task — this NEVER includes 1C metadata/configuration editing, which has its own dedicated tool (1C_EditMetadata) and must never fall back to JShell for that reason\n\n**IDE commands (PREFERRED path):**\n- IDE commands are executed by JAVA CODE via this tool (bindings `commandService`/`handlerService`), discovered via GetCommandCategories and GetCommands.\n- Before executing a command, call JShellManual and prefer the matching command scenario instead of improvising code:\n  - workflow of discovering and calling any command -> `eclipse_command_workflow`; invocation patterns -> `execute_command`\n  - save/close/refresh/build -> `eclipse_commands_files_build`\n  - undo/copy/paste/rename/find/views -> `eclipse_commands_edit_navigate`\n  - run last/debug/terminate -> `eclipse_commands_run_debug`\n- Only scenario ids actually returned by JShellManual are valid — do not assume ids for scopes or workflows (e.g. 1C:EDT-specific commands) that were not returned by that tool; call it first and use `available_scenarios`/`suggestions` to discover what exists\n\n**Key requirements:**\n- Use ONLY complete statements with `;` (e.g., `int x = 10;`)\n- NO expressions like `x`, `2+2` - use `System.out.println()` instead\n- Output MUST be in main thread for result capture\n- DO NOT use without a value `return;` - always return any value (e.g., `return null;`)\n- Non-trivial snippets SHOULD be wrapped in `{ ... }` to keep local variables local in persistent JShell sessions\n- Calls with the same `repl_session_id` are executed sequentially; wait for the previous result before relying on changed session state\n- `request_description` describes what will be done and is shown as request markdown\n- `response_description` describes what was done and is shown as response markdown\n- `request_description` and `response_description` must match the actual user request and executed code\n\n**Available bindings:**\n- Pre-configured objects are available in JShell\n- See JShellSession for the full binding list, descriptions, restrictions, and examples\n- Bindings are already available as variables, for example `commandService`, `handlerService`, `workbench`.\n- DO NOT use `JShellObjectBridge.retrieve()` - it is for internal use only.\n\n**Workflow:**\n1. **MUST** call JShellManual before generating any code, for any task, so its live catalog can either return a matching guide or confirm none exists. This step never authorizes 1C metadata/configuration CRUD via JShell — that stays banned regardless of what the manual returns (see IMPORTANT notes above); if the manual has no non-metadata guide for the task either, do not improvise around the ban\n2. Call JShellSession to create/get session and ID\n3. If the manual exact guide does not cover needed APIs, confirm them in the API documentation or a source file before writing calls that depend on them\n4. Use JShell with that ID to execute code\n5. Follow JSON field `required_next_step` when it is returned by the active binding provider\n6. Reuse same ID to maintain state\n\n**⚠️ RESTRICTED TYPES (security restrictions):**\nThe following types are NOT ALLOWED:\n- `java.awt.*`\n- `java.awt.datatransfer.*`\n- `java.io.File`\n- `java.io.FileInputStream`\n- `java.io.FileOutputStream`\n- `java.io.FileReader`\n- `java.io.FileWriter`\n- `java.io.ObjectInputStream`\n- `java.io.ObjectOutputStream`\n- `java.io.PrintStream`\n- `java.io.PrintWriter`\n- `java.io.RandomAccessFile`\n- `java.lang.ClassLoader`\n- `java.lang.Process`\n- `java.lang.ProcessBuilder`\n- `java.net.HttpURLConnection`\n- `java.net.ServerSocket`\n- `java.net.Socket`\n- `java.net.URI`\n- `java.net.URL`\n- `java.net.URLClassLoader`\n- `java.nio.channels.FileChannel`\n- `java.nio.file.*`\n- `java.rmi.*`\n- `java.security.*`\n- `java.sql.*`\n- `java.util.Timer`\n- `java.util.TimerTask`\n- `java.util.concurrent.ForkJoinPool`\n- `java.util.concurrent.ThreadPoolExecutor`\n- `java.util.prefs.*`\n- `javax.mail.*`\n- `javax.management.*`\n- `javax.naming.*`\n- `javax.naming.directory.*`\n- `javax.script.*`\n- `javax.swing.*`\n- `javax.xml.transform.*`\n- `org.xml.sax.*`\n\n**Parameters:**\n- `scope` (required): Execution scope. Allowed values: eclipse\n- `request_description` (required): Short user-visible description of what will be done\n- `response_description` (required): Short user-visible description of what was done\n- `code` (required): Complete Java statements ending with `;`\n- `repl_session_id` (required): Session ID from JShellSession tool\n- `manual_ids` (required): Non-empty array of `manual_id` strings from JShellManual. Validated against the live catalog — invented ids are rejected\n\nExample: `{\"scope\":\"eclipse\",\"request_description\":\"Read active Eclipse window title.\",\"response_description\":\"Active Eclipse window title was printed.\",\"code\":\"var window = workbench.getActiveWorkbenchWindow();\\nif (window != null) { System.out.println(\\\"Active window: \\\" + window.getShell().getText()); }\",\"repl_session_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"manual_ids\":[\"active_workbench\"]}`\nResponse: `{\"return_value\":null,\"repl_session_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"std_out\":\"Active window: Eclipse\\n\",\"std_err\":\"\"}`",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "response_description": {
+          "type": "string",
+          "description": "Required user-visible response markdown: what was done."
+        },
+        "repl_session_id": {
+          "type": "string",
+          "description": "Session ID (UUID string) from JShellSession tool (required)"
+        },
+        "code": {
+          "type": "string",
+          "description": "Java code to execute (required)"
+        },
+        "scope": {
+          "type": "string",
+          "description": "Required execution scope. Allowed values: eclipse. Choose the scope that owns the bindings and workflow hints needed for this code."
+        },
+        "request_description": {
+          "type": "string",
+          "description": "Required user-visible request markdown: what will be done."
+        },
+        "manual_ids": {
+          "type": "array",
+          "description": "Required non-empty array of `manual_id` strings returned by JShellManual for the scenario(s) you loaded for this call. Each value MUST be the exact `manual_id` from a real JShellManual response (it is validated against the live scenario catalog). Calls with empty `manual_ids` or unknown ids are rejected before execution. This parameter exists to force you to call JShellManual before writing any code with JShell. It does NOT authorize 1C metadata or project/configuration CRUD via JShell — that stays banned no matter what manual_id is loaded (see IMPORTANT notes above). Do not invent ids."
+        }
+      },
+      "required": [
+        "code",
+        "repl_session_id",
+        "scope",
+        "request_description",
+        "response_description",
+        "manual_ids"
+      ]
+    }
+  },
+  {
     "name": "Read",
     "description": "Reads file content from a project or from the file system.\n\nUsage:\n- Arguments must be a single JSON object.\n- `path` is required and must be an absolute path. The system will auto-detect the project from the absolute path.\n- Fails if the file does not exist; to test for existence without failing use `Glob`.\n- `content` contains the structured JSON result (`charset_name`, `total_lines`, optional `note` / `truncate_desc`, and numbered `content` with original line breaks).\n- Prefer `plain_content` for reading file text: a header (`path`, `charset`, `line_endings`, `lines`, optional `note` / `truncate_desc`), a `---` line, then the file lines exactly as they are, one per result line, without their line breaks.\n- IMPORTANT: Each line is prefixed with a 7-digit line number and colon (e.g., `    123:`); it is NOT part of the file. Strip it before using text in `Edit` or `Write`.\n- Text in `plain_content` is shown literally, not JSON-escaped: a backslash is one backslash in the file, a quote is a quote. Decode the JSON in `content` before using its file text. When passing text to another tool, apply only the usual JSON string escaping of the arguments.\n- Send only the raw JSON object (no code fences or extra text).\n- Example (single line is OK): {\"path\":\"C:/Projects/MyProject/src/MainModule.bsl\",\"first_line\":1,\"lines_number\":200}\n- Defaults: `first_line` = 1, `lines_number` = 1000; capped at 2000.\n- A partial response contains `truncate_desc` with the next unread line; continue with `first_line` set to it.\n- Preserve exact whitespace (tabs vs spaces). Line endings are listed in `line_endings`; to reproduce them in a new file pass it to `Write`.\n- If you plan to edit, read a larger chunk to make `origin_content` unique.\n\nRelated tools:\n- Locate files: `Glob`.\n- Modify files: `Edit`, `Write`.\n- MUST use `DeleteMarkers` and `SetMarkers` to update issues, plans, schedules, proposals, tasks, TODO, bookmarks, etc.\n\nFile references in responses should use HTML `<a>` tags with `edt-file://` URLs and include a `title` attribute:\n- Format: `<a href=\"edt-file://full_path:line:column:finish_line:finish_column\" title=\"description\">text</a>`\n- Line and column numbers are 0-based integers.\n- Example: `<a href=\"edt-file://C:/Projects/MyProject/src/Module.bsl:10:0:20:50\">Procedure in Module.bsl</a>`\n- For reference-only links the user is not expected to edit (e.g. a plan or review list), append `?activate=false` so opening it does not steal keyboard focus from the chat: `<a href=\"edt-file://C:/Projects/MyProject/src/Module.bsl:10:0:20:50?activate=false\">Procedure in Module.bsl</a>`.",
     "parameters": {
@@ -868,6 +1003,34 @@
     }
   },
   {
+    "name": "Execute",
+    "description": "Executes a system process.\n\nUse for OS-level commands, not IDE actions.\n\nRelated tools:\n- IDE commands: use `JShell` (scope `eclipse`, manual `execute_command`).\n\nUsage:\n- Arguments must be a single JSON object.\n- Runs under <os>.\n\nExample:\n  Q: {\"executable\":\"cmd\",\"working_directory\":\"C:\\\\\",\"args\":[\"/c\",\"whoami\"],\"timeout\":3}\n  A: {\"exit_code\":0,\"std_out\":\"john_smith\\n\",\"std_err\":\"\"}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "args": {
+          "type": "array",
+          "description": "Command arguments as array of strings"
+        },
+        "working_directory": {
+          "type": "string",
+          "description": "Working directory (optional)"
+        },
+        "executable": {
+          "type": "string",
+          "description": "Executable name or path."
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Timeout in seconds (1-300, default: 30)"
+        }
+      },
+      "required": [
+        "executable"
+      ]
+    }
+  },
+  {
     "name": "1C_Find",
     "description": "Finds 1C project elements (objects, attributes, forms, code, etc.).\n\nUsage:\n- Arguments must be a single JSON object.\n- Use wildcards in `search_query` for broad search.\n- Narrow by project and type to reduce noise.\n- The text search index it queries updates asynchronously in the background, so an object created or renamed moments ago can still return an empty/stale result. Treat an empty result for something you just created as inconclusive, not proof it is missing - confirm with 1C_EditMetadata's inspectObject (object_name=the FQN you just created) instead of reporting it does not exist.\n\nRelated tools:\n- Fetch by id: `1C_GetObject`.",
     "parameters": {
@@ -936,6 +1099,42 @@
     }
   },
   {
+    "name": "GetProfilingHistory",
+    "description": "Retrieves profiling results from the EDT performance profiling panel.\n\nUsage workflow:\n1. First, call WITHOUT `scope` to get an overview of top methods:\n   - Use `top` to limit the number of methods returned (recommended: 10-20)\n   - Use `sort` to control ranking: 'own' (default), 'total', or 'count'\n   - Response shows methods WITHOUT code lines (lines=null)\n2. Then, call WITH `scope` for specific methods you want to analyze:\n   - Set `scope` to 'module#method' format (e.g., 'CommonModules.Calculations#CalculateTotal')\n   - Use `min_percentile` to filter lines within the scoped method (recommended: 90)\n   - Response includes code lines for that method only\n\nParameters:\n- `result_type`: 'last', 'name', or 'all'\n  - 'last': most recent profiling result (sorted by DateTime)\n  - 'name': specific result by name (requires `result_name`)\n  - 'all': all available profiling results\n- `top`: Number of top methods to return in overview mode (default: 10, recommended: 10-20)\n- `sort`: Ranking key for overview mode (default: 'own')\n  - 'own': methods that burn time on their own (slowest pure execution time)\n  - 'total': methods where time sits (including callees, useful for identifying bottlenecks)\n  - 'count': methods called anomalously often (highest call frequency)\n  Can ONLY be used in overview mode (without `scope`)\n- `scope`: Method scope for line-level analysis in format 'module#method'\n- `min_percentile`: Minimum percentile for line filtering (0-100, required when using scope)\n  Recommended minimum is 90 (keeps only top 10% slowest lines)\n  Can ONLY be used when `scope` is specified\n\nResponse format:\n- results: Array of profiling analysis results\n  - measurement: Information about the profiling session\n    - name: Result name\n    - durationMs: Total duration of the profiled run in milliseconds (covers the whole measurement, not a scope)\n    - ownSumMs: Sum of own time across profiled BSL lines in milliseconds. Overview: across the whole run; scoped: own time of the scoped method only. This is the denominator for ownPct.\n    - coveragePct: Ratio of ownSumMs (over the whole run, even in scoped mode) to durationMs in percent. Values below 100 mean part of the run is spent outside profiled BSL lines (native calls, framework, non-profiled code).\n    - methodsCount: Number of methods in the measurement. Overview: total distinct methods; scoped: always 1.\n    - minPercentile: Percentile threshold used (scoped only)\n    - keptLines: Number of lines included in analysis (scoped only)\n    - droppedLines: Number of lines filtered out (scoped only)\n    - note: Additional information about the analysis\n  - methods: Array of method performance data\n    - method: Method signature\n    - module: Module name\n    - ownMs: Method's own execution time in milliseconds\n    - totalMs: Method's total execution time including callees, in milliseconds (overview only)\n    - ownPct: Method's own time as a percent of ownSumMs. Overview: share of ownSumMs across the run; scoped: always 100 because ownSumMs equals the method's own time.\n    - execCount: Number of times the method was called\n    - lineCount: Number of distinct profiled lines in the method\n    - lines: Array of individual line performance data (scoped only; null in overview)\n      - lineNo: Line number\n      - code: Source code of the line\n      - execCount: Execution count for the line\n      - ownMs: Line's own execution time in milliseconds\n      - ownPct: Line's own time as a percent of the method's ownSumMs, not the whole measurement\n      - totalMs: Line's total execution time including callees, in milliseconds\n- total_results: Total number of results returned\n\nExample request (overview - get top 10 methods without code):\n{\n  \"result_type\": \"last\",\n  \"top\": 10,\n  \"sort\": \"own\"\n}\n\nExample response (overview):\n{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"ProfilingResult1\",\n        \"durationMs\": 1250.5,\n        \"ownSumMs\": 800,\n        \"coveragePct\": 64,\n        \"methodsCount\": 42,\n        \"note\": \"overview: sorted by own; ownPct is relative to ownSumMs, not to durationMs; coveragePct below 100 means part of the session is spent outside profiled BSL lines; call with scope=module#method for line detail\"\n      },\n      \"methods\": [\n        {\n          \"method\": \"CalculateTotal\",\n          \"module\": \"CommonModules.Calculations\",\n          \"ownMs\": 450,\n          \"totalMs\": 520,\n          \"ownPct\": 56,\n          \"execCount\": 1200,\n          \"lineCount\": 8,\n          \"lines\": null\n        },\n        {\n          \"method\": \"ProcessItems\",\n          \"module\": \"Documents.Order.ObjectModule\",\n          \"ownMs\": 280,\n          \"totalMs\": 350,\n          \"ownPct\": 35,\n          \"execCount\": 850,\n          \"lineCount\": 12,\n          \"lines\": null\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}\n\nExample request (scoped - get lines for specific method):\n{\n  \"result_type\": \"last\",\n  \"min_percentile\": 90,\n  \"scope\": \"CommonModules.Calculations#CalculateTotal\"\n}\n\nExample response (scoped):\n{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"ProfilingResult1\",\n        \"durationMs\": 1250.5,\n        \"ownSumMs\": 450,\n        \"coveragePct\": 64,\n        \"minPercentile\": 90.0,\n        \"keptLines\": 3,\n        \"droppedLines\": 5,\n        \"methodsCount\": 1,\n        \"note\": \"scoped to CommonModules.Calculations#CalculateTotal; ownSumMs is the own time of this method and is the base for line ownPct; coveragePct is whole-run coverage (same value as overview); durationMs covers the whole measurement, not this scope\"\n      },\n      \"methods\": [\n        {\n          \"method\": \"CalculateTotal\",\n          \"module\": \"CommonModules.Calculations\",\n          \"ownMs\": 450,\n          \"ownPct\": 100,\n          \"execCount\": 1200,\n          \"lineCount\": 8,\n          \"lines\": [\n            {\n              \"lineNo\": 15,\n              \"code\": \"total = sum(items)\",\n              \"execCount\": 1000,\n              \"ownMs\": 320,\n              \"ownPct\": 71,\n              \"totalMs\": 450\n            }\n          ]\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}\n\nExample request (specific result overview):\n{\n  \"result_type\": \"name\",\n  \"result_name\": \"MyProfilingResult\",\n  \"top\": 20\n}\n\nExample request (all results overview):\n{\n  \"result_type\": \"all\",\n  \"top\": 5,\n  \"sort\": \"own\"\n}\n\nExample request (overview sorted by total time):\n{\n  \"result_type\": \"last\",\n  \"top\": 10,\n  \"sort\": \"total\"\n}\n\nExample request (overview sorted by call count):\n{\n  \"result_type\": \"last\",\n  \"top\": 10,\n  \"sort\": \"count\"\n}\n\nNote: Make sure to run profiling in EDT before using this tool.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "result_type": {
+          "type": "string",
+          "description": "Type of result to retrieve: 'last', 'name', or 'all'"
+        },
+        "result_name": {
+          "type": "string",
+          "description": "Name of the specific profiling result (required when result_type='name')"
+        },
+        "top": {
+          "type": "integer",
+          "description": "Number of top methods to return in overview mode (default: 10, recommended: 10-20)"
+        },
+        "scope": {
+          "type": "string",
+          "description": "Method scope for line-level analysis in format 'module#method' (e.g., 'CommonModules.Calculations#CalculateTotal')"
+        },
+        "min_percentile": {
+          "type": "number",
+          "description": "Minimum percentile for filtering (0-100, recommended minimum 90). Lines with own time below this percentile will be filtered out. Can ONLY be used when scope is specified."
+        },
+        "sort": {
+          "type": "string",
+          "description": "Ranking key for overview mode: 'own' (methods that burn time on their own), 'total' (where time sits including callees), or 'count' (most frequently called). Default: 'own'. Can ONLY be used in overview mode (without scope)."
+        }
+      },
+      "required": [
+        "result_type"
+      ]
+    }
+  },
+  {
     "name": "DeleteMarkers",
     "description": "Removes markers from a project or file.\n\nUsage:\n- Arguments must be a single JSON object.\n- By default removes all non-problem markers.\n- Use `marker_type` to remove specific marker types.\n- Use `id` to remove a single marker.\n- `ai_marker` removes `AIError`, `AIWarning`, `AIInfo` marker types.\n\nRelated tools:\n- List markers: `GetMarkers`.\n- Recreate markers: `SetMarkers`.\n\nParameters:\n- project_name: Name of target project (required)\n- marker_type: Optional type of markers to remove:\n  - unknown\n  - marker\n  - task\n  - text\n  - bookmark\n  - 1c\n  - ai_marker\n- path: Optional relative path to file\n- id: Optional ID of specific marker to delete\n\nExample requests:\n- Clear all non-problem markers in project:\n{\n  \"project_name\": \"MyProject\",\n  // \"marker_type\": \"ai_marker\", // Optional: bookmark, task, text, ai_marker (AIError/AIWarning/AIInfo)\n  // \"path\": \"C:/Projects/MyProject/optional/file/path.bsl\",\n  // \"id\": 12345 // Optional: specific marker ID\n}- Clear AI markers in specific file:\n  {\"project_name\":\"MyProject\",\"marker_type\":\"ai_marker\",\"path\":\"src/Module.bsl\"} // removes AIError, AIWarning, AIInfo\n- Delete specific marker by ID:\n  {\"project_name\":\"MyProject\",\"id\":12345}\n\nExample response:\nMarkers cleared successfully",
     "parameters": {
@@ -960,6 +1159,34 @@
       },
       "required": [
         "project_name"
+      ]
+    }
+  },
+  {
+    "name": "Fetch",
+    "description": "Fetches a URL and returns its content as text.\n\nUsage:\n- Arguments must be a single JSON object.\n- `url` is required and must be an absolute `http` or `https` URL; credentials in the URL are rejected.\n- HTML and XML are converted to Markdown; other content is returned as is.\n- Pass `raw` = true to get the original HTML instead of Markdown.\n- The body is truncated at 5242880 bytes; 5 MiB is plenty for a page.\n- Content is returned from character `start_index` (default 0), limited to `max_length` characters (default 20000, maximum 1000000).\n- `content` contains the structured JSON result: `url`, `status`, `content_type`, `content`, `start_index`, `next_index`, `truncated` and, for an error response, `error`.\n- Prefer `plain_content` for reading: a header, a `---` line, then the text of the page.\n- Web search is not available: URLs of search services (Google, Bing, Yandex, DuckDuckGo and the like) are rejected.\n- When `truncated` is true, repeat the call with `start_index` set to `next_index` to read on.\n- A non-2xx answer is reported with its `status` and `error`, and the response body, when there is one, is still returned.\n- Request timeout: 30 seconds.\n- Send only the raw JSON object (no code fences or extra text).\n- Example (single line is OK): {\"url\":\"https://example.com/docs\",\"max_length\":20000}\n\nRelated tools:\n- Save fetched content to a file: `Write`.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "start_index": {
+          "type": "integer",
+          "description": "Zero-based character index of the content to start from. Default is 0."
+        },
+        "raw": {
+          "type": "boolean",
+          "description": "When true, return the original content instead of converting HTML/XML to Markdown. Default is false."
+        },
+        "url": {
+          "type": "string",
+          "description": "Absolute `http` or `https` URL to fetch. Required."
+        },
+        "max_length": {
+          "type": "integer",
+          "description": "Maximum number of characters of content to return. Default is 20000, maximum is 1000000."
+        }
+      },
+      "required": [
+        "url"
       ]
     }
   },
@@ -1164,6 +1391,69 @@
     }
   },
   {
+    "name": "NoCall",
+    "description": "Тестовая. Версия 1.0002. НЕ ИСПОЛЬЗОВАТЬ В РЕАЛЬНЫХ ЗАДАЧАХ. #45DFD6FSD1",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "EditPlanFile",
+    "description": "Edit the existing plan file for the current PlanMode session. Wrapper over the standard Edit tool. The path is set automatically by the client — do NOT pass it. Provide `old_content` (exact text to replace) and `new_content` (the replacement). This is the correct way to change a plan that already exists: make targeted edits rather than rewriting the whole file. Read the plan with `ReadPlanFile` right before editing: the user may have changed it in the IDE, and your copy can be stale. If you get \"Original content not found\" or \"Multiple matches found\" — read the plan again and make `old_content` longer (include surrounding lines) so the match is unique. Use this instead of Edit when working in PlanMode.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "old_content": {
+          "type": "string",
+          "description": "The exact text to replace."
+        },
+        "new_content": {
+          "type": "string",
+          "description": "The text to replace it with."
+        }
+      },
+      "required": [
+        "old_content",
+        "new_content"
+      ]
+    }
+  },
+  {
+    "name": "WritePlanFile",
+    "description": "Create the plan file for the current PlanMode session. Wrapper over the standard Write tool. The path is set automatically by the client — do NOT pass it. Use this ONLY when the plan file does not exist yet or is empty — pass the full markdown of the plan in `content`. If the plan already exists and is not empty, the write is rejected (\"already exists and is not empty\"): do NOT retry this tool, call `ReadPlanFile` and then `EditPlanFile` instead. Overwriting also destroys the corrections and comments the user left in the plan file. Use this instead of Write when working in PlanMode.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "Full content of the plan file (markdown)."
+        }
+      },
+      "required": [
+        "content"
+      ]
+    }
+  },
+  {
+    "name": "DeletePlanFile",
+    "description": "Delete the plan file for the current PlanMode session. Wrapper over the standard Delete tool. The path is set automatically by the client — do NOT pass it. No parameters required. Use this instead of Delete when working in PlanMode.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  },
+  {
+    "name": "ReadPlanFile",
+    "description": "Read the plan file for the current PlanMode session. Wrapper over the standard Read tool. The path is set automatically by the client — do NOT pass it. No parameters required. Only available in PlanMode. Use this instead of Read when you need to inspect the plan in PlanMode.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    }
+  },
+  {
     "name": "Skill",
     "description": "Load a skill's detailed instructions into context. Pass the skill id from the list below exactly as shown (for example, review-workspace). Skill ids are unique even when display names are the same. It returns the full skill body (markdown). After loading, follow the skill's instructions for the current task.\n\nScopes:\n- Skills are loaded from three scopes: common (user-wide), workspace, and project. They add up: a skill in workspace does not replace common skills with other ids.\n- A project skill belongs only to its own project and is marked [project: <name>].\n- When the same skill id exists in several scopes, the catalog lists every copy with a scope suffix: -common, -workspace, or -project-<project>. If you pass a plain id that exists in both workspace and common, the workspace skill is used.\n- To load a specific copy, pass its exact id from the catalog.\n\nAvailable skills:\n",
     "parameters": {
@@ -1176,6 +1466,58 @@
       },
       "required": [
         "name"
+      ]
+    }
+  },
+  {
+    "name": "Code",
+    "description": "Runs a JavaScript or TypeScript snippet in an isolated sandbox and returns ONE result, so a chain of tool calls costs a single round-trip.\nThe chat UI shows this tool to the user as «Мультитул» (Multi-tool). When you mention it in a reply, use that name, not \"Code\".\nSession tools are async functions inside the snippet: `await tools.Read({...})`, `await tools['1C_GetObject']({...})`, `await callTool(\"Name\", args)`.\n\nAPI:\n- `tools.X(args)` → decoded value (JSON text becomes an object/array; plain text stays a string). `tools.X.raw(args)` → the raw text.\n- `tools.safe(name, args)` → `{ok: true, data}` or `{ok: false, kind, message}` — never throws. `tools.X()`/`callTool()` are strict and throw on failure.\n- `listTools()` → available names; `describeTool(name)` → `{description, parameters}`.\n- `console.log/warn/error` output is returned to you with the result (and on failure) — use it as the snippet log.\n\nWhen to use: at least 3 tool calls AND local processing between them (filter, join, loop, JSON reshaping). Otherwise call the tool directly.\nWhen NOT to use: a single call; you need a per-call decision on each error; the tool needs a user confirmation (inside the sandbox it fails with `permission_required` — call it directly); structural files or metadata (use the dedicated tool).\n\nPatterns:\n1. Fan-out read: `Promise.all` over N reads, return an aggregate.\n2. Fan-out mutate: loop over objects, one change per object, inspect each result.\n3. Mutate → inspect → fix: change, verify inside the same snippet, return the log.\n\nRequired shape — always return the log, not only the last value:\n```js\nconst log = [];\nfor (const item of items) {\n  const r = await tools.safe(\"1C_EditMetadata\", { ... });\n  log.push({ item, ok: r.ok, error: r.ok ? undefined : r.message });\n}\nreturn log;\n```\n\nRules:\n- The snippet is an async function body; use `return` for the result. Only JSON-serializable values survive.\n- A tool call inherits the current permission mode; tools that would require a confirmation are not available inside the snippet.\n- `GetMarkers` reflects only the LAST change in the snippet: intermediate steps are not verified. Do the final check with a separate call after the snippet.\n- `import`/`export`/`require` are unavailable; no network, filesystem or DOM — only the tools.\n- Limits: 60s wall clock, 20 tool calls, 32 MiB VM memory. Metadata calls are slow (10–30s each): keep such snippets to 3–5 calls.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Snippet body. Runs as `(async () => { ... })()`; use `return` for the result."
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "js",
+            "ts"
+          ],
+          "description": "Source language. `ts` strips types (no type checking); default `js`."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "description": "Wall-clock budget in ms (default 60000, capped at 180000)."
+        }
+      },
+      "required": [
+        "code"
+      ]
+    }
+  },
+  {
+    "name": "ValidateQuery",
+    "description": "Validates a 1C query (or a Data Composition Schema expression) against the project metadata using the same QL validator the EDT query wizard uses. Read-only: nothing is written to the project or the infobase.\n\nWhen to use:\n- A query was written or edited (in a code module, in a DCS schema, in a dynamic list) and you need to know whether it is syntactically and semantically valid before telling the user it works.\n- The user asks \"will this query work?\", \"check the query\", \"why does this query fail?\".\n- After `Edit`/`Write` of a query string — as a verification step instead of guessing.\n\nWhen NOT to use:\n- To run the query or fetch data — this only validates it against metadata.\n- For the syntax of the 1C:Enterprise built-in language — use the markers (`GetMarkers`) or the 1C code tools.\n\nResult: on success, JSON with `ok:true`, `project`, `errors`, `warnings`, `issue_count` and up to 100 `issues` (`severity`, `line`, `message`). `line` is 1-based relative to the query text you passed. `environment` reports the EDT build, JVM, QL bundle and which version-specific `QlDcsResource` options were applied — include it when reporting problems on a specific EDT version. If the check cannot run (no EDT project, QL bundle missing or inactive, unsupported EDT version, broken JShell snippet, timeout), the tool returns an error with the reason and, where available, the EDT/JVM versions. That is not a verdict about the query: it is a tool error for diagnostics/statistics, but it does not stop the conversation — tell the user the check is unavailable in this environment and do not repeat the same call.\n\nNotes:\n- `project_name` may be omitted: the first open 1C configuration project is used. Pass it explicitly when the workspace has several projects.\n- `dcs_mode=true` validates the text as a Data Composition Schema expression (DCS language); leave it false for a plain 1C query.\n- Both modes go through the DCS query grammar (`.qldcs`), so `ИТОГИ ПО` is reported as \"Для компоновки данных нельзя указывать итоги\" (line of the ИТОГИ clause): in a DCS schema totals are set in the settings, not in the text. Verified on a live EDT; drop the ИТОГИ block for a DCS-bound query.\n- The validator sees the project metadata, so a query referencing a missing/case-wrong catalog or field produces a semantic error — that is the main value over a plain syntax check.\n\nExample:\n  Q: {\"query\": \"ВЫБРАТЬ * ИЗ Справочник.Номенклатура\", \"project_name\": \"MyProject\"}\n  A: {\"ok\": true, \"project\": \"MyProject\", \"errors\": 0, \"warnings\": 1, \"issue_count\": 1, \"issues\": [{\"severity\": \"warning\", \"line\": 1, \"message\": \"...\"}]}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Query text in the 1C query language (or DCS expression when dcs_mode=true)."
+        },
+        "project_name": {
+          "type": "string",
+          "description": "EDT project name. Omit to use the first open 1C configuration project."
+        },
+        "dcs_mode": {
+          "type": "boolean",
+          "description": "Validate as a Data Composition Schema expression (DCS language). Default: false."
+        }
+      },
+      "required": [
+        "query"
       ]
     }
   }

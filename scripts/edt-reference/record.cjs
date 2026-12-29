@@ -79,7 +79,7 @@ const history = {
   ],
 };
 
-async function capture(project, { defaults = false, retry = false, reopen = false } = {}) {
+async function capture(project, { defaults = false, retry = false, reopen = false, probe = false } = {}) {
   const console = new VirtualConsole();
   const errors = [];
   for (const event of ['error', 'jsdomError']) console.on(event, e => errors.push(String(e)));
@@ -114,7 +114,9 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   };
   function callTools(chatId, messageId, serialized) {
     const input = JSON.parse(serialized);
-    const output = input.map(call => {
+    // McpTools.callTools routes unknown names back in its fourth argument.
+    const unknown = input.filter(c => ['NoCall', 'GrepResources', 'mcp__knowledge-hub__Search_ITS'].includes(c.function.name));
+    const output = input.filter(c => !unknown.includes(c)).map(call => {
       const { name, arguments: raw } = call.function;
       const background = call.id.startsWith('_silent_');
       const value = background ? silent(name, JSON.parse(raw)) : answers[name];
@@ -126,7 +128,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       }
       return result;
     });
-    window.setTimeout(() => window.chatApi.add_tool_calls_result(chatId, messageId, JSON.stringify(output), '[]'), 0);
+    window.setTimeout(() => window.chatApi.add_tool_calls_result(chatId, messageId, JSON.stringify(output), JSON.stringify(unknown)), 0);
   }
   async function fetch(url, init = {}) {
     assert.equal(new URL(url).origin, origin);
@@ -152,6 +154,17 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
           { role: 'assistant', uuid: 'a2', parent_uuid: 'user1', finished: true, content: { content: 'Готово.' } }]
           : incomplete())
         : packets(Math.floor(step / 2), step % 2 ? results.slice(-2) : null);
+      if (probe && step === 0) events.splice(1, events.length - 1, {
+        role: 'assistant', uuid: 'a1', parent_uuid: 'user1', finished: true,
+        content: { content: null, tool_calls: probe === 'server' ? [
+          { id: 'call3', function: { name: 'GrepResources', arguments: '{"pattern":"NPL-754"}' } },
+          { id: 'call4', function: { name: 'mcp__knowledge-hub__Search_ITS', arguments: '{"query":"NPL-754"}' } },
+        ] : [
+          { id: 'call1', function: { name: 'Skill', arguments: '{"name":"review"}' } },
+          { id: 'call2', function: { name: 'NoCall', arguments: '{}' } },
+        ] },
+      });
+      if (probe && step === 1) events.splice(0, events.length, ...packets(0, body.content));
       if (reopen && step === 0) events[0].parent_uuid = body.parent_uuid;
       step++;
       sse.push(events);
@@ -223,13 +236,25 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       page().instruction = text;
       await page().doSend();
       await until(() => step >= (index + 1) * 2 && page().sm.state === 'idle', 'completion');
-      if (retry) break;
+      if (retry || probe) break;
     }
     assert.deepEqual(errors, []);
     assert.equal(modules.size, 2);
-    assert.equal(step, retry ? 2 : 6);
-    assert.equal(calls.length, retry ? 0 : 6);
+    assert.equal(step, retry || probe ? 2 : 6);
+    assert.equal(calls.length, retry || probe ? 0 : 6);
     assert.deepEqual(tools.map(t => t.name), names);
+    if (defaults && project) {
+      const builtins = Object.fromEntries([...files]
+        .filter(([key]) => key.endsWith('/SKILL.md')).map(([key, text]) => [key.split('/').at(-2), text]));
+      assert.deepEqual(Object.keys(builtins), ['docstring', 'review', 'explain', 'element']);
+      for (const [slug, text] of Object.entries(builtins)) {
+        const file = path.resolve('media/edt/skills', slug, 'SKILL.md');
+        if (process.argv.includes('--write-skills')) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, text);
+        } else assert.equal(fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), text, slug);
+      }
+    }
     return { tools, trace: { boot, ...project && { session }, startup, ...reopen && { history }, requests, sse, calls, results } };
   } finally {
     window.close();
@@ -263,6 +288,13 @@ async function main() {
   assert.deepEqual(retry.tools, empty.tools);
   const other = defaults.tools.filter(t => t.name !== 'Skill');
   assert.deepEqual(other, project.tools.filter(t => t.name !== 'Skill'));
+  const probe = await capture(true, { probe: true });
+  const server = await capture(false, { probe: 'server' });
+  const probeResults = [probe, server].flatMap(data => data.trace.requests.find(r => r.body?.role === 'tool').body.content);
+  assert.equal(probeResults.length, 4);
+  if (process.argv.includes('--write-skills')) {
+    fs.writeFileSync(path.join(fixtures, 'reference', 'web-results.json'), JSON.stringify(probeResults, null, 2) + '\n');
+  } else assert.deepEqual(probeResults, require('../../test/fixtures/edt-chat/reference/web-results.json'));
   const data = {
     catalog: project.tools, 'default-skill': defaults.tools.find(t => t.name === 'Skill'),
     empty: empty.trace, project: project.trace, retry: retry.trace, branch: branch.trace,

@@ -3,11 +3,11 @@ import * as path from 'node:path';
 import { safe } from '../project/model';
 import { parseSkillMd, SkillDefinition, SkillSource } from './skillParser';
 
-async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: string): Promise<SkillDefinition[]> {
+async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: string, model = false): Promise<SkillDefinition[]> {
   const results: SkillDefinition[] = [];
   let entries;
   try {
-    if (root) await safe(root, path.relative(root, baseDir));
+    if (root) await safe(root, path.relative(root, baseDir) || '.');
     entries = await fs.readdir(baseDir, { withFileTypes: true });
   } catch {
     return results;
@@ -22,15 +22,18 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: st
     const filePath = path.join(dirPath, 'SKILL.md');
     try {
       if (root) await safe(root, path.relative(root, filePath));
+      if (model) {
+        const stat = await fs.stat(filePath);
+        if (!stat.isFile() || stat.size > 512 * 1024) continue;
+      }
       const raw = await fs.readFile(filePath, 'utf8');
-      results.push(
-        parseSkillMd(raw, {
-          id: entry.name,
-          dirPath,
-          filePath,
-          source,
-        }),
-      );
+      const skill = parseSkillMd(model ? raw.replaceAll('\r\n', '\n') : raw, { id: entry.name, dirPath, filePath, source });
+      if (model) {
+        const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw)?.[1];
+        const display = header && /^display_name:[ \t]*(.+)$/m.exec(header)?.[1].trim();
+        if (display) skill.name = display;
+      }
+      results.push(skill);
     } catch {
       // Directory without SKILL.md — skip
     }
@@ -44,7 +47,24 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: st
  * from `<workspaceRoot>/.mate/skills/` (with backward-compatible fallback to `.naparnik/skills/`).
  */
 export class SkillRegistry {
-  constructor(private readonly builtinSkillsDir: string) {}
+  constructor(private readonly builtinSkillsDir: string, private readonly edtCommonDir?: string) {}
+
+  // The model-facing catalog is independent of Kent's command palette. EDT seeds
+  // its common directory before discovery. Keep those defaults in the extension,
+  // without creating or overwriting files in the user's home directory.
+  async listEdtSkills(root?: string) {
+    const dir = this.edtCommonDir ?? path.resolve(this.builtinSkillsDir, '../edt/skills');
+    const common = await loadSkillsFromDir(dir, 'builtin', dir, true);
+    if (!this.edtCommonDir) {
+      const order = ['docstring', 'review', 'explain', 'element'];
+      common.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    }
+    const workspace = root ? await loadSkillsFromDir(path.join(root, '.workmate/skills'), 'workspace', root, true) : [];
+    const collisions = new Set(common.filter(c => workspace.some(w => c.id === w.id)).map(c => c.id));
+    return [...common, ...workspace].map(s => ({
+      ...s, id: collisions.has(s.id) ? s.id + (s.source === 'workspace' ? '-workspace' : '-common') : s.id,
+    }));
+  }
 
   public async listSkills(workspaceRoot?: string, talks = false): Promise<SkillDefinition[]> {
     const map = new Map<string, SkillDefinition>();

@@ -15,9 +15,11 @@ import { edtMetadata, readOnlyMetadata } from './edtMetadata';
 import { edtArchive, writeArchive } from './edtArchive';
 import { edtSvg, readOnlySvg } from './edtSvg';
 import { callHierarchy, commands, manualEdit } from './edtIde';
+import { dialogTools, type DialogContext } from './edtDialog';
 import catalog from './edtCatalog.json';
 
 interface Host {
+  dialog?: DialogContext;
   identity?: TalksIdentity;
   aiMarkers?: AiMarkersManager;
   root?: string;
@@ -38,7 +40,10 @@ const aliases: Record<string, string> = {
   '1C_EditMetadata': '1c_edit_metadata', '1C_Find': '1c_find', '1C_GetObject': '1c_get_object', LocalHistory: 'local_history', LocalChanges: 'local_changes',
   GetMarkers: 'get_markers', SetMarkers: 'set_markers', DeleteMarkers: 'delete_markers',
 };
-const serverNames = new Set(['todowrite', 'task', 'websearch', 'webfetch', 'readresource']);
+// These names go back to talks as acknowledgements. They are never local
+// executables. Keep an explicit list even though the web client accepts unknownCalls.
+const serverNames = new Set(['todowrite', 'task', 'websearch', 'webfetch', 'readresource',
+  'grepresources', 'mcp__knowledge-hub__search_its']);
 export function edtServerTool(name: string) {
   return serverNames.has(name.toLowerCase());
 }
@@ -176,9 +181,9 @@ function skillResponse(skills: SkillDefinition[], name: string, args: Args) {
   }
   if (name === 'Skills' && (args.action !== 'read' || args.tool_id)) throw new Error('Доступно перечисление и чтение навыков.');
   const id = name === 'Skill' ? args.name : args.skill_id;
-  const skill = skills.find(s => s.id === id);
+  const skill = skills.find(s => s.id === id) ?? skills.find(s => s.id === String(id) + '-workspace');
   if (!skill) throw new Error('Неизвестный навык.');
-  return ok(name === 'Skill' ? '[Skill path: ' + skill.dirPath + ']\n\n' + skill.body
+  return ok(name === 'Skill' ? (skill.dirPath ? '[Skill path: ' + skill.dirPath + ']\n\n' : '') + skill.body
     : { id, content: skill.body, path: skill.filePath, level: skill.source === 'builtin' ? 'bundle' : 'workspace' });
 }
 
@@ -209,12 +214,24 @@ function guardedExecution(host: Host, execute: RegisteredTool['execute']): Regis
 
 export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: ReadonlySet<string>) {
   const registry = new ToolRegistry();
-  const skills = await host.skillRegistry?.listSkills(host.root, true) ?? [];
+  const skills = await host.skillRegistry?.listEdtSkills(host.root) ?? [];
+  const dialog = host.dialog ? await dialogTools(host.dialog, registry, host.root,
+    projectInfo(host.root, host.identity)?.name) : undefined;
   for (const spec of catalog) {
     const name = spec.name;
     if (!allowedEdtTool(name, allowed)) continue;
     const tool = base.get(aliases[name]);
-    const definition: ClientTool = { ...spec, description: spec.description.replace('<temp>', os.tmpdir()) };
+    const definition: ClientTool = { ...spec, description: spec.description.replace('<temp>', os.tmpdir())
+      .replace('<os>', () => os.version() + ' ' + os.release() + ' (' + (os.arch() === 'x64' ? 'amd64' : os.arch()) + ')') };
+    const action = dialog?.get(name);
+    if (action) {
+      registry.register({ ...action, definition, execute: (args, ctx) => {
+        if (ctx.workspaceRoot !== host.root || vscode.workspace.isTrusted === false) throw Error('Недоступная рабочая область.');
+        ctx.signal?.throwIfAborted();
+        return action.execute(args, ctx);
+      } });
+      continue;
+    }
     let execute: RegisteredTool['execute'];
     if (name === 'GetProjects') {
       execute = async (_, ctx) => ok(await describeProject(ctx.workspaceRoot, host.identity, host.readOnly?.()));
@@ -229,10 +246,10 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       };
     } else if (name === 'GetMarkers') {
       const manager = host.aiMarkers;
-      if (!manager || !tool || !host.root) continue;
+      if (!manager || !tool) continue;
       execute = async (args, ctx) => {
         const root = ctx.workspaceRoot;
-        if (!root) throw new Error('Нет выбранного проекта.');
+        if (!root) return ok({ markers: [], total_markers: 0, markers_incomplete: true });
         checkProject(args, projectInfo(root, host.identity)?.name);
         const file = args.path ? await edtPath(root, args.path) : undefined;
         const markers = [];
@@ -252,18 +269,18 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       if (!vscode.commands?.getCommands) continue;
       execute = async args => ok(await commands(name === 'GetCommands' ? requireText(args.category_id, 'category_id') : undefined));
     } else if (name === 'GetCallHierarchy') {
-      if (!host.root || !vscode.commands?.executeCommand || !(await vscode.languages.getLanguages()).includes('bsl')) continue;
+      if (!base.has('read_file') || !vscode.commands?.executeCommand || !vscode.languages?.getLanguages) continue;
       execute = async (args, ctx) => ok(await callHierarchy(args, ctx, projectInfo(ctx.workspaceRoot, host.identity)?.name ?? ''));
     } else if (name === 'ZipRead' || name === 'ZipList') {
-      if (!host.root || !base.has('read_file')) continue;
+      if (!base.has('read_file')) continue;
       execute = async (args, ctx) => ok(await edtArchive(name === 'ZipRead', args, ctx));
     } else if (name === 'ZipCreate' || name === 'ZipExtract') {
       const { readOnlyGuard, rollbackStack } = host;
-      if (!host.root || !readOnlyGuard || !rollbackStack || !base.has('read_file') || !base.has('write_file')) continue;
+      if (!readOnlyGuard || !rollbackStack || !base.has('read_file') || !base.has('write_file')) continue;
       execute = (args, ctx) => writeArchive(name === 'ZipCreate', args, ctx, readOnlyGuard, rollbackStack);
     } else if (name === 'Svg') {
       const write = base.get('write_file');
-      if (!host.root || !write || !base.has('read_file') || !vscode.window?.createWebviewPanel) continue;
+      if (!write || !base.has('read_file') || !vscode.window?.createWebviewPanel) continue;
       execute = (args, ctx) => edtSvg(args, ctx, (data, context) => adapt('Write', data, context, write));
     } else if (name === 'MetaDataEdit' || name === 'FormEdit') {
       if (!vscode.window?.showInformationMessage) continue;
@@ -276,10 +293,11 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       execute = async (args, ctx) => {
         const plan = name === 'EnterPlanMode';
         const label = plan ? 'Перейти к планированию' : 'Перейти к исполнению';
-        const detail = String(args.reason ?? args.review_reason ?? '');
+        const draft = !plan && host.dialog?.state.plan.text;
+        const detail = [String(args.reason ?? args.review_reason ?? ''), draft].filter(Boolean).join('\n\n');
         const decision = await vscode.window.showWarningMessage(label + '?', { modal: true, detail }, label);
         ctx.signal?.throwIfAborted();
-        if (!decision) return { status: 'rejected', content: 'User declined to switch mode.' };
+        if (decision !== label) return { status: 'rejected', content: 'User declined to switch mode.' };
         host.changeMode?.(plan ? 'plan' : 'build');
         return ok(plan ? 'Switched to PlanMode.' : 'Plan has been approved. Switching to BuildMode.');
       };

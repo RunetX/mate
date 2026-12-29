@@ -34,6 +34,8 @@ import { SkillRegistry } from '../skills/skillRegistry';
 import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from '../tools/fileTracker';
 import { resolveWorkspacePath } from '../tools/pathSafety';
 import { edtPath } from '../tools/edtWorkspace';
+import { EdtDialogs } from '../tools/edtDialog';
+import { planTools } from '../tools/edtPlan';
 import { allowedEdtTool, edtRegistry, edtResult, edtServerTool } from '../tools/edtTools';
 import type { NavigationHistoryTracker } from '../tools/ideTools';
 import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
@@ -82,6 +84,7 @@ export class ChatController {
   private isStreaming = false;
   private localConversation = false;
   private changing = false;
+  private readonly edtDialogs = new EdtDialogs();
   private turnRegistry?: ToolRegistry;
   private turnRoot?: string;
   private activeTools?: Promise<ToolContent[]>;
@@ -120,6 +123,7 @@ export class ChatController {
   ) {
     this.toolApprovalMode = getConfig().toolApprovalMode;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
+      this.edtDialogs.clear();
       this.hasToken = hasToken;
       if (!hasToken) {
         this.cancelGeneration();
@@ -1117,8 +1121,16 @@ export class ChatController {
     const cfg = getConfig();
     const enabled = cfg.enableTools && this.client.profile?.tools !== false;
     this.turnRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
+    const root = this.turnRoot;
+    const active = () => !signal.aborted && this.talks && this.activeConversationId === conversationUuid &&
+      selectedWorkspace(vscode.workspace.workspaceFolders) === root && vscode.workspace.isTrusted !== false && getConfig().enableTools;
     this.turnRegistry = this.talks && enabled && vscode.workspace.isTrusted !== false ? await edtRegistry(this.toolRegistry, {
-      ...this.extras, root: this.turnRoot, identity: this.client.talksIdentity,
+      ...this.extras, root, identity: this.client.talksIdentity,
+      dialog: this.extras && {
+        state: this.edtDialogs.get(conversationUuid, root), mode: () => this.workMode,
+        permitExternal: () => active() && this.getEffectiveToolMode() !== 'readonly',
+        permitNested: () => active() && this.getEffectiveToolMode() !== 'confirm',
+      },
       readOnly: () => this.getEffectiveToolMode() === 'readonly',
       canWrite: () => this.talks && this.getEffectiveToolMode() !== 'readonly' && getConfig().enableTools &&
         selectedWorkspace(vscode.workspace.workspaceFolders) === this.turnRoot && vscode.workspace.isTrusted !== false,
@@ -1353,7 +1365,9 @@ export class ChatController {
         continue;
       }
 
-      const mode = this.getEffectiveToolMode();
+      // The draft lives only in this dialog. Planning never grants workspace writes.
+      const draft = this.talks && this.workMode === 'plan' && planTools.has(call.function.name);
+      const mode = draft ? this.toolApprovalMode : this.getEffectiveToolMode();
       const registry = this.talks && this.turnRegistry ? this.turnRegistry : this.toolRegistry;
       const isClientTool = registry.has(call.function.name);
       if (this.talks && (!this.turnRegistry || !getConfig().enableTools ||
@@ -1428,7 +1442,8 @@ export class ChatController {
         continue;
       }
       const isReadOnly = registry.isCallReadOnly(call);
-      const isSelfConfirming = registry.isSelfConfirming(call.function.name);
+      const isSelfConfirming = registry.isSelfConfirming(call.function.name) &&
+        !(this.talks && isReadOnly && ['1c_debug', 'ImportProjects'].includes(call.function.name));
 
       if (mode === 'readonly' && !isReadOnly) {
         const reason =
@@ -1450,7 +1465,8 @@ export class ChatController {
       if (needsConfirmation && !isSelfConfirming) {
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, false);
-        const blocked = !getConfig().enableTools || (this.getEffectiveToolMode() === 'readonly' && !isReadOnly);
+        const currentMode = draft && this.workMode === 'plan' ? this.toolApprovalMode : this.getEffectiveToolMode();
+        const blocked = !getConfig().enableTools || (currentMode === 'readonly' && !isReadOnly);
         if (!decision.approved || blocked || signal.aborted) {
           const reason = blocked ? 'Вызов запрещён текущим режимом.' : decision.comment?.trim();
           this.updateToolExecutionStatus(call.id, 'rejected', reason || 'Отклонено');

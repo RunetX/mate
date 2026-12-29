@@ -674,11 +674,17 @@
     }
   },
   "devDependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "@types/node": "^22.0.0",
+    "@types/turndown": "^5.0.6",
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.24.0",
+    "ipaddr.js": "^2.5.0",
+    "quickjs-emscripten-core": "^0.32.0",
     "sax": "^1.6.1",
+    "sucrase": "^3.35.1",
+    "turndown": "^7.2.5",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0",
     "yauzl": "^3.4.0",

@@ -39,7 +39,10 @@ function searchSummary(data: { total_results: number; truncate_desc?: string; re
 }
 
 export function edtResult(name: string, result: ToolContent, durationMs: number, raw = '{}', language: UiLanguage = 'ru'): ToolContent {
-  if (['Skill', 'AskUser', 'MetaDataEdit', 'FormEdit', 'PlanExit', 'EnterPlanMode'].includes(name) || result.status === 'rejected') {
+  if (name === 'NoCall' && result.status === 'ok') {
+    return { tool_call_id: result.tool_call_id, name, status: 'accepted', content: null, details: { auto_call: true } };
+  }
+  if (['Skill', 'AskUser', 'MetaDataEdit', 'FormEdit', 'PlanExit', 'EnterPlanMode', 'Code', 'ValidateQuery'].includes(name) || result.status === 'rejected') {
     return { ...result, name };
   }
   const ru = language === 'ru';
@@ -47,6 +50,7 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
   if (['GetProjects', 'GetVisualContext', 'Skills', 'DeleteMarkers', 'GetCommands', 'ZipCreate'].includes(name)) details.hide_after = true;
   if (name === 'GetCallHierarchy') details.hide_after = false;
   let content = result.content;
+  let plain: string | undefined;
   if (result.status === 'ok' && content) {
     if (name === 'SearchText' || name === 'Glob') {
       const data = JSON.parse(content);
@@ -63,6 +67,10 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
           escape(String(args.pattern ?? '*'));
       }
       content = JSON.stringify(data);
+    } else if (name === 'Fetch') {
+      const data = JSON.parse(content);
+      plain = ['url', 'status', 'content_type', 'start_index', 'next_index', 'truncated', 'error']
+        .filter(k => Object.hasOwn(data, k)).map(k => k + ': ' + data[k]).join('\n') + '\n---\n' + data.content;
     } else if (name === 'GetProjects') {
       const projects: {name: string; comment?: string}[] = JSON.parse(content);
       details.response_markdown = (ru ? 'Загружено проектов ' : 'Projects loaded ') + count(projects.length) +
@@ -91,5 +99,6 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
     else if (name === 'ZipList') details.hide_after = !JSON.parse(content).entries.length;
   }
   return { ...result, role: 'tool', content, durationMs, details,
-    ...(name === 'Read' && result.status === 'ok' && content && { plain_content: content }) };
+    ...(plain && { plain_content: plain }),
+    ...((name === 'Read' || name === 'ReadPlanFile') && result.status === 'ok' && content && { plain_content: content }) };
 }

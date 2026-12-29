@@ -1,10 +1,11 @@
-# Run from the repository root. Only -WriteFixtures changes tracked files.
+# Run from the repository root. -WriteFixtures and -WriteSkills change tracked files.
 [CmdletBinding()]
 param(
     [string]$Bundles = 'builds/edt111/scripts',
     [string]$Java = 'C:/Program Files/1C/1CE/components/axiom-jdk-full-25.0.4+5-x86_64/bin/java.exe',
     [string]$Plugins = 'C:/Program Files/1C/1CE/components/1c-edt-2026.2.2+21-x86_64/plugins',
     [string]$ProfilePlugins = "$env:USERPROFILE/.eclipse/org.eclipse.platform_4.38.0_*/plugins",
+    [switch]$WriteSkills,
     [switch]$WriteFixtures
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,7 @@ $cp = ($ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
 & $Java -cp $cp "$PSScriptRoot/EdtBridge.java" "$work/bridge.json"
 if ($LASTEXITCODE -ne 0) { throw 'EDT Java probe failed.' }
 $options = @()
+if ($WriteSkills) { $options += '--write-skills' }
 if ($WriteFixtures) { $options += '--write' }
 & node --experimental-vm-modules "$PSScriptRoot/record.cjs" $Bundles @options
 if ($LASTEXITCODE -ne 0) { throw 'EDT web client probe failed.' }

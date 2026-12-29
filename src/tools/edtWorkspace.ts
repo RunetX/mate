@@ -64,7 +64,7 @@ export async function describeProject(root?: string, identity?: TalksIdentity, r
   }];
 }
 
-async function source(file: string) {
+export async function source(file: string) {
   if (isContainer(file) || privateFile(file)) throw new Error('Чтение двоичного контейнера запрещено.');
   const doc = documents().find(d => d.uri.scheme === 'file' && !path.relative(d.uri.fsPath, file));
   if (doc?.isDirty) return { text: doc.getText(), unsaved: true };
@@ -81,6 +81,10 @@ export async function readEdtFile(root: string, args: Args, tracker?: FileModifi
   await tracker?.recordRead(file, text);
   const start = integer(args.first_line, 1, Number.MAX_SAFE_INTEGER);
   const count = integer(args.lines_number, 1000, 2000);
+  return numberedContent(file, text, start, count);
+}
+
+export function numberedContent(file: string, text: string, start = 1, count = 1000) {
   const content = text.replace(/^\uFEFF/, '');
   const separators = new Set(content.match(/\r\n?|\n/g) ?? []);
   const endings = separators.size > 1 ? 'mixed' : separators.has('\r\n') ? 'CRLF'
@@ -138,12 +142,12 @@ export function glob(file: string, pattern: string, fold: boolean): boolean {
   return match(0, 0);
 }
 
-async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
+export async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
   const items = await fs.readdir(dir, { withFileTypes: true });
   items.sort((a, b) => a.name.localeCompare(b.name));
   for (const item of items) {
     signal?.throwIfAborted();
-    if (item.isSymbolicLink() || ignored.test(item.name) || privateFile(item.name)) continue;
+    if (item.isSymbolicLink() || (ignored.test(item.name) && !(item.isFile() && item.name === '.project')) || privateFile(item.name)) continue;
     const file = path.join(dir, item.name);
     if (item.isFile() || item.isDirectory()) yield { file, depth, directory: item.isDirectory() };
     if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit);

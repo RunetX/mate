@@ -1,0 +1,35 @@
+[
+  {
+    "tool_call_id": "call1",
+    "name": "Skill",
+    "status": "ok",
+    "content": "[Skill path: C:/Home/.workmate/skills/review]\n\nRead the file."
+  },
+  {
+    "content": null,
+    "tool_call_id": "call2",
+    "name": "NoCall",
+    "status": "accepted",
+    "details": {
+      "auto_call": true
+    }
+  },
+  {
+    "content": null,
+    "tool_call_id": "call3",
+    "name": "GrepResources",
+    "status": "accepted",
+    "details": {
+      "auto_call": true
+    }
+  },
+  {
+    "content": null,
+    "tool_call_id": "call4",
+    "name": "mcp__knowledge-hub__Search_ITS",
+    "status": "accepted",
+    "details": {
+      "auto_call": true
+    }
+  }
+]

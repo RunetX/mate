@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { slash } from '../project/model';
+import { localHierarchy } from './edtAnalysis';
 import { edtPath } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
 
@@ -36,14 +37,16 @@ export async function callHierarchy(args: Args, ctx: ToolExecutionContext, proje
       !/\.(?:bsl|os)$/i.test(file) || typeof args.method_signature !== 'string') {
     throw new Error('Нужны путь к модулю, строка, сигнатура и глубина от 1 до 20.');
   }
+  const symbol = args.method_signature.split('(')[0].trim().replace(/^(функция|процедура|function|procedure)\s+/i, '');
+  const direction = args.direction ?? 'CALLERS';
+  if (direction !== 'CALLERS' && direction !== 'CALLEES') throw new Error('Неизвестное направление.');
+  const fallback = () => localHierarchy(root, file, project, line, symbol, maxDepth, direction, ctx.signal);
+  if (!(await vscode.languages.getLanguages()).includes('bsl')) return fallback();
   const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
-  const symbol = args.method_signature.split('(')[0].trim();
   const column = doc.lineAt(line).text.toLowerCase().indexOf(symbol.toLowerCase());
   const candidates = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(
     'vscode.prepareCallHierarchy', doc.uri, new vscode.Position(line, Math.max(column, 0)));
-  if (!candidates?.length) throw new Error('Поставщик иерархии вызовов BSL не нашёл метод.');
-  const direction = args.direction ?? 'CALLERS';
-  if (direction !== 'CALLERS' && direction !== 'CALLEES') throw new Error('Неизвестное направление.');
+  if (!candidates?.length) return fallback();
   let remaining = 200;
   const key = (item: vscode.CallHierarchyItem) => item.uri.fsPath + ':' + item.selectionRange.start.line;
   async function visit(item: vscode.CallHierarchyItem, seen: Set<string>): Promise<Args[]> {

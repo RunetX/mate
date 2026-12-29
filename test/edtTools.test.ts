@@ -96,7 +96,7 @@ it('keeps the EDT order and never advertises commands lacking a local implementa
   }
   expect(names).toEqual(catalog.map(t => t.name).filter(n => names.includes(n)));
   expect(names).toContain('Read');
-  expect(names).not.toContain('GetCallHierarchy');
+  expect(names).toContain('GetCallHierarchy');
   expect(names).not.toContain('JShell');
   expect(names).not.toContain('read_file');
   expect(await json('GetCommandCategories')).toEqual([
@@ -156,7 +156,7 @@ it('lists and reads text in a ZIP without extracting files', async () => {
   expect(await fs.readFile(file, 'utf8')).toContain('Первая');
 });
 
-it('sends all available definitions in EDT order and matches 27 Java and 6 web specifications at fetchImpl', async () => {
+it('checks the 27 Java and 6 web specifications of the standalone registry without a dialog at fetchImpl', async () => {
   host.bsl = true;
   const base = new ToolRegistry();
   const navTracker = new NavigationHistoryTracker();
@@ -172,7 +172,7 @@ it('sends all available definitions in EDT order and matches 27 Java and 6 web s
   await fs.mkdir(custom, { recursive: true });
   await fs.writeFile(path.join(custom, 'SKILL.md'), '---\nname: BSL Review\ndescription: Review BSL code\n---\nRead the file.');
   const all = await edtRegistry(base, { root: host.root, aiMarkers, ...deps, navTracker,
-    skillRegistry: new SkillRegistry(path.join(temp, 'no-builtin-skills')), changeMode: vi.fn() });
+    skillRegistry: new SkillRegistry(path.join(temp, 'no-builtin-skills'), path.join(temp, 'no-common-skills')), changeMode: vi.fn() });
   const bodies: ClientTool[][] = [];
   const client = new NaparnikClient({
     getBaseUrl: () => 'https://example.test', getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
@@ -187,7 +187,8 @@ it('sends all available definitions in EDT order and matches 27 Java and 6 web s
   expect(bodies).toHaveLength(1);
   const sent = bodies[0];
   expect(sent).toHaveLength(33);
-  expect(sent.map(t => t.name)).toEqual(originalNames.filter(name => catalog.some(t => t.name === name)));
+  const subset = new Set([...Object.keys(javaDigests), ...webTools.map(t => t.name)]);
+  expect(sent.map(t => t.name)).toEqual(originalNames.filter(name => subset.has(name)));
   function sorted(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(sorted);
     if (!value || typeof value !== 'object') return value;

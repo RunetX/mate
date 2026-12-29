@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -29,6 +28,8 @@ import empty from './fixtures/edt-chat/reference/empty.json';
 import project from './fixtures/edt-chat/reference/project.json';
 import retry from './fixtures/edt-chat/reference/retry.json';
 import branch from './fixtures/edt-chat/reference/branch.json';
+import { findShell } from '../src/tools/edtShell';
+import webResults from './fixtures/edt-chat/reference/web-results.json';
 import names from './fixtures/edt-chat/original-names.json';
 
 const host = vi.hoisted(() => ({ root: '', home: '', bsl: true }));
@@ -39,12 +40,13 @@ vi.mock('node:os', async original => ({
 }));
 vi.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 vi.mock('vscode', () => ({
+  debug: { breakpoints: [] },
   commands: { getCommands: vi.fn(), executeCommand: vi.fn() },
   languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: vi.fn() },
   workspace: {
     get workspaceFolders() { return host.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: host.root } }] : []; },
     getConfiguration: () => ({ get: (_: unknown, fallback: unknown) => fallback }),
-    textDocuments: [], isTrusted: true,
+    textDocuments: [], isTrusted: true, updateWorkspaceFolders: vi.fn(),
   },
   window: {
     createWebviewPanel: vi.fn(), showWarningMessage: vi.fn(), showQuickPick: vi.fn(), showInformationMessage: vi.fn(),
@@ -66,11 +68,6 @@ afterEach(async () => {
 
 const questions = ['Что было сделано в рамках задачи NPL-754?',
   'Мне нужна информация на основе исходников конфигурации в данном каталоге', 'А сейчас?'];
-const absent = ['JShellManual', '1c_debug', 'ImportProjects', 'JShellSession', 'JShell', 'Execute',
-  'GetProfilingHistory', 'Fetch', 'NoCall', 'EditPlanFile', 'WritePlanFile', 'DeletePlanFile',
-  'ReadPlanFile', 'Code', 'ValidateQuery'];
-const needsProject = ['GetCallHierarchy', 'ZipExtract', 'ZipCreate', 'Svg', 'ZipRead', 'GetMarkers', 'ZipList'];
-
 function registry(skillRegistry: SkillRegistry) {
   const base = new ToolRegistry(), navTracker = new NavigationHistoryTracker(), aiMarkers = new AiMarkersManager();
   const deps = { fileTracker: new FileModificationTracker(), diffPreview: {} as DiffPreviewManager,
@@ -99,7 +96,7 @@ async function replay(trace: Trace, defaults: boolean) {
     await fs.writeFile(path.join(skills, 'review/SKILL.md'),
       '---\nname: BSL Review\ndescription: Review BSL code\n---\nRead the file.');
   }
-  const { base, extras } = registry(new SkillRegistry(skills));
+  const { base, extras } = registry(new SkillRegistry(skills, defaults ? undefined : skills));
   const startup: Wire[] = [], requests: Wire[] = [];
   let output = startup, packet = 0;
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
@@ -231,25 +228,56 @@ it.each(scenarios)('compares all fetches from the original chat and Kent ($name)
   expect(startup).toMatchObject(skipped.map(([n, url]) => ({
     path: 'HTTP #' + n, kind: 'missing', expected: { method: n === 10 ? 'POST' : 'GET', url },
   })));
-  const absentNames = new Set([...absent, ...withProject ? [] : needsProject, ...host.bsl ? [] : ['GetCallHierarchy']]);
-  const gaps = expected.flatMap((r, i) => (r.body as { role?: string })?.role === 'user'
-    ? names.flatMap((n, j) => absentNames.has(n)
-      ? [{ path: 'HTTP #' + (i + 1) + '.body.content.tools[' + j + ']', kind: 'missing', expected: n }] : []) : []);
-  const skill = dialog.filter(d => d.path.endsWith('.tools[45].description'));
-  expect(skill).toHaveLength(defaults ? 3 : 0);
-  for (const d of skill) {
-    expect(d).toMatchObject({ kind: 'value', expected: defaultSkill.description });
-    const [prefix, entries] = String(d.actual).split('Available skills:\n');
-    const [original, builtins] = defaultSkill.description.split('Available skills:\n');
-    expect(prefix).toBe(original);
-    expect(builtins.split('\n')).toHaveLength(4);
-    expect(entries.split('\n')).toHaveLength(19);
-    // Keep this known difference precise even when the number of built-in skills is unchanged.
-    expect(createHash('sha256').update(String(d.actual)).digest('hex'))
-      .toBe('11b591459869c8e93dbc5a6500749554cee1a48a99f308aa792b996edc943c1d');
-  }
   const children = dialog.filter(d => d.path === 'HTTP #3' && d.kind === 'missing');
   expect(children.map(d => (d.expected as Wire).body)).toEqual('history' in trace
     ? [{ action: 'list_children', parent_uuid: 'chat' }] : []);
-  expect(dialog.filter(d => !skill.includes(d) && !children.includes(d))).toEqual(gaps);
+  const omitted = await findShell(host.root) ? [] : ['JShellManual', 'JShellSession', 'JShell'];
+  const unavailable = expected.flatMap((r, i) => (r.body as { role?: string })?.role === 'user'
+    ? omitted.map(t => ({ path: 'HTTP #' + (i + 1) + '.body.content.tools[' + names.indexOf(t) + ']',
+      kind: 'missing', expected: t })) : []);
+  expect(dialog.filter(d => !children.includes(d))).toEqual(unavailable);
+  if (process.env.KENT_EDT_REQUIRE_TOOLS === '1') expect(unavailable).toHaveLength(0);
+});
+
+it.each(['auto', 'readonly'] as const)('posts results for the server searches, rejects unknown names and runs local tools (%s)', async mode => {
+  host.root = path.join(temp, 'Demo');
+  await fs.mkdir(host.root);
+  await fs.writeFile(path.join(host.root, 'Module.bsl'), '// NPL-754 UNIQUE_LOCAL_SOURCE');
+  const calls = [
+    ...webResults.slice(2).map(t => ({ id: t.tool_call_id, function: { name: t.name, arguments: '{}' } })),
+    { id: 'unknown', function: { name: 'mcp__knowledge-hub__Other', arguments: '{}' } },
+    { id: 'read', function: { name: 'Code', arguments: JSON.stringify({ code:
+      'return (await tools.Read({path:"Module.bsl"})).split("---")[1].trim()' }) } },
+    { id: 'exec', function: { name: 'Execute', arguments: '{"executable":"node","args":["--version"]}' } },
+  ];
+  const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills')));
+  const requests: { role: string; parent_uuid: string; content: ToolContent[] }[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    fetchImpl: async (input, init) => {
+      if (!String(input).endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL' });
+      const wire = serialized(input, init);
+      requests.push(wire.body as typeof requests[number]);
+      const n = requests.length;
+      const events = [{ uuid: 'e' + n, role: requests[n - 1].role, finished: true },
+        { uuid: 'a' + n, role: 'assistant', parent_uuid: 'e' + n, finished: true,
+          content: n === 1 ? { tool_calls: calls } : { content: 'Готово.' } }];
+      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
+    },
+  });
+  const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
+    extras.diffPreview, undefined, extras);
+  await chat.setToolApprovalMode(mode);
+  await chat.sendPromptFromCommand(questions[0]);
+  expect(requests.map(r => r.role)).toEqual(['user', 'tool']);
+  const result = requests[1].content;
+  expect(requests[1].parent_uuid).toBe('a1');
+  expect(result.map(t => t.tool_call_id)).toEqual(calls.map(c => c.id));
+  if (mode === 'auto') expect(result.slice(0, 2)).toEqual(webResults.slice(2));
+  else expect(result.slice(0, 2).map(t => t.status)).toEqual(['rejected', 'rejected']);
+  expect(result[2].status).toBe('rejected');
+  expect(result[3].status).toBe('ok');
+  expect(result[3].content).toContain('UNIQUE_LOCAL_SOURCE');
+  expect(result[4].status).toBe('rejected');
 });
