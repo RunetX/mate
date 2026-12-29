@@ -154,6 +154,8 @@ export interface ConversationMessage {
 
 export interface ConversationDetails {
   uuid: string;
+  is_subagent?: boolean;
+  parent_uuid?: string | null;
   create_time: string;
   skill_name?: string;
   title?: string | null;
@@ -201,6 +203,7 @@ export interface SendMessageRequest extends TalksUserFields {
 }
 
 export interface SseRawPacket {
+  render_info?: unknown[] | null;
   details?: { finish_reason?: string; max_context_length?: number };
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   interrupted?: boolean;

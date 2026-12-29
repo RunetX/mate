@@ -4,20 +4,83 @@ import { confirmAction, declined } from './edtExternal';
 import { interpretShell, shellBindings } from './edtShellInterpreter';
 import { edtPath } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
+import workspaceManual from './edtManuals.json';
 
 type Args = Record<string, unknown>;
+const ok = (data: unknown) => ({ status: 'ok' as const, content: JSON.stringify(data, null, 2) });
+// Keep examples for UI and command access inside the interpreter's
+// supported read-only subset. No Eclipse command can be executed.
 const manuals = [
-  ['eclipse_overview', 'Eclipse JShell Overview', 'workspaceRoot', 'Use workspace_projects, active_workbench or execute_command to inspect the current VS Code snapshot.'],
-  ['workspace_projects', 'Workspace projects', 'workspaceRoot',
-    'for (IProject p : workspaceRoot.getProjects()) { System.out.println(p.getName()); }'],
-  ['active_workbench', 'Active workbench', 'workbench', 'System.out.println(workbench.getActiveWorkbenchWindow().getActivePage());'],
-  ['execute_command', 'Check a command', 'commandService',
-    'var cmd = commandService.getCommand("editor.action.formatDocument"); System.out.println(cmd.isDefined());'],
-].map(([manual_id, title, binding, example]) => ({
-  manual_id, title, category: 'misc', scope: 'eclipse', recommended_bindings: [binding],
-  summary: title, guide_markdown: 'Read-only VS Code snapshot. No command execution, class loading or file access.\n' + example,
-}));
-const ok = (data: unknown) => ({ status: 'ok' as const, content: JSON.stringify(data) });
+  ...[
+    ['active_workbench', 'Inspect Active Workbench UI', 'workbench',
+      'Read active window, page, and editor from the running Eclipse UI.',
+      'System.out.println(workbench.getActiveWorkbenchWindow().getActivePage());'],
+    ['eclipse_overview', 'Eclipse JShell Overview', 'workspaceRoot',
+      'Choose bindings and guardrails for Eclipse UI and workspace automation.',
+      'Use workspace_projects, active_workbench or execute_command to inspect the current VS Code snapshot.'],
+    ['execute_command', 'Execute IDE Commands via JShell', 'commandService',
+      'Check a command in the current editor.',
+      'var cmd = commandService.getCommand("editor.action.formatDocument"); System.out.println(cmd.isDefined());'],
+  ].map(([manual_id, title, binding, summary, example]) => ({
+    manual_id, scope: 'eclipse', category: 'misc', title, recommended_bindings: [binding],
+    summary, guide_markdown: 'Read-only VS Code snapshot. No command execution, class loading or file access.\n' + example,
+  })),
+  ...workspaceManual,
+];
+type Manual = (typeof manuals)[number];
+// EclipsePlatformBindingProvider keywords are used for ranking, but are
+// never part of the JSON returned by JShellManualMcpTool.
+const keywords: Record<string, string[]> = {
+  eclipse_overview: ['overview', 'eclipse', 'ui', 'workspace', 'bindings'],
+  active_workbench: ['active window', 'active editor', 'workbench', 'selection'],
+  workspace_projects: ['workspace', 'project', 'resource', 'projects'],
+  execute_command: ['command', 'execute command', 'handler', 'ide action', 'run command', 'parameterized'],
+};
+
+function score(entry: Manual, query: string) {
+  if (entry.manual_id === query) return 200;
+  const title = entry.title.toLowerCase();
+  if (title === query) return 180;
+  if (title.includes(query)) return 140;
+  if (entry.summary.toLowerCase().includes(query)) return 80;
+  const words = keywords[entry.manual_id];
+  if (words.includes(query)) return 160;
+  return words.some(word => word.includes(query) || query.includes(word)) ? 110 : 0;
+}
+
+function findManual(args: Args) {
+  const invalid = () => { throw Error('Cannot deserialize arguments. Use {} to list scenarios or provide {"scenario":"execute_command"}.'); };
+  function field(value: unknown) {
+    if (value == null) return;
+    if (typeof value === 'object') invalid();
+    return String(value);
+  }
+  const scenario = field(args.scenario), category = field(args.category);
+  const query = scenario?.trim().toLowerCase() ?? '';
+  const filter = category?.trim().toLowerCase();
+  const scope = field(args.api_scope)?.trim().toLowerCase();
+  const api_scope = scope === 'eclipse' || scope === 'edt' ? scope : 'both';
+  const limit = args.max_results ?? 5;
+  if (!['number', 'string'].includes(typeof limit) || !String(limit).trim() || !Number.isInteger(Number(limit)) ||
+      Number(limit) < -2147483648 || Number(limit) > 2147483647) invalid();
+  const entries = manuals.filter(m => (api_scope === 'both' || api_scope === m.scope) && (!filter || m.category === filter));
+  const compact = ({ manual_id, category }: Manual) => ({ manual_id, category });
+  const base = { query: scenario, api_scope, category };
+  if (!query && filter) return ok({ status: 'browse', ...base, matched_scenarios: entries });
+  const available_scenarios = entries.map(compact);
+  if (!query) return ok({ status: 'directory', ...base, available_scenarios, matched_scenarios: [] });
+  const ranked = entries.map(entry => ({ entry, score: score(entry, query) })).filter(r => r.score > 0)
+    .sort((a, b) => b.score - a.score || (a.entry.title < b.entry.title ? -1 : 1));
+  if (!ranked.length) {
+    const tokens = query.split(/\s+|_/).filter(t => t.length >= 3);
+    const suggestions = entries.filter(m => tokens.some(t => m.manual_id.includes(t) || m.title.toLowerCase().includes(t)))
+      .slice(0, 3).map(compact);
+    return ok({ status: 'not_matched', ...base, suggestions, available_scenarios, matched_scenarios: [] });
+  }
+  if (ranked[0].score >= 180) return ok({ status: 'exact', ...base, matched_scenarios: [ranked[0].entry] });
+  const matched_scenarios = ranked.slice(0, Number(limit) > 0 ? Number(limit) : 5).map(r => r.entry);
+  return ok({ status: 'fuzzy', ...base, available_scenarios, matched_scenarios });
+}
 
 interface Session {
   history: string[];
@@ -28,18 +91,7 @@ export class ShellSessions {
   private readonly sessions = new Map<string, Session>();
 
   async invoke(name: string, args: Args, ctx: ToolExecutionContext, permitted: () => boolean, project?: string) {
-    if (name === 'JShellManual') {
-      const query = String(args.scenario ?? '').trim().toLowerCase();
-      const available = manuals.filter(m => (!args.category || args.category === m.category) &&
-        (!args.api_scope || ['both', 'eclipse'].includes(String(args.api_scope))));
-      const exact = available.find(m => m.manual_id === query);
-      const status = query ? exact ? 'exact' : 'fuzzy' : args.category ? 'browse' : 'directory';
-      const matches = exact ? [exact] : status === 'directory' ? [] : available.filter(m =>
-        m.manual_id.includes(query) || m.title.toLowerCase().includes(query)).slice(0, Math.max(1, Number(args.max_results) || 5));
-      return ok({ status: query && !matches.length ? 'not_matched' : status, query: args.scenario, api_scope: args.api_scope ?? 'both',
-        category: args.category, matched_scenarios: matches,
-        ...(!exact && { available_scenarios: available.map(({ manual_id, category, title }) => ({ manual_id, category, title })) }) });
-    }
+    if (name === 'JShellManual') return findManual(args);
     if (name === 'JShellSession') {
       if (Object.keys(args).length) throw Error('JShellSession takes no parameters.');
       const id = randomUUID();

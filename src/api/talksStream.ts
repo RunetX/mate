@@ -48,7 +48,7 @@ async function* packets(body: ReadableStream<Uint8Array>, signal?: AbortSignal) 
   }
 }
 
-export async function* interpretTalks(packets: AsyncIterable<SseRawPacket>): AsyncGenerator<StreamEvent> {
+export async function* interpretTalks(packets: AsyncIterable<SseRawPacket>, submitted?: Set<string>): AsyncGenerator<StreamEvent> {
   const messages = new Map<string, PartialMessage>();
   let lastRole: SseRawPacket['role'];
   for await (const packet of packets) {
@@ -66,6 +66,12 @@ export async function* interpretTalks(packets: AsyncIterable<SseRawPacket>): Asy
     if (lastRole === 'user' || lastRole === 'tool') {
       if (!uuid) continue;
       const value = packet.content;
+      // The page receives onMessage for standalone render blocks and
+      // rendered echoes of this batch, without waiting for stream commit.
+      if (lastRole === 'tool' && packet.finished && packet.render_info?.length &&
+          (!value || (typeof value === 'object' && 'tool_call_id' in value && submitted?.has(value.tool_call_id)))) {
+        yield { type: 'tool_render' };
+      }
       if (lastRole === 'tool' && value && typeof value === 'object' && 'tool_call_id' in value && 'status' in value) {
         yield { type: 'tool_result', uuid, parentUuid, toolContent: value };
       } else yield { type: 'echo', role: lastRole, uuid, parentUuid };
@@ -148,6 +154,8 @@ function retryDelay(header: string | null, attempt: number) {
 export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<StreamEvent> {
   const { url, headers, fetchImpl, signal, payload } = options;
   const tool = 'role' in payload && payload.role === 'tool';
+  const submitted = tool && Array.isArray(payload.content)
+    ? new Set(payload.content.map(result => result.tool_call_id)) : undefined;
   let retries = 0, failures = 0, anchor = 0;
   let body = JSON.stringify(payload);
   for (;;) {
@@ -186,9 +194,9 @@ export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<
     const pending: StreamEvent[] = [];
     let final: Final | undefined;
     if (response?.body) {
-      for await (const event of interpretTalks(packets(response.body, signal))) {
+      for await (const event of interpretTalks(packets(response.body, signal), submitted)) {
         signal?.throwIfAborted();
-        if (event.type === 'assistant_delta' || event.type === 'tool_progress') {
+        if (event.type === 'assistant_delta' || event.type === 'tool_progress' || event.type === 'tool_render') {
           if (event.type === 'assistant_delta') final = undefined;
           yield event;
         } else {

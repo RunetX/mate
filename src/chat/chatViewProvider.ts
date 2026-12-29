@@ -45,6 +45,8 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     });
 
     webviewView.onDidChangeVisibility(() => {
+      if (this.view !== webviewView) return;
+      this.controller.setViewVisible(webviewView.visible);
       if (webviewView.visible && ready) {
         flush();
         this.controller.emitState();

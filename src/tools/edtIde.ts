@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { slash } from '../project/model';
-import { localHierarchy } from './edtAnalysis';
+import { localHierarchy, loopCallSites } from './edtAnalysis';
 import { edtPath } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
 
@@ -36,10 +36,13 @@ export async function commands(category?: string) {
 
 export async function callHierarchy(args: Args, ctx: ToolExecutionContext, project: string) {
   const root = ctx.workspaceRoot;
+  if (typeof args.project_name !== 'string' || !args.project_name.trim()) throw Error('Project name is required');
+  if (typeof args.module_path !== 'string' || !args.module_path.trim()) throw Error('Module path is required');
+  if (args.line_number == null || Number(args.line_number) <= 0) throw Error('Line number must be positive');
   if (!root || project !== args.project_name) throw new Error('Не выбран указанный проект.');
   const file = await edtPath(root, args.module_path);
   const line = Number(args.line_number) - 1;
-  const maxDepth = Number(args.max_depth ?? 3);
+  const maxDepth = args.max_depth == null || Number(args.max_depth) <= 0 ? 3 : Number(args.max_depth);
   if (!Number.isSafeInteger(line) || line < 0 || !Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 20 ||
       !/\.(?:bsl|os)$/i.test(file) || typeof args.method_signature !== 'string') {
     throw new Error('Нужны путь к модулю, строка, сигнатура и глубина от 1 до 20.');
@@ -56,35 +59,52 @@ export async function callHierarchy(args: Args, ctx: ToolExecutionContext, proje
   if (!candidates?.length) return fallback();
   let remaining = 200;
   const key = (item: vscode.CallHierarchyItem) => item.uri.fsPath + ':' + item.selectionRange.start.line;
-  async function visit(item: vscode.CallHierarchyItem, seen: Set<string>): Promise<Args[]> {
+  const sites = new WeakMap<vscode.TextDocument, ReturnType<typeof loopCallSites>>();
+  function inLoop(caller: vscode.TextDocument, site?: vscode.Range) {
+    if (!site) return false;
+    let loops = sites.get(caller);
+    if (!loops) {
+      loops = loopCallSites(caller.getText());
+      sites.set(caller, loops);
+    }
+    const start = caller.offsetAt(site.start);
+    const end = Math.max(start + 1, caller.offsetAt(site.end));
+    return loops.some(loop => loop.start < end && loop.end > start);
+  }
+  async function visit(item: vscode.CallHierarchyItem, parent: vscode.TextDocument, seen: Set<string>): Promise<Args[]> {
     ctx.signal?.throwIfAborted();
     const children = direction === 'CALLERS'
       ? (await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>(
-        'vscode.provideIncomingCalls', item) ?? []).map(c => c.from)
+        'vscode.provideIncomingCalls', item) ?? []).map(c => ({ child: c.from, ranges: c.fromRanges }))
       : (await vscode.commands.executeCommand<vscode.CallHierarchyOutgoingCall[]>(
-        'vscode.provideOutgoingCalls', item) ?? []).map(c => c.to);
+        'vscode.provideOutgoingCalls', item) ?? []).map(c => ({ child: c.to, ranges: c.fromRanges }));
     const entries: Args[] = [];
-    for (const child of children) {
+    for (const { child, ranges } of children) {
       ctx.signal?.throwIfAborted();
       if (!remaining) break;
       if (child.uri.scheme !== 'file') continue;
       const local = await edtPath(root!, child.uri.fsPath).catch(() => undefined);
       if (!local || !/\.(?:bsl|os)$/i.test(local)) continue;
-      remaining--;
       const text = await vscode.workspace.openTextDocument(child.uri);
-      const range = child.selectionRange;
-      const recursive = seen.has(key(child));
-      const truncated = !recursive && (!remaining || seen.size >= maxDepth);
-      entries.push({ project_name: project, module_path: slash(path.relative(root!, local)),
-        line_number: range.start.line + 1, method_signature: child.name, offset: text.offsetAt(range.start),
-        length: text.offsetAt(range.end) - text.offsetAt(range.start), recursive, truncated,
-        children: truncated || recursive ? [] : await visit(child, new Set(seen).add(key(child))) });
+      // fromRanges always refers to the caller. For CALLEES, EDT groups
+      // references by target method and inspects only the first call site.
+      const incoming = direction === 'CALLERS';
+      for (const site of incoming && ranges?.length ? ranges : [ranges?.[0]]) {
+        if (!remaining) break;
+        remaining--;
+        const recursive = seen.has(key(child));
+        const truncated = !recursive && (!remaining || seen.size >= maxDepth);
+        entries.push({ project_name: project, module_path: slash(path.relative(root!, local)),
+          line_number: child.selectionRange.start.line + 1, method_signature: child.name,
+          offset: 0, length: 0, in_loop: inLoop(incoming ? text : parent, site), recursive, truncated,
+          children: truncated || recursive ? [] : await visit(child, text, new Set(seen).add(key(child))) });
+      }
     }
     return entries;
   }
   const first = candidates.find(c => c.uri.scheme === 'file' && !path.relative(file, c.uri.fsPath));
   if (!first) throw new Error('Поставщик вернул метод другого модуля.');
-  return { entries: await visit(first, new Set([key(first)])) };
+  return { entries: await visit(first, doc, new Set([key(first)])) };
 }
 
 export async function manualEdit(form: boolean, args: Args, ctx: ToolExecutionContext) {

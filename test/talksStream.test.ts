@@ -177,3 +177,23 @@ it('uploads a single multipart file, checks the metadata and polls until ready',
   expect(await attachment.text()).toBe('Тест');
   expect(delays).toEqual([1000]);
 });
+
+it('signals the page for rendered tool messages and matching rendered echoes only', async () => {
+  const echo = { role: 'tool', finished: true, content: { tool_call_id: 'r', status: 'ok', content: 'plain' } };
+  const rendered = { ...echo, render_info: [{}] };
+  const c = setup(sse(
+    { ...echo, uuid: 'plain' },
+    { ...rendered, uuid: 'different', content: { ...echo.content, tool_call_id: 'unknown' } },
+    { ...rendered, uuid: 'matching' },
+    { ...rendered, uuid: 'unfinished', content: null, finished: false },
+    { ...rendered, uuid: 'standalone', content: null },
+    response,
+  ));
+  await c.run(tool);
+  expect(c.events.map(e => e.type)).toEqual([
+    'tool_render', 'tool_render', 'tool_result', 'tool_result', 'tool_result', 'echo', 'echo', 'assistant_final',
+  ]);
+  const other = setup(sse({ ...rendered, uuid: 'r' }, response));
+  await other.run(user);
+  expect(other.events.map(e => e.type)).toEqual(['tool_result', 'assistant_final']);
+});

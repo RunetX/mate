@@ -536,6 +536,280 @@
           }
         },
         "coverage": "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service"
+      },
+      {
+        "id": "ide-hierarchy",
+        "name": "GetCallHierarchy",
+        "args": {
+          "line_number": 1,
+          "method_signature": "Тест()",
+          "module_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 1,\n      \"method_signature\": \"Старт\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": false,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-hierarchy",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "request_markdown": "Иерархия вызовов для Тест\\(\\)",
+            "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nТест()\n- Старт:1\n"
+          }
+        },
+        "coverage": "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index"
+      },
+      {
+        "id": "ide-hierarchy-leaf",
+        "name": "GetCallHierarchy",
+        "args": {
+          "direction": "CALLEES",
+          "line_number": 1,
+          "method_signature": "Тест()",
+          "module_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"entries\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-hierarchy-leaf",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "request_markdown": "Иерархия вызовов для Тест\\(\\)",
+            "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">0</span> вызовами\n\nВызывающие методы не найдены"
+          }
+        },
+        "coverage": "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index"
+      },
+      {
+        "id": "ide-hierarchy-loop-callers",
+        "name": "GetCallHierarchy",
+        "args": {
+          "direction": "CALLERS",
+          "line_number": 9,
+          "method_signature": "Проверка()",
+          "module_path": "Caller.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 4,\n      \"method_signature\": \"Повтор\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": true,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-hierarchy-loop-callers",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "request_markdown": "Иерархия вызовов для Проверка\\(\\)",
+            "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nПроверка()\n- Повтор:4 [in loop]\n"
+          }
+        },
+        "coverage": "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index"
+      },
+      {
+        "id": "ide-hierarchy-loop-callees",
+        "name": "GetCallHierarchy",
+        "args": {
+          "direction": "CALLEES",
+          "line_number": 4,
+          "method_signature": "Повтор()",
+          "module_path": "Caller.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 9,\n      \"method_signature\": \"Проверка\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": true,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-hierarchy-loop-callees",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "request_markdown": "Иерархия вызовов для Повтор\\(\\)",
+            "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nПовтор()\n- Проверка:9 [in loop]\n"
+          }
+        },
+        "coverage": "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index"
+      },
+      {
+        "id": "ide-hierarchy-invalid",
+        "name": "GetCallHierarchy",
+        "args": {
+          "line_number": 0,
+          "method_signature": "Тест()",
+          "module_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Line number must be positive",
+          "durationMs": 3,
+          "tool_call_id": "ide-hierarchy-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index"
+      },
+      {
+        "id": "ide-manual",
+        "name": "JShellManual",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"directory\",\n  \"api_scope\": \"both\",\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-browse",
+        "name": "JShellManual",
+        "args": {
+          "api_scope": "edt",
+          "category": "misc"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"browse\",\n  \"api_scope\": \"edt\",\n  \"category\": \"misc\",\n  \"matched_scenarios\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-browse",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-exact",
+        "name": "JShellManual",
+        "args": {
+          "api_scope": "Eclipse",
+          "scenario": " workspace_projects "
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"exact\",\n  \"query\": \" workspace_projects \",\n  \"api_scope\": \"eclipse\",\n  \"matched_scenarios\": [\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"scope\": \"eclipse\",\n      \"category\": \"misc\",\n      \"title\": \"Inspect Workspace Projects\",\n      \"recommended_bindings\": [\n        \"workspaceRoot\"\n      ],\n      \"summary\": \"Enumerate projects and resources through Eclipse workspace APIs.\",\n      \"guide_markdown\": \"## Scenario: Inspect workspace projects\\n\\n### Recommended bindings\\n- `workspaceRoot`\\n\\n### Example\\n```java\\nfor (var project : workspaceRoot.getProjects()) {\\n    System.out.println(project.getName() + \\\" | open=\\\" + project.isOpen());\\n}\\n```\\n\\n### Notes\\n- Check `project.exists()` and `project.isOpen()` before deeper operations\\n- Pass the resolved `IProject` into EDT bindings like `projectManager`\\n\\n## IWorkspaceRoot - Workspace Root\\n\\nEclipse workspace root for accessing all projects.\\n\\n### Get Project by Name\\n```java\\n// Get project by name\\nIProject project = workspaceRoot.getProject(\\\"MyProject\\\");\\nif (project.exists()) {\\n    System.out.println(\\\"Project exists: \\\" + project.getName());\\n}\\n```\\n\\n### Get All Projects\\n```java\\n// Get all projects in workspace\\nIProject[] projects = workspaceRoot.getProjects();\\nfor (IProject project : projects) {\\n    System.out.println(\\\"Project: \\\" + project.getName());\\n}\\n```\\n\\n\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-exact",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-fuzzy",
+        "name": "JShellManual",
+        "args": {
+          "max_results": 1,
+          "scenario": "project"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"fuzzy\",\n  \"query\": \"project\",\n  \"api_scope\": \"both\",\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": [\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"scope\": \"eclipse\",\n      \"category\": \"misc\",\n      \"title\": \"Inspect Workspace Projects\",\n      \"recommended_bindings\": [\n        \"workspaceRoot\"\n      ],\n      \"summary\": \"Enumerate projects and resources through Eclipse workspace APIs.\",\n      \"guide_markdown\": \"## Scenario: Inspect workspace projects\\n\\n### Recommended bindings\\n- `workspaceRoot`\\n\\n### Example\\n```java\\nfor (var project : workspaceRoot.getProjects()) {\\n    System.out.println(project.getName() + \\\" | open=\\\" + project.isOpen());\\n}\\n```\\n\\n### Notes\\n- Check `project.exists()` and `project.isOpen()` before deeper operations\\n- Pass the resolved `IProject` into EDT bindings like `projectManager`\\n\\n## IWorkspaceRoot - Workspace Root\\n\\nEclipse workspace root for accessing all projects.\\n\\n### Get Project by Name\\n```java\\n// Get project by name\\nIProject project = workspaceRoot.getProject(\\\"MyProject\\\");\\nif (project.exists()) {\\n    System.out.println(\\\"Project exists: \\\" + project.getName());\\n}\\n```\\n\\n### Get All Projects\\n```java\\n// Get all projects in workspace\\nIProject[] projects = workspaceRoot.getProjects();\\nfor (IProject project : projects) {\\n    System.out.println(\\\"Project: \\\" + project.getName());\\n}\\n```\\n\\n\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-fuzzy",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-miss",
+        "name": "JShellManual",
+        "args": {
+          "scenario": "active_unknown"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"not_matched\",\n  \"query\": \"active_unknown\",\n  \"api_scope\": \"both\",\n  \"suggestions\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-miss",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-scope",
+        "name": "JShellManual",
+        "args": {
+          "api_scope": "edt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"status\": \"directory\",\n  \"api_scope\": \"edt\",\n  \"available_scenarios\": [],\n  \"matched_scenarios\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-scope",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "API выбран"
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-manual-invalid",
+        "name": "JShellManual",
+        "args": {
+          "max_results": "invalid"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use {} to list scenarios or provide {\"scenario\":\"execute_command\"}.",
+          "durationMs": 3,
+          "tool_call_id": "ide-manual-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
+      },
+      {
+        "id": "ide-shell-session",
+        "name": "JShellSession",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-session",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "Сеанс выполнения кода создан"
+          }
+        },
+        "coverage": "McpTools + JShellSessionMcpTool + JShellSession, fixed session id, synthetic workbench without IHandlerService, no evaluation"
       }
     ],
     "confirmations": [],
@@ -557,7 +831,20 @@
       "ide-markers-unknown",
       "ide-markers-invalid",
       "ide-profiling-no-results",
-      "ide-profiling-invalid"
+      "ide-profiling-invalid",
+      "ide-hierarchy",
+      "ide-hierarchy-leaf",
+      "ide-hierarchy-loop-callers",
+      "ide-hierarchy-loop-callees",
+      "ide-hierarchy-invalid",
+      "ide-manual",
+      "ide-manual-browse",
+      "ide-manual-exact",
+      "ide-manual-fuzzy",
+      "ide-manual-miss",
+      "ide-manual-scope",
+      "ide-manual-invalid",
+      "ide-shell-session"
     ],
     "post": {
       "method": "POST",
@@ -799,6 +1086,172 @@
               "auto_call": true,
               "hide_after": true,
               "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 1,\n      \"method_signature\": \"Старт\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": false,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-hierarchy",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "request_markdown": "Иерархия вызовов для Тест\\(\\)",
+              "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nТест()\n- Старт:1\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"entries\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-hierarchy-leaf",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "request_markdown": "Иерархия вызовов для Тест\\(\\)",
+              "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">0</span> вызовами\n\nВызывающие методы не найдены",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 4,\n      \"method_signature\": \"Повтор\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": true,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-hierarchy-loop-callers",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "request_markdown": "Иерархия вызовов для Проверка\\(\\)",
+              "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nПроверка()\n- Повтор:4 [in loop]\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"entries\": [\n    {\n      \"project_name\": \"Demo\",\n      \"module_path\": \"Caller.bsl\",\n      \"line_number\": 9,\n      \"method_signature\": \"Проверка\",\n      \"offset\": 0,\n      \"length\": 0,\n      \"in_loop\": true,\n      \"recursive\": false,\n      \"truncated\": false,\n      \"children\": []\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-hierarchy-loop-callees",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "request_markdown": "Иерархия вызовов для Повтор\\(\\)",
+              "response_markdown": "Иерархия вызовов загружена с <span style=\"color: green; font-weight: bold\">1</span> вызовами\n\nДетали иерархии вызовов: Caller\\.bsl\n\nПовтор()\n- Проверка:9 [in loop]\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Line number must be positive",
+            "durationMs": 3,
+            "tool_call_id": "ide-hierarchy-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"directory\",\n  \"api_scope\": \"both\",\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"browse\",\n  \"api_scope\": \"edt\",\n  \"category\": \"misc\",\n  \"matched_scenarios\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-browse",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"exact\",\n  \"query\": \" workspace_projects \",\n  \"api_scope\": \"eclipse\",\n  \"matched_scenarios\": [\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"scope\": \"eclipse\",\n      \"category\": \"misc\",\n      \"title\": \"Inspect Workspace Projects\",\n      \"recommended_bindings\": [\n        \"workspaceRoot\"\n      ],\n      \"summary\": \"Enumerate projects and resources through Eclipse workspace APIs.\",\n      \"guide_markdown\": \"## Scenario: Inspect workspace projects\\n\\n### Recommended bindings\\n- `workspaceRoot`\\n\\n### Example\\n```java\\nfor (var project : workspaceRoot.getProjects()) {\\n    System.out.println(project.getName() + \\\" | open=\\\" + project.isOpen());\\n}\\n```\\n\\n### Notes\\n- Check `project.exists()` and `project.isOpen()` before deeper operations\\n- Pass the resolved `IProject` into EDT bindings like `projectManager`\\n\\n## IWorkspaceRoot - Workspace Root\\n\\nEclipse workspace root for accessing all projects.\\n\\n### Get Project by Name\\n```java\\n// Get project by name\\nIProject project = workspaceRoot.getProject(\\\"MyProject\\\");\\nif (project.exists()) {\\n    System.out.println(\\\"Project exists: \\\" + project.getName());\\n}\\n```\\n\\n### Get All Projects\\n```java\\n// Get all projects in workspace\\nIProject[] projects = workspaceRoot.getProjects();\\nfor (IProject project : projects) {\\n    System.out.println(\\\"Project: \\\" + project.getName());\\n}\\n```\\n\\n\"\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-exact",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"fuzzy\",\n  \"query\": \"project\",\n  \"api_scope\": \"both\",\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": [\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"scope\": \"eclipse\",\n      \"category\": \"misc\",\n      \"title\": \"Inspect Workspace Projects\",\n      \"recommended_bindings\": [\n        \"workspaceRoot\"\n      ],\n      \"summary\": \"Enumerate projects and resources through Eclipse workspace APIs.\",\n      \"guide_markdown\": \"## Scenario: Inspect workspace projects\\n\\n### Recommended bindings\\n- `workspaceRoot`\\n\\n### Example\\n```java\\nfor (var project : workspaceRoot.getProjects()) {\\n    System.out.println(project.getName() + \\\" | open=\\\" + project.isOpen());\\n}\\n```\\n\\n### Notes\\n- Check `project.exists()` and `project.isOpen()` before deeper operations\\n- Pass the resolved `IProject` into EDT bindings like `projectManager`\\n\\n## IWorkspaceRoot - Workspace Root\\n\\nEclipse workspace root for accessing all projects.\\n\\n### Get Project by Name\\n```java\\n// Get project by name\\nIProject project = workspaceRoot.getProject(\\\"MyProject\\\");\\nif (project.exists()) {\\n    System.out.println(\\\"Project exists: \\\" + project.getName());\\n}\\n```\\n\\n### Get All Projects\\n```java\\n// Get all projects in workspace\\nIProject[] projects = workspaceRoot.getProjects();\\nfor (IProject project : projects) {\\n    System.out.println(\\\"Project: \\\" + project.getName());\\n}\\n```\\n\\n\"\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-fuzzy",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"not_matched\",\n  \"query\": \"active_unknown\",\n  \"api_scope\": \"both\",\n  \"suggestions\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"available_scenarios\": [\n    {\n      \"manual_id\": \"active_workbench\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"eclipse_overview\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"execute_command\",\n      \"category\": \"misc\"\n    },\n    {\n      \"manual_id\": \"workspace_projects\",\n      \"category\": \"misc\"\n    }\n  ],\n  \"matched_scenarios\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-miss",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"status\": \"directory\",\n  \"api_scope\": \"edt\",\n  \"available_scenarios\": [],\n  \"matched_scenarios\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-scope",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "API выбран",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use {} to list scenarios or provide {\"scenario\":\"execute_command\"}.",
+            "durationMs": 3,
+            "tool_call_id": "ide-manual-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-session",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "Сеанс выполнения кода создан",
               "duration_ms": 3
             }
           }
@@ -2622,8 +3075,6 @@
     "group": "git",
     "rows": [
       {
-        "name": "JGit",
-        "id": "git-status",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
@@ -2640,11 +3091,11 @@
             "status"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-status"
       },
       {
-        "name": "JGit",
-        "id": "git-status-short",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
@@ -2662,11 +3113,11 @@
             "--short"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-status-short"
       },
       {
-        "name": "JGit",
-        "id": "git-ls",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl\\n\",\n  \"std_err\": \"\"\n}",
@@ -2683,11 +3134,11 @@
             "ls-files"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-ls"
       },
       {
-        "name": "JGit",
-        "id": "git-grep",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\\n\",\n  \"std_err\": \"\"\n}",
@@ -2705,11 +3156,11 @@
             "NPL-754"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-grep"
       },
       {
-        "name": "JGit",
-        "id": "git-miss",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"\"\n}",
@@ -2727,11 +3178,11 @@
             "NO_SUCH_ISSUE"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-miss"
       },
       {
-        "name": "JGit",
-        "id": "git-grep-empty",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: missing <pattern>\"\n}",
@@ -2748,11 +3199,11 @@
             "grep"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-grep-empty"
       },
       {
-        "name": "JGit",
-        "id": "git-log",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No HEAD exists and no explicit starting revision was specified\"\n}",
@@ -2771,11 +3222,11 @@
             "--grep=NPL-754"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-log"
       },
       {
-        "name": "JGit",
-        "id": "git-inside",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"true\\n\",\n  \"std_err\": \"\"\n}",
@@ -2793,11 +3244,11 @@
             "--is-inside-work-tree"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-inside"
       },
       {
-        "name": "JGit",
-        "id": "git-verify",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: bad revision 'HEAD'\"\n}",
@@ -2816,11 +3267,11 @@
             "HEAD"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-verify"
       },
       {
-        "name": "JGit",
-        "id": "git-unknown",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"jgit: 'not-a-command' is not a jgit command. See 'jgit --help'.\"\n}",
@@ -2837,11 +3288,11 @@
             "not-a-command"
           ],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-unknown"
       },
       {
-        "name": "JGit",
-        "id": "git-empty",
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"No Git command specified.\"\n}",
@@ -2856,7 +3307,9 @@
         "args": {
           "args": [],
           "working_directory": "C:\\Demo"
-        }
+        },
+        "name": "JGit",
+        "id": "git-empty"
       }
     ],
     "confirmations": [

@@ -7,7 +7,47 @@ import { edtPath, source, walk } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
 
 type Args = Record<string, unknown>;
-type Method = { file: string; name: string; line: number; offset: number; calls: Set<string> };
+type Method = { file: string; name: string; line: number; calls: { name: string; inLoop: boolean }[] };
+type Edge = { method: Method; inLoop: boolean };
+
+// Both adapters need the loop nesting at the invocation, including a
+// condition in the loop header. Preserve UTF-16 offsets for VS Code ranges.
+function* bslSymbols(text: string) {
+  let depth = 0, line = -1;
+  for (const part of text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+    line++;
+    const raw = part[0];
+    if (/^\s*[#&]/.test(raw)) continue;
+    const code = raw.replace(/^([ \t]*)\|/, '$1"')
+      .replace(/"(?:""|[^"\r\n])*"?|'[^'\r\n]*'?|\/\/.*/g, value => ' '.repeat(value.length));
+    const declaration = /^\s*(?:асинх\s+|async\s+)?(?:процедура|функция|procedure|function)\s+([\p{L}_][\p{L}\d_]*)\s*\(/iu.exec(code);
+    if (declaration) {
+      depth = 0;
+      yield { kind: 'method' as const, name: declaration[1], line };
+      continue;
+    }
+    if (/^\s*(?:конецпроцедуры|конецфункции|endprocedure|endfunction)(?![\p{L}\d_])/iu.test(code)) {
+      depth = 0;
+      yield { kind: 'end' as const };
+      continue;
+    }
+    for (const token of code.matchAll(/([\p{L}_][\p{L}\d_]*)(\s*\()?/gu)) {
+      const name = token[1].toLowerCase();
+      const keyword = code[token.index - 1] !== '.';
+      if (keyword && /^(?:для|пока|for|while)$/.test(name)) depth++;
+      else if (keyword && /^(?:конеццикла|enddo)$/.test(name)) depth = Math.max(0, depth - 1);
+      else if (token[2]) yield { kind: 'call' as const, name, inLoop: depth > 0, offset: part.index + token.index };
+    }
+  }
+}
+
+export function loopCallSites(text: string) {
+  const sites: { start: number; end: number }[] = [];
+  for (const token of bslSymbols(text)) {
+    if (token.kind === 'call' && token.inLoop) sites.push({ start: token.offset, end: token.offset + token.name.length });
+  }
+  return sites;
+}
 
 export async function localHierarchy(root: string, file: string, project: string, line: number, symbol: string,
   depth: number, direction: unknown, signal?: AbortSignal) {
@@ -18,51 +58,48 @@ export async function localHierarchy(root: string, file: string, project: string
     if (entry.directory || !/\.(bsl|os)$/i.test(entry.file)) continue;
     const { text } = await source(await edtPath(root, entry.file));
     if ((budget -= text.length) < 0 || methods.length > 10000) throw Error('Слишком большой проект для локального анализа BSL.');
-    let current: Method | undefined, offset = 0, row = 0;
-    for (const raw of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
-      const code = raw.replace(/"(?:""|[^"\r\n])*"|\/\/.*/g, '');
-      const start = /^\s*(?:асинх\s+|async\s+)?(?:процедура|функция|procedure|function)\s+([\p{L}_][\p{L}\d_]*)\s*\(/iu.exec(code);
-      if (start) {
-        current = { file: entry.file, name: start[1], line: row, offset: offset + code.indexOf(start[1]), calls: new Set() };
+    let current: Method | undefined;
+    for (const token of bslSymbols(text)) {
+      if (token.kind === 'method') {
+        current = { file: entry.file, name: token.name, line: token.line, calls: [] };
         methods.push(current);
-        const key = start[1].toLowerCase();
+        const key = token.name.toLowerCase();
         const list = byName.get(key) ?? [];
         list.push(current);
         byName.set(key, list);
-      } else if (/^\s*(?:конецпроцедуры|конецфункции|endprocedure|endfunction)/i.test(code)) current = undefined;
-      else if (current && !/^\s*\|/.test(code)) {
-        for (const m of code.matchAll(/([\p{L}_][\p{L}\d_]*)\s*\(/gu)) current.calls.add(m[1].toLowerCase());
-      }
-      offset += raw.length;
-      row++;
+      } else if (token.kind === 'end') current = undefined;
+      else current?.calls.push({ name: token.name, inLoop: token.inLoop });
     }
   }
   const seed = methods.find(m => !path.relative(m.file, file) && m.line === line && m.name.toLowerCase() === symbol.toLowerCase());
   if (!seed) throw Error('В указанной строке не найден метод BSL.');
-  const outgoing = new Map<Method, Method[]>(), incoming = new Map<Method, Method[]>();
+  const outgoing = new Map<Method, Edge[]>(), incoming = new Map<Method, Edge[]>();
   for (const m of methods) {
-    const edges: Method[] = [];
-    for (const n of m.calls) {
-      const candidates = byName.get(n) ?? [];
+    const edges = new Map<Method, Edge>();
+    for (const {name, inLoop} of m.calls) {
+      const candidates = byName.get(name) ?? [];
       const target = candidates.length === 1 ? candidates[0] : candidates.find(c => c.file === m.file);
       if (!target) continue;
-      edges.push(target);
+      // EDT groups CALLEES by target and uses the first source reference.
+      // CALLERS is grouped by source reference, preserving distinct calls.
+      if (!edges.has(target)) edges.set(target, { method: target, inLoop });
       const callers = incoming.get(target) ?? [];
-      callers.push(m);
+      callers.push({ method: m, inLoop });
       incoming.set(target, callers);
     }
-    outgoing.set(m, edges);
+    outgoing.set(m, [...edges.values()]);
   }
   const graph = direction === 'CALLERS' ? incoming : outgoing;
   let limit = 200;
   function visit(item: Method, seen: Set<Method>): Args[] {
     const entries: Args[] = [];
-    for (const m of graph.get(item) ?? []) {
+    for (const { method: m, inLoop } of graph.get(item) ?? []) {
       if (limit <= 0) break;
       const recursive = seen.has(m);
       const truncated = (--limit === 0 || seen.size >= depth) && !recursive;
+      // 1.1.1 leaves offset and length at Java's default zero for both directions.
       entries.push({ project_name: project, module_path: slash(path.relative(root, m.file)), line_number: m.line + 1,
-        method_signature: m.name, offset: m.offset, length: m.name.length, recursive, truncated,
+        method_signature: m.name, offset: 0, length: 0, in_loop: inLoop, recursive, truncated,
         children: truncated || recursive ? [] : visit(m, new Set(seen).add(m)) });
     }
     return entries;

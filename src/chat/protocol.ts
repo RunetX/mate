@@ -68,6 +68,7 @@ export interface ChatStateSnapshot {
   isLoadingArchived: boolean;
   archivedLoaded: boolean;
   activeConversationId: string | null;
+  activeSubagents?: number;
   activeTitle: string | null;
   messages: UiMessage[];
   isStreaming: boolean;

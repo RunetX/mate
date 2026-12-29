@@ -24,6 +24,8 @@ import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.internal.resources.ProjectDescriptionReader;
 import org.eclipse.core.resources.*;
 import org.eclipse.core.runtime.IPath;
+import org.eclipse.emf.ecore.EClass;
+import org.eclipse.emf.ecore.EObject;
 import org.eclipse.jface.bindings.TriggerSequence;
 import org.eclipse.ui.*;
 import org.eclipse.ui.commands.ICommandService;
@@ -34,6 +36,7 @@ import org.eclipse.ui.keys.IBindingService;
 public class IdeProbe {
     private static final Json JSON = new Json();
     private static final String MODULE = "src/CommonModules/Trace/Module.bsl";
+    private static final String CALLER = "Caller.bsl";
 
     // Some handlers obtain IDE services through static Eclipse entry points.
     // Give just these handlers a local view of those entry points. Compile the
@@ -83,7 +86,8 @@ public class IdeProbe {
                     byte[] bytes = getters.get(name).toByteArray();
                     type = defineClass(name, bytes, 0, bytes.length);
                 } else if (name.startsWith(TOOLS + "GetProjectsMcpTool") || name.startsWith(TOOLS + "NavigationHistoryMcpTool") ||
-                        name.startsWith(TOOLS + "GetMarkersMcpTool") ||
+                        name.startsWith(TOOLS + "GetMarkersMcpTool") || name.startsWith(TOOLS + "GetCallHierarchyMcpTool") ||
+                        name.equals(TOOLS + "EclipsePlatformBindingProvider") ||
                         name.startsWith(TOOLS + "GetCommandsMcpTool") || name.startsWith(TOOLS + "GetCommandCategoriesMcpTool")) {
                     type = findClass(name);
                 } else return super.loadClass(name, resolve);
@@ -160,7 +164,35 @@ public class IdeProbe {
         return snapshot;
     }
 
-    private static McpTools tools(Services services, Path root) throws Exception {
+    // Only inspect the original session metadata. No source is evaluated,
+    // no remote VM is started, and there is no command execution service.
+    private static IMcpTool sessionTool(IJShellBindingProvider bindings, McpToolsCallMessageFactory factory,
+            ToolWork work, jdk.jshell.JShell shell) throws Exception {
+        var constructor = Class.forName("com.e1c.edt.ai.tools.JShellSession").getDeclaredConstructors()[0];
+        constructor.setAccessible(true);
+        var session = (IJShellSession)constructor.newInstance("00000000-0000-4000-8000-000000000001", shell,
+            IdeProbe.class.getClassLoader(), new ByteArrayOutputStream(), new ByteArrayOutputStream(),
+            values(IRestrictedTypesValidator.class, Map.of()), Set.of(bindings), List.of());
+        var manager = values(IJShellSessionManager.class, Map.of("getOrCreateSession", session));
+        return new JShellSessionMcpTool(JSON, factory, manager, Set.of(bindings), false, work);
+    }
+
+    // Give the actual EDT containment predicate a small synthetic EMF tree.
+    // No Xtext index or workbench is started.
+    private static boolean loopFlag(String container) throws Exception {
+        var owner = fixture(EObject.class, (name, args) -> switch (name) {
+            case "eContainer" -> null;
+            case "eClass" -> values(EClass.class, Map.of("getName", container));
+            default -> throw new AssertionError(name);
+        });
+        var call = values(EObject.class, Map.of("eContainer", owner, "eClass", values(EClass.class, Map.of("getName", "Invocation"))));
+        var type = Class.forName("com.e1c.edt.ai.ui.GetHierarchy");
+        var predicate = type.getDeclaredMethod("isInLoopByContainment", EObject.class);
+        predicate.setAccessible(true);
+        return (boolean)predicate.invoke(type.getConstructor().newInstance(), call);
+    }
+
+    private static McpTools tools(Services services, Path root, jdk.jshell.JShell shell) throws Exception {
         var description = root == null ? null : new ProjectDescriptionReader((IWorkspace)null)
             .read(IPath.fromOSString(root.resolve(".project").toString()));
         var project = root == null ? null : values(IProject.class, Map.of("getName", description.getName(), "isOpen", true, "exists", true,
@@ -189,6 +221,7 @@ public class IdeProbe {
             if (name.equals("getActiveWorkbenchWindow")) return window;
             if (name.equals("getService") && args[0] == ICommandService.class) return commands;
             if (name.equals("getService") && args[0] == IBindingService.class) return bindings;
+            if (name.equals("getService") && args[0] == org.eclipse.ui.handlers.IHandlerService.class) return null;
             throw new AssertionError(name);
         });
         services.loadClass(Services.UI).getField("fixture").set(null, workbench);
@@ -213,7 +246,35 @@ public class IdeProbe {
             return root != null && project == args[0] && root.resolve(MODULE).toString().equals(args[1])
                 ? Optional.of(values(IFile.class, Map.of("exists", true))) : Optional.empty();
         });
+        var eclipse = (IJShellBindingProvider)services.loadClass("com.e1c.edt.ai.tools.EclipsePlatformBindingProvider")
+            .getConstructor().newInstance();
+        IGetHierarchy hierarchy = (name, module, line, direction, depth) -> {
+            if (!"Demo".equals(name) || depth != 3) throw new AssertionError("Unexpected project/depth");
+            boolean callers = direction == IGetHierarchy.Direction.CALLERS;
+            var target = new IGetHierarchy.CallHierarchyEntry();
+            target.projectName = name;
+            target.modulePath = CALLER;
+            if (MODULE.equals(module) && line == 1) {
+                if (!callers) return List.of();
+                target.lineNumber = 1;
+                target.methodSignature = "Старт";
+                target.inLoop = loopFlag("Method");
+            } else if (CALLER.equals(module) && line == (callers ? 9 : 4)) {
+                target.lineNumber = callers ? 4 : 9;
+                target.methodSignature = callers ? "Повтор" : "Проверка";
+                target.inLoop = loopFlag("ForEachStatement");
+            } else throw new AssertionError("Unexpected method");
+            // GetHierarchy.convertReferenceDescriptionsGroup in 1.1.1
+            // assigns neither offset nor length for either direction.
+            if (!Files.readAllLines(root.resolve(CALLER)).get(target.lineNumber - 1).contains(target.methodSignature)) {
+                throw new AssertionError("Wrong synthetic BSL method");
+            }
+            return List.of(target);
+        };
         Set<IMcpTool> handlers = Set.of(
+            services.handler("GetCallHierarchy", JSON, factory, hierarchy, markdown),
+            new JShellManualMcpTool(JSON, factory, Set.of((IJShellManualProvider)eclipse, new EclipseManualCatalog(JSON)), false, work),
+            sessionTool(eclipse, factory, work, shell),
             services.handler("GetProjects", log, JSON, factory, sessions, Set.of(), markdown,
                 values(IEditingSupport.class, Map.of("isReadOnly", false)),
                 values(ICurrentProjectResolver.class, Map.of("resolve", Optional.ofNullable(project))),
@@ -249,6 +310,9 @@ public class IdeProbe {
             case "NavigationHistory" -> "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list";
             case "GetVisualContext" -> "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard";
             case "GetMarkers" -> "McpTools + GetMarkersMcpTool, synthetic project with no AI markers, no validation";
+            case "GetCallHierarchy" -> "McpTools + GetCallHierarchyMcpTool + GetHierarchy.isInLoopByContainment, synthetic EMF nodes and two BSL modules, no Eclipse index";
+            case "JShellManual" -> "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog";
+            case "JShellSession" -> "McpTools + JShellSessionMcpTool + JShellSession, fixed session id, synthetic workbench without IHandlerService, no evaluation";
             case "GetProfilingHistory" -> "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service";
             case "GetCommands", "GetCommandCategories" -> "McpTools + " + name + "McpTool, Eclipse CommandManager with two synthetic editor commands";
             default -> throw new AssertionError(name);
@@ -264,8 +328,8 @@ public class IdeProbe {
             throw new IllegalArgumentException("Expected the synthetic Demo fixture");
         }
         var cases = new ArrayList<Sample>();
-        try (var services = new Services()) {
-            var tools = tools(services, root);
+        try (var services = new Services(); var shell = jdk.jshell.JShell.builder().executionEngine("local").build()) {
+            var tools = tools(services, root, shell);
             cases.add(run(tools, "projects", "GetProjects", Map.of()));
             cases.add(run(tools, "visual", "GetVisualContext", Map.of()));
             cases.add(run(tools, "visual-focused", "GetVisualContext", Map.of("scope", "focused_window", "max_field_length", 3)));
@@ -285,7 +349,25 @@ public class IdeProbe {
             cases.add(run(tools, "markers-invalid", "GetMarkers", Map.of("marker_type", "ai_marker")));
             cases.add(run(tools, "profiling-no-results", "GetProfilingHistory", Map.of("result_type", "all")));
             cases.add(run(tools, "profiling-invalid", "GetProfilingHistory", Map.of("result_type", "name")));
-            var empty = tools(services, null);
+            cases.add(run(tools, "hierarchy", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", MODULE,
+                "line_number", 1, "method_signature", "Тест()")));
+            cases.add(run(tools, "hierarchy-leaf", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", MODULE,
+                "line_number", 1, "method_signature", "Тест()", "direction", "CALLEES")));
+            cases.add(run(tools, "hierarchy-loop-callers", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", CALLER,
+                "line_number", 9, "method_signature", "Проверка()", "direction", "CALLERS")));
+            cases.add(run(tools, "hierarchy-loop-callees", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", CALLER,
+                "line_number", 4, "method_signature", "Повтор()", "direction", "CALLEES")));
+            cases.add(run(tools, "hierarchy-invalid", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", MODULE,
+                "line_number", 0, "method_signature", "Тест()")));
+            cases.add(run(tools, "manual", "JShellManual", Map.of()));
+            cases.add(run(tools, "manual-browse", "JShellManual", Map.of("category", "misc", "api_scope", "edt")));
+            cases.add(run(tools, "manual-exact", "JShellManual", Map.of("scenario", " workspace_projects ", "api_scope", "Eclipse")));
+            cases.add(run(tools, "manual-fuzzy", "JShellManual", Map.of("scenario", "project", "max_results", 1)));
+            cases.add(run(tools, "manual-miss", "JShellManual", Map.of("scenario", "active_unknown")));
+            cases.add(run(tools, "manual-scope", "JShellManual", Map.of("api_scope", "edt")));
+            cases.add(run(tools, "manual-invalid", "JShellManual", Map.of("max_results", "invalid")));
+            cases.add(run(tools, "shell-session", "JShellSession", Map.of()));
+            var empty = tools(services, null, shell);
             cases.add(run(empty, "projects-empty", "GetProjects", Map.of()));
             cases.add(run(empty, "visual-empty", "GetVisualContext", Map.of()));
             cases.add(run(empty, "navigation-empty", "NavigationHistory", Map.of()));

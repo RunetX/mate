@@ -67,6 +67,10 @@ function probes() {
     const samples = [];
     for (const name of ['Ide', 'File', 'Git']) {
       const dest = path.join(base, name + '.json');
+      const caller = path.join(root, 'Caller.bsl');
+      if (name === 'Ide') fs.writeFileSync(caller, 'Процедура Старт()\nТест();\nКонецПроцедуры\n' +
+        'Процедура Повтор()\nДля Каждого Элемент Из Список Цикл\n  Проверка();\nКонецЦикла;\nКонецПроцедуры\n' +
+        'Процедура Проверка()\nКонецПроцедуры\n', { flag: 'wx' });
       if (name === 'Git') {
         const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
         const git = args => execFileSync('git', args, { cwd: root, env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(base, 'empty.gitconfig') } });
@@ -75,6 +79,7 @@ function probes() {
       }
       execFileSync(process.env.EDT_JAVA, ['-Duser.timezone=Europe/Moscow', '-cp', process.env.EDT_CP, path.join(__dirname, name + 'Probe.java'), root, dest],
         { stdio: 'inherit', timeout: 60000 });
+      if (name === 'Ide') fs.unlinkSync(caller);
       const escaped = root.replace(/[\\\x60*_#[\](){}+.!-]/g, '\\$&');
       const canonical = s => s.replaceAll(escaped, 'C:\\\\Demo').replaceAll(root.replaceAll('\\', '\\\\'), 'C:\\\\Demo')
         .replaceAll(root, 'C:\\Demo').replaceAll(root.replaceAll('\\', '/').replace(':', '%3A'), 'C%3A/Demo')
@@ -101,6 +106,13 @@ function probes() {
 
 async function handlers() {
   const samples = probes();
+  // Only the workspace example uses bindings supported by the local
+  // interpreter throughout. Avoid importing Eclipse command execution guides.
+  const manuals = JSON.parse(samples.find(r => r.id === 'ide-manual-exact').result.content).matched_scenarios;
+  const manualFile = path.resolve('src/tools/edtManuals.json');
+  assert.deepEqual(manuals.map(m => m.manual_id), ['workspace_projects']);
+  if (process.argv.includes('--write')) fs.writeFileSync(manualFile, JSON.stringify(manuals, null, 2) + '\n');
+  else assert.deepEqual(manuals, JSON.parse(fs.readFileSync(manualFile, 'utf8')));
   const batches = [];
   for (const group of ['empty', 'ide', 'file', 'zip', 'git']) {
     const rows = samples.filter(r => (r.id.endsWith('-empty') && r.name !== 'JGit' ? 'empty' : r.id.split('-')[0]) === group);

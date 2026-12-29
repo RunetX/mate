@@ -10,6 +10,7 @@ import {
 
 export type StreamEvent =
   | { type: 'discard_deltas' }
+  | { type: 'tool_render' }
   | {
       type: 'echo';
       uuid: string;

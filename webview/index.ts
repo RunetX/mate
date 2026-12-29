@@ -1099,7 +1099,7 @@ function renderAll(): void {
   const titleEl = document.getElementById('conv-title')!;
   titleEl.textContent = showHistory
     ? `Диалоги (${state.conversations.length})`
-    : state.activeTitle || 'Новый диалог';
+    : (state.activeTitle || 'Новый диалог') + (state.activeSubagents ? ' · Активных подагентов ' + state.activeSubagents : '');
 
   const historyBtn = document.getElementById('btn-history')!;
   if (showHistory) {

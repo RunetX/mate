@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createTalksBody, talksLanguage, talksMessage } from './talks';
+import { TalksView, type TalksFolders, type TalksResume, type TalksViewEvents } from './talksView';
 import { streamTalks } from './talksStream';
 import { TalksProject, TalksSession } from './talksSession';
 import { interpretMessageStream, parseSseJsonStream, StreamEvent } from './sse';
@@ -29,11 +30,6 @@ export interface NaparnikClientOptions {
   getUiLanguage?: () => UiLanguage;
   fetchImpl?: typeof fetch;
   getProject?: () => TalksProject | undefined;
-}
-
-interface ChatApiFoldersResponse {
-  folders?: ConversationSummary[];
-  chats?: ConversationSummary[];
 }
 
 function toTimestamp(value?: string): number {
@@ -205,19 +201,35 @@ export class NaparnikClient {
     return { ...res, source };
   }
 
+  createTalksView(events: TalksViewEvents, resume?: TalksResume) {
+    const base = this.getBaseUrl().replace(/\/+$/, '');
+    return new TalksView(base, this.fetchImpl, this.getToken, () => talksLanguage(this.getUiLanguage()),
+      (token, signal) => this.session.get(base, token, this.getUiLanguage(), this.fetchImpl, signal), events, resume);
+  }
+
   public async listChatApiConversations(
     limit = 100,
     offset = 0,
     signal?: AbortSignal,
+    view?: TalksView,
+    quiet = false,
   ): Promise<ConversationSummary[]> {
     const clampedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
     const clampedOffset = Math.max(0, Math.floor(offset));
+    const { main, folders } = view && !clampedOffset
+      ? await view.list(clampedLimit, quiet)
+      : await this.loadPage(clampedLimit, clampedOffset, signal);
+    signal?.throwIfAborted();
+    return this.mergeChats(main, folders);
+  }
+
+  private async loadPage(clampedLimit: number, offset: number, signal?: AbortSignal) {
     const uiLanguage = talksLanguage(this.getUiLanguage());
     const onTalksToken = offset === 0 && !this.session.current;
     const folders = async () => {
       if (offset !== 0) return { folders: [], chats: [] };
       const path = '/chat_api/v1/conversations/folders';
-      const first = await this.requestJson<ChatApiFoldersResponse>('chat_api', 'GET', path, { signal, onTalksToken })
+      const first = await this.requestJson<TalksFolders>('chat_api', 'GET', path, { signal, onTalksToken })
         .catch(error => {
           if (!onTalksToken || !this.session.current || signal?.aborted) throw error;
           return undefined;
@@ -225,12 +237,12 @@ export class NaparnikClient {
       // The token and session listeners coalesce the list GET. Folders reload
       // when a non-empty project session becomes available.
       if (!onTalksToken || !this.session.current) return first;
-      return this.requestJson<ChatApiFoldersResponse>('chat_api', 'GET', path, { signal }).catch(() => first);
+      return this.requestJson<TalksFolders>('chat_api', 'GET', path, { signal }).catch(() => first);
     };
 
     const [mainRes, foldersRes] = await Promise.allSettled([
       this.requestJson<ListConversationsResponse>('chat_api', 'GET', '/chat_api/v1/conversations/', {
-        query: { limit: clampedLimit + 1, offset: clampedOffset, ui_language: uiLanguage },
+        query: { limit: clampedLimit + 1, offset, ui_language: uiLanguage },
         signal, onTalksToken,
       }),
       folders(),
@@ -241,25 +253,26 @@ export class NaparnikClient {
       throw mainRes.reason;
     }
 
+    return { main: mainRes.value, folders: foldersRes.status === 'fulfilled' ? foldersRes.value : undefined };
+  }
+
+  private mergeChats(main: ListConversationsResponse, folders?: TalksFolders) {
     const folderTitles = new Map<string, string>();
     const combined: ConversationSummary[] = [];
 
-    if (foldersRes.status === 'fulfilled' && foldersRes.value) {
-      for (const f of foldersRes.value.folders ?? []) {
+    if (folders) {
+      for (const f of folders.folders ?? []) {
         if (f?.uuid) {
           folderTitles.set(f.uuid, f.title?.trim() || 'Папка');
         }
       }
-      for (const c of foldersRes.value.chats ?? []) {
+      for (const c of folders.chats ?? []) {
         combined.push(c);
       }
     }
 
-    const rawMain = Array.isArray(mainRes.value)
-      ? (mainRes.value as unknown as ConversationSummary[])
-      : Array.isArray(mainRes.value?.conversations)
-        ? mainRes.value.conversations
-        : [];
+    const rawMain: ConversationSummary[] = Array.isArray(main) ? main
+      : Array.isArray(main?.conversations) ? main.conversations : [];
 
     for (const item of rawMain) {
       if (item?.ui_group === 'folder' && item.uuid) {

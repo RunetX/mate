@@ -92,6 +92,37 @@ function changesSummary(content: string, ru: boolean) {
     hunks.join('\n') + '\n</code></pre>';
 }
 
+interface HierarchyEntry {
+  module_path: string;
+  method_signature: string;
+  line_number: number;
+  in_loop: boolean;
+  recursive: boolean;
+  truncated: boolean;
+  children: HierarchyEntry[];
+}
+
+function hierarchySummary(entries: HierarchyEntry[], root: string, ru: boolean) {
+  const title = ru ? 'Иерархия вызовов загружена с ' + count(entries.length) + ' вызовами'
+    : 'Call hierarchy loaded with ' + count(entries.length) + ' callers';
+  if (!entries.length) return title + (ru ? '\n\nВызывающие методы не найдены' : '\n\nNo callers found for this method');
+  const shared = (entry: HierarchyEntry): boolean =>
+    entry.module_path === entries[0].module_path && entry.children.every(shared);
+  const common = entries.every(shared);
+  const label = (file: string) => escape(file.replaceAll('\\', '/').replace(/^src\//, ''));
+  const lines = [title, '', (ru ? 'Детали иерархии вызовов' : 'Call hierarchy details') +
+    (common ? ': ' + label(entries[0].module_path) : ''), '', root?.trim() ? root : '<unknown>'];
+  function add(entry: HierarchyEntry, indent: string) {
+    const flags = [entry.in_loop && 'in loop', entry.recursive && 'recursive', entry.truncated && 'truncated'].filter(Boolean);
+    lines.push(indent + '- ' + (entry.method_signature || '<unknown>') + ':' + entry.line_number +
+      (flags.length ? ' [' + flags.join(', ') + ']' : '') +
+      (common ? '' : ' [' + label(entry.module_path) + ':' + entry.line_number + ']'));
+    for (const child of entry.children) add(child, indent + '  ');
+  }
+  for (const entry of entries) add(entry, '');
+  return lines.join('\n') + '\n';
+}
+
 export function edtResult(name: string, result: ToolContent, durationMs: number, raw = '{}', language: UiLanguage = 'ru',
   meta?: ToolExecutionMeta): ToolContent {
   if (name === 'NoCall' && result.status === 'ok') {
@@ -108,7 +139,8 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
   let content = result.content;
   let plain = result.plain_content;
   if (result.status === 'error' && ['Read', 'Glob', 'NavigationHistory', 'SearchText', 'ZipList', 'ZipRead',
-    'GetMarkers', 'GetProfilingHistory', 'LocalHistory', 'LocalChanges'].includes(name)) {
+    'GetMarkers', 'GetProfilingHistory', 'LocalHistory', 'LocalChanges', 'GetCallHierarchy',
+    'JShellManual', 'JShellSession'].includes(name)) {
     if ((['ZipList', 'ZipRead'].includes(name) && /^(?:The (?:file|archive|entry) |Cannot read )/.test(content ?? '')) ||
         (name === 'Read' && content?.startsWith('The file "')) || (name === 'Glob' &&
         (content?.startsWith('Unknown sort "') || content === 'The "path" parameter is required and must be a valid directory path.'))) {
@@ -147,6 +179,14 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       const label = name === 'GetCommands' ? (ru ? 'Загружено команд ' : 'Commands loaded ')
         : (ru ? 'Загружено категорий команд ' : 'Command categories loaded ');
       details.response_markdown = label + count(JSON.parse(content).length);
+    } else if (name === 'GetCallHierarchy') {
+      const root = JSON.parse(raw.trim() || '{}').method_signature ?? 'method';
+      details.request_markdown = (ru ? 'Иерархия вызовов для ' : 'Call hierarchy for ') + escape(root);
+      details.response_markdown = hierarchySummary(JSON.parse(content).entries, root, ru);
+    } else if (name === 'JShellManual' || name === 'JShellSession') {
+      details.auto_call = false;
+      details.response_markdown = name === 'JShellManual' ? (ru ? 'API выбран' : 'API selected')
+        : (ru ? 'Сеанс выполнения кода создан' : 'Code session created');
     } else if (name === 'GetVisualContext') {
       details.response_markdown = '🚀 GetVisualContext';
     } else if (name === 'NavigationHistory') {

@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AiMarkersManager } from '../src/analysis/aiMarkersManager';
+import { TalksView, type TalksResume } from '../src/api/talksView';
 import { ThreadStore } from '../src/api/history';
 import { ModelRouter } from '../src/api/modelRouter';
 import { NaparnikProvider, naparnikConnection } from '../src/api/provider';
@@ -26,11 +27,14 @@ import * as edt from '../src/tools/edtTools';
 import { edtRegistry, edtResult } from '../src/tools/edtTools';
 import { Ids, compareValues, differences, serialized, type Wire } from './support/edtWire';
 import catalog from './fixtures/edt-chat/reference/catalog.json';
+import sessionChanges from './fixtures/edt-chat/reference/session-change.json';
 import defaultSkill from './fixtures/edt-chat/reference/default-skill.json';
 import empty from './fixtures/edt-chat/reference/empty.json';
 import project from './fixtures/edt-chat/reference/project.json';
 import retry from './fixtures/edt-chat/reference/retry.json';
 import branch from './fixtures/edt-chat/reference/branch.json';
+import branchEmpty from './fixtures/edt-chat/reference/branch-empty.json';
+import earlyList from './fixtures/edt-chat/reference/early-list.json';
 import webResults from './fixtures/edt-chat/reference/web-results.json';
 import handlers from './fixtures/edt-chat/reference/handlers.json';
 import sseMixed from './fixtures/edt-chat/reference/sse-mixed.json';
@@ -51,10 +55,13 @@ vi.mock('node:os', async original => ({
 vi.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 vi.mock('vscode', () => ({
   debug: { breakpoints: [] },
+  Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
+  Position: class { constructor(public line: number, public character: number) {} },
   commands: { getCommands: async () => ['editor.action.formatDocument', 'editor.action.commentLine'], executeCommand: vi.fn() },
   extensions: { getExtension: () => undefined },
   languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: vi.fn() },
   workspace: {
+    openTextDocument: vi.fn(),
     get workspaceFolders() { return host.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: host.root } }] : []; },
     getConfiguration: () => ({ get: (_: unknown, fallback: unknown) => fallback }),
     textDocuments: [], isTrusted: true, updateWorkspaceFolders: vi.fn(),
@@ -78,6 +85,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', () => { throw Error('Network disabled'); });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -98,7 +106,7 @@ function registry(skillRegistry: SkillRegistry, history = new LocalHistoryStore(
   return { base, extras: { ...deps, aiMarkers, navTracker, skillRegistry } };
 }
 
-type Trace = typeof empty | typeof project | typeof retry | typeof branch;
+type Trace = typeof empty | typeof project | typeof retry | typeof branch | typeof branchEmpty | typeof earlyList;
 async function replay(trace: Trace, defaults: boolean) {
   const ids = new Ids();
   const withProject = 'session' in trace;
@@ -117,13 +125,30 @@ async function replay(trace: Trace, defaults: boolean) {
   const { base, extras } = registry(new SkillRegistry(skills, defaults ? undefined : skills));
   const startup: Wire[] = [], requests: Wire[] = [];
   let output = startup, packet = 0;
+  // Control only transport latency and timer ticks. In the default recording
+  // the IDE bridge runs before the first list completes or the first poll fires.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  let release!: () => void;
+  const firstList = new Promise<void>(resolve => { release = resolve; });
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
     getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
     getProject: () => withProject ? { name: 'Demo', root: host.root, workspace: { name: 'Demo', path: 'C:\\Demo' } } : undefined,
     fetchImpl: async (input, init) => {
       const r = serialized(input, init);
       output.push(r);
+      if (r.url.includes('/conversations/?') && trace !== earlyList) {
+        if (r.headers.authorization === 'undefined') await firstList;
+        else release();
+      }
+      if (r.url.endsWith('/subagents')) {
+        if ((r.body as { action: string }).action === 'pending') {
+          return new Promise<Response>((_, reject) =>
+            init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true }));
+        }
+        return Response.json({ ok: true, data: { children: [] } });
+      }
       if (r.url.endsWith('/create_session')) {
+        if (trace === earlyList) await vi.advanceTimersByTimeAsync(0);
         return Response.json({ session_id: ids.issue('S:test') });
       }
       if ('history' in trace && r.url.endsWith('/' + ids.issue('chat'))) {
@@ -147,6 +172,7 @@ async function replay(trace: Trace, defaults: boolean) {
   // then pass the synthetic IDE results into the same controller that submits live results.
   vi.spyOn(chat as unknown as { executeToolCalls(calls: ToolCall[]): Promise<ToolContent[]> }, 'executeToolCalls')
     .mockImplementation(async calls => {
+      await vi.advanceTimersByTimeAsync(0);
       seen.push(...calls);
       return ids.translate(calls, 'toFixture').map(call => {
         const result = trace.results.find(r => r.tool_call_id === call.id);
@@ -155,6 +181,7 @@ async function replay(trace: Trace, defaults: boolean) {
       });
     });
   await chat.initialize();
+  await vi.advanceTimersByTimeAsync(0);
   expect(state.error).toBeNull();
   if (withProject) {
     const session = startup.find(r => r.url.endsWith('/create_session'))!;
@@ -177,6 +204,7 @@ async function replay(trace: Trace, defaults: boolean) {
     await new Promise<void>(resolve => setImmediate(resolve));
     expect(state.error).toBeNull();
   }
+  chat.detachWebview();
   expect(packet).toBe(trace.sse.length);
   expect(ids.translate(seen, 'toFixture')).toEqual(trace.calls.map(({ id, function: fn }) => ({ id, function: fn })));
   const messages = ids.translate(state.messages, 'toFixture');
@@ -200,6 +228,8 @@ const scenarios = [
   { name: 'project', trace: project, defaults: false },
   { name: 'retry', trace: retry, defaults: false },
   { name: 'branch', trace: branch, defaults: false },
+  { name: 'branch-empty', trace: branchEmpty, defaults: false },
+  { name: 'early-list', trace: earlyList, defaults: false },
   { name: 'empty-defaults', trace: empty, defaults: true },
   { name: 'project-defaults', trace: project, defaults: true },
 ];
@@ -222,29 +252,34 @@ it.each(scenarios)('compares all fetches from the original chat and Kent ($name)
     },
     startup, dialog,
   });
-  if (process.env.KENT_EDT_STRICT === '1') {
-    expect({ startup, dialog }).toEqual({ startup: [], dialog: [] });
-    return;
+  expect({ startup, dialog }).toEqual({ startup: [], dialog: [] });
+});
+
+it('matches setSessionId on the initialized client, including no HTTP on reset and repeat', async () => {
+  vi.useFakeTimers();
+  const ids = new Ids();
+  const rows = [];
+  let resume: TalksResume | undefined;
+  // The original service has already supplied each session at this boundary.
+  for (const { id, requests } of [{ id: 'S:test', requests: [] }, ...sessionChanges]) {
+    const sent: Wire[] = [];
+    const view = new TalksView('https://example.test', async (input, init) => {
+      sent.push(serialized(input, init));
+      return Response.json({ conversations: [], folders: [] });
+    }, async () => 'TEST-ONLY', () => 'russian', async () => id ? ids.issue(id) : '',
+    { refresh: vi.fn(), children: vi.fn() }, resume);
+    await view.list(100);
+    await vi.advanceTimersByTimeAsync(100);
+    if (resume) {
+      rows.push({ id, requests: { edt: requests.length, kent: sent.length },
+        diff: differences(ids.translate(sent, 'toFixture'), requests) });
+    }
+    resume = view.checkpoint();
+    view.close();
   }
-  // These are open differences, not filters on the reference. Any change (including
-  // closing a gap) requires reviewing the numbered paths and updating the baseline.
-  const api = 'https://example.test/chat_api/v1/';
-  const skipped = [
-    [1, 'https://example.test/api/v1/info'],
-    [2, api + 'conversations/?limit=101&offset=0&ui_language=russian'],
-    [3, api + 'conversations/workspaces?ui_language=russian'],
-    [withProject ? 5 : 4, api + 'year-review/status?year=2026'],
-    [withProject ? 9 : 7, api + 'conversations/folders'],
-  ];
-  if (withProject) skipped.push([10, api + 'subagents']);
-  expect(startup).toHaveLength(skipped.length);
-  expect(startup).toMatchObject(skipped.map(([n, url]) => ({
-    path: 'HTTP #' + n, kind: 'missing', expected: { method: n === 10 ? 'POST' : 'GET', url },
-  })));
-  const children = dialog.filter(d => d.path === 'HTTP #3' && d.kind === 'missing');
-  expect(children.map(d => (d.expected as Wire).body)).toEqual('history' in trace
-    ? [{ action: 'list_children', parent_uuid: 'chat' }] : []);
-  expect(dialog.filter(d => !children.includes(d))).toEqual([]);
+  expect(rows).toHaveLength(sessionChanges.length);
+  await report('session-change', rows);
+  expect(rows.flatMap(r => r.diff)).toEqual([]);
 });
 
 type MessagePost =
@@ -346,6 +381,55 @@ it('returns real JShell results on the same talks branch without JAVA_HOME', asy
   });
 });
 
+it.each([false, true])('tracks the BSL caller loop depth across modules (provider=%s)', async provider => {
+  const vscode = await import('vscode');
+  const { callHierarchy } = await import('../src/tools/edtIde');
+  host.root = temp;
+  host.bsl = provider;
+  const lines = [
+    'Процедура Старт()',
+    'Строка = "Для Каждого Тест() Цикл ""Тест()"""; // Пока Тест() Цикл',
+    'Комментарий = "Тест()',
+    '|Для Тест() Цикл";',
+    'Пока Тест() Цикл',
+    '  For I = 1 To 2 Do Тест(); EndDo;',
+    '  Тест(); // КонецЦикла;',
+    'КонецЦикла; Тест();',
+    'КонецПроцедуры',
+  ];
+  const caller = lines.join('\r\n');
+  const target = 'Функция Тест()\nВозврат Ложь;\nКонецФункции\n';
+  const source = (file: string, text: string) => ({
+    uri: vscode.Uri.file(path.join(temp, file)), getText: () => text,
+    lineAt: () => ({ text: text.split('\n')[0] }),
+    offsetAt: ({ line, character }: { line: number; character: number }) =>
+      text.split('\n').slice(0, line).join('\n').length + (line ? 1 : 0) + character,
+  }) as unknown as import('vscode').TextDocument;
+  const a = source('Caller.bsl', caller), b = source('Target.bsl', target);
+  await fs.writeFile(a.uri.fsPath, caller);
+  await fs.writeFile(b.uri.fsPath, target);
+  const fromRanges = [4, 5, 6, 7].map(line => {
+    const character = lines[line].indexOf('Тест');
+    return { start: { line, character }, end: { line, character: character + 4 } };
+  });
+  for (const direction of ['CALLERS', 'CALLEES']) {
+    const incoming = direction === 'CALLERS';
+    const doc = incoming ? b : a;
+    const name = incoming ? 'Тест' : 'Старт';
+    if (provider) {
+      vi.mocked(vscode.workspace.openTextDocument).mockResolvedValueOnce(doc).mockResolvedValueOnce(incoming ? a : b);
+      const selectionRange = { start: { line: 0 } };
+      const from = { name: 'Старт', uri: a.uri, selectionRange }, to = { name: 'Тест', uri: b.uri, selectionRange };
+      vi.mocked(vscode.commands.executeCommand).mockResolvedValueOnce([incoming ? to : from])
+        .mockResolvedValueOnce([incoming ? { from, fromRanges } : { to, fromRanges }]);
+    }
+    const result = await callHierarchy({ project_name: 'Demo', module_path: path.basename(doc.uri.fsPath),
+      method_signature: name, line_number: 1, max_depth: 1, direction }, { workspaceRoot: temp }, 'Demo');
+    expect(result.entries.map(e => e.in_loop)).toEqual(incoming ? [true, true, true, false] : [true]);
+    expect(result.entries.every(e => e.truncated && e.offset === 0 && e.length === 0)).toBe(true);
+  }
+});
+
 async function report(key: string, value: unknown) {
   if (process.env.KENT_EDT_DIFF !== '1') return;
   const dir = process.env.KENT_EDT_REPORT_DIR || 'builds/edt111/harness';
@@ -359,7 +443,14 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   if (batch.group !== 'empty') {
     host.root = path.join(temp, 'Demo');
     const editor = await fixture(host.root, batch.group);
-    if (batch.group === 'ide') host.editor = editor;
+    if (batch.group === 'ide') {
+      host.editor = editor;
+      // Exercise Kent's own parser on the BSL graph supplied to IGetHierarchy.
+      host.bsl = false;
+      await fs.writeFile(path.join(host.root, 'Caller.bsl'), 'Процедура Старт()\nТест();\nКонецПроцедуры\n' +
+        'Процедура Повтор()\nДля Каждого Элемент Из Список Цикл\n  Проверка();\nКонецЦикла;\nКонецПроцедуры\n' +
+        'Процедура Проверка()\nКонецПроцедуры\n');
+    }
     if (batch.group === 'file') {
       vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
       history.recordSnapshot(path.join(host.root, '.project'), 'old\n').timestamp = 1767225599000;
@@ -417,6 +508,16 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     const direct = await edtRegistry(base, { root: host.root });
     const out = await direct.executeToolCall(invalid, { workspaceRoot: host.root });
     raw.set(invalid.id, edtResult('JGit', out, 3, invalid.function.arguments));
+  }
+  const session = batch.rows.find(r => r.name === 'JShellSession');
+  if (session) {
+    // Bind the one generated UUID in both reference results to the actual
+    // session. Leave the captured handler output and POST untouched.
+    const generated = JSON.parse(raw.get(session.id)!.content!).repl_session_id;
+    expect(generated).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/);
+    const sample = JSON.parse(session.result.content!).repl_session_id;
+    expect(generated).not.toEqual(sample);
+    batch = JSON.parse(JSON.stringify(batch).replaceAll(sample, generated));
   }
   const result = compareBatch(batch, posts, raw, host.root, uuid, executed, confirmations);
   await report('handlers-' + batch.group, result);

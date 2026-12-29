@@ -79,7 +79,7 @@ const history = {
   ],
 };
 
-async function capture(project, { defaults = false, retry = false, reopen = false, probe = false, replay } = {}) {
+async function capture(project, { defaults = false, retry = false, reopen = false, earlyList = false, switchSessions = false, probe = false, replay } = {}) {
   const console = new VirtualConsole();
   const errors = [];
   for (const event of ['error', 'jsdomError']) console.on(event, e => errors.push(String(e)));
@@ -154,7 +154,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     phase.push({ method: init.method ?? 'GET', url: url.replace(origin, 'https://example.test'), headers,
       ...body !== undefined && { body } });
     if (url.endsWith('/subagents')) {
-      if (body.action === 'list_children') return Response.json({ children: [] });
+      if (body.action === 'list_children') return Response.json({ ok: true, data: { children: [] } });
       return new Promise(() => {}); // first long poll remains pending
     }
     if (reopen && url.endsWith('/conversations/chat')) return Response.json(history);
@@ -229,13 +229,32 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   try {
     await load('index.43aaebaf.js');
     const api = window.chatApi;
+    // Let the first unauthenticated list finish before the IDE supplies credentials.
+    if (earlyList) await until(() => boot.some(r => r.url.includes('/conversations/?')) &&
+      !api.chatClient._loadChatsInFlight, 'initial chat list');
     phase = startup;
     await api.wink({ client_id: 'TEST-ONLY', client_uid: 'client', session_id: project ? 'S:test' : null,
       plugin_version: session.headers.plugin_version }, 'Russian', 'light');
     await api.set_tools(JSON.stringify(bridge.tools));
     assert.ok(winked);
     await until(() => window.document.querySelector('.new-chat-btn') && !api.chatClient._loadChatsInFlight, 'chat list');
-    if (project) await until(() => startup.some(r => r.url.endsWith('/subagents')), 'session');
+    // With an already loaded list the first pending poll starts during the first turn.
+    if (project && !earlyList) await until(() => startup.some(r => r.url.endsWith('/subagents')), 'session');
+    if (switchSessions) {
+      // Chat.wink returns early when the IDE handler is already ready.
+      // Record just the client-side effects of changing the supplied id.
+      const steps = [];
+      for (const id of ['S:next', null, 'S:last', 'S:last']) {
+        phase = [];
+        api.chatClient.setSessionId(id);
+        await until(() => !api.chatClient._loadChatsInFlight, 'project change');
+        await delay(10);
+        assert.equal(api.chatClient.getSessionId(), id);
+        steps.push({ id, requests: phase });
+      }
+      assert.deepEqual(errors, []);
+      return steps;
+    }
     phase = requests;
     if (reopen) await api.router.load('/chat-page/chat');
     else window.document.querySelector('.new-chat-btn').click();
@@ -310,7 +329,11 @@ async function main() {
   const defaults = await capture(true, { defaults: true });
   const emptyDefaults = await capture(false, { defaults: true });
   const branch = await capture(true, { reopen: true });
+  const emptyBranch = await capture(false, { reopen: true });
+  const earlyList = await capture(true, { earlyList: true });
   assert.deepEqual(branch.tools, project.tools);
+  assert.deepEqual(emptyBranch.tools, empty.tools);
+  assert.deepEqual(earlyList.tools, project.tools);
   assert.deepEqual(defaults.trace, project.trace);
   assert.deepEqual(emptyDefaults.trace, empty.trace);
   assert.deepEqual(emptyDefaults.tools, defaults.tools);
@@ -327,7 +350,9 @@ async function main() {
   } else assert.deepEqual(probeResults, require('../../test/fixtures/edt-chat/reference/web-results.json'));
   const data = {
     catalog: project.tools, 'default-skill': defaults.tools.find(t => t.name === 'Skill'),
-    empty: empty.trace, project: project.trace, retry: retry.trace, branch: branch.trace,
+    empty: empty.trace, project: project.trace, retry: retry.trace, branch: branch.trace, 'branch-empty': emptyBranch.trace,
+    'early-list': earlyList.trace,
+    'session-change': await capture(true, { switchSessions: true }),
   };
   const dir = path.join(fixtures, 'reference');
   fs.mkdirSync(dir, { recursive: true });

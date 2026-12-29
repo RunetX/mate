@@ -16,11 +16,12 @@ import { ToolRegistry } from '../src/tools/registry';
 import { createIdeTools, NavigationHistoryTracker } from '../src/tools/ideTools';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
 import branch from './fixtures/edt-chat/branch.json';
+import branchEmpty from './fixtures/edt-chat/reference/branch-empty.json';
 import empty from './fixtures/edt-chat/empty.json';
 import project from './fixtures/edt-chat/project.json';
 import tools from './fixtures/edt-chat/tools.json';
 import stream from './fixtures/edt-chat/stream.json';
-import { differences, normalize, type Wire } from './support/edtWire';
+import { differences, normalize, serialized, type Wire } from './support/edtWire';
 
 const settings = vi.hoisted(() => ({ root: '', home: '', enabled: true }));
 vi.mock('node:os', async importOriginal => ({
@@ -354,7 +355,8 @@ it('compares startup, reopening a branch, plan, attachments, regenerate and a co
   await chat.handleWebviewMessage({ type: 'sendMessage', text: '', attachments: [note] });
   expect(state.error).toBeNull();
   expect(state.messages.map(m => m.id)).toEqual(['first', 'chosen', 'u1', 'a2', 'u3', 'a3', 'u4', 'a4']);
-  compare(requests, branch);
+  chat.detachWebview();
+  compare(requests, [...branchEmpty.boot, ...branchEmpty.startup, branch[2], branchEmpty.requests[1], ...branch.slice(3)]);
 });
 
 it('replays the six client calls observed in the EDT history of 28 December along one branch', async () => {
@@ -395,4 +397,80 @@ it('replays the six client calls observed in the EDT history of 28 December alon
   expect(JSON.parse(results[1].content!)).toMatchObject({ total_results: 0, results: [] });
   expect(JSON.parse(results[2].content!)).toHaveProperty('windows');
   expect(JSON.parse(results[3].content!)).toEqual({ entries: [], has_more: false });
+});
+
+it('tears down page requests on detach, token change and project switch, and scopes child lists to the parent', async () => {
+  const log: (Wire & { signal: AbortSignal })[] = [];
+  let key = '';
+  let changed!: (ready: boolean) => Promise<void>;
+  const tokens = {
+    hasToken: async () => !!key,
+    onDidChangeToken: (cb: typeof changed) => { changed = cb; },
+  } as unknown as TokenManager;
+  const provider = (name: string) => new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => key, getApiMode: () => 'chat_api',
+    getProject: () => ({ name, root: temp, configuration: { name, type: 'Configuration' } }),
+    fetchImpl: async (input, init) => {
+      const r = serialized(input, init);
+      log.push({ ...r, signal: init!.signal! });
+      if (r.url.endsWith('/create_session')) return Response.json({ session_id: 'S:' + name });
+      if (r.url.endsWith('/subagents')) {
+        if ((r.body as { action: string }).action === 'pending') {
+          return new Promise<Response>((_, reject) => init!.signal!.addEventListener('abort', () => reject(Error('closed'))));
+        }
+        return Response.json({ ok: true, data: { children: [{ uuid: 'child', status: 'running' }] } });
+      }
+      if (r.url.endsWith('/child')) return Response.json({
+        uuid: 'child', parent_uuid: 'parent', is_subagent: true, messages: [],
+      });
+      return Response.json({ conversations: [], folders: [] });
+    },
+  });
+  const router = new ModelRouter(provider('A'), new ThreadStore());
+  const chat = new ChatController(router, tokens, new ToolRegistry(), {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  await chat.initialize();
+  expect(log).toEqual([]);
+  key = 'first';
+  await changed(true);
+  await chat.loadConversation('child');
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(state.activeSubagents).toBe(1);
+  expect(log.find(r => (r.body as { action?: string })?.action === 'list_children')).toMatchObject({
+    headers: { authorization: key, 'session-id': 'S:A' }, body: { action: 'list_children', parent_uuid: 'parent' },
+  });
+  expect(router.temporary().talksView).toBeUndefined();
+  const first = router.talksView!;
+  await chat.changeModel(provider('B'), new ThreadStore());
+  await vi.waitFor(() => expect(log.some(r => r.headers['session-id'] === 'S:B' && r.url.endsWith('/folders'))).toBe(true));
+  expect(first.signal.aborted).toBe(true);
+  expect(state.activeSubagents).toBe(0);
+  expect(log.filter(r => r.url.endsWith('/info'))).toHaveLength(1);
+  expect(log.filter(r => r.url.includes('year-review'))).toHaveLength(1);
+  const start = log.map(r => r.url.endsWith('/create_session')).lastIndexOf(true);
+  expect(log.slice(start + 1).map(r => r.headers['session-id'])).toEqual(['S:B', 'S:B']);
+  const second = router.talksView!;
+  second.agents.nudge();
+  await vi.waitFor(() => expect(log.at(-1)?.url).toMatch(/subagents$/));
+  const pending = log.find(r => r.headers['session-id'] === 'S:B' && r.url.endsWith('/subagents'))!;
+  key = 'second';
+  const checkpoint = log.length;
+  await changed(true);
+  expect(second.signal.aborted).toBe(true);
+  expect(pending.signal.aborted).toBe(true);
+  expect(log.slice(checkpoint).every(r => r.headers.authorization !== 'first')).toBe(true);
+  expect(log.filter(r => r.url.includes('year-review')).map(r => r.headers.authorization)).toEqual(['first', 'second']);
+  const third = router.talksView!;
+  key = '';
+  await changed(false);
+  expect(third.signal.aborted).toBe(true);
+  expect(router.talksView).toBeUndefined();
+  key = 'last';
+  await changed(true);
+  const last = router.talksView!;
+  chat.detachWebview();
+  expect(last.signal.aborted).toBe(true);
+  expect(router.talksView).toBeUndefined();
+  router.stop();
 });

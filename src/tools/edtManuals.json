@@ -1,0 +1,13 @@
+[
+  {
+    "manual_id": "workspace_projects",
+    "scope": "eclipse",
+    "category": "misc",
+    "title": "Inspect Workspace Projects",
+    "recommended_bindings": [
+      "workspaceRoot"
+    ],
+    "summary": "Enumerate projects and resources through Eclipse workspace APIs.",
+    "guide_markdown": "## Scenario: Inspect workspace projects\n\n### Recommended bindings\n- `workspaceRoot`\n\n### Example\n```java\nfor (var project : workspaceRoot.getProjects()) {\n    System.out.println(project.getName() + \" | open=\" + project.isOpen());\n}\n```\n\n### Notes\n- Check `project.exists()` and `project.isOpen()` before deeper operations\n- Pass the resolved `IProject` into EDT bindings like `projectManager`\n\n## IWorkspaceRoot - Workspace Root\n\nEclipse workspace root for accessing all projects.\n\n### Get Project by Name\n```java\n// Get project by name\nIProject project = workspaceRoot.getProject(\"MyProject\");\nif (project.exists()) {\n    System.out.println(\"Project exists: \" + project.getName());\n}\n```\n\n### Get All Projects\n```java\n// Get all projects in workspace\nIProject[] projects = workspaceRoot.getProjects();\nfor (IProject project : projects) {\n    System.out.println(\"Project: \" + project.getName());\n}\n```\n\n"
+  }
+]

@@ -2,6 +2,8 @@ import { componentPath, selectedWorkspace } from '../project/active';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { TalksResume } from '../api/talksView';
+import { isActiveSubagent } from '../api/talksSubagents';
 import {
   extractUserMessageText,
   selectActiveBranchMessages,
@@ -100,6 +102,9 @@ export class ChatController {
   private activeAbortController: AbortController | null = null;
   private approvalResolver: PendingApprovalResolver | null = null;
   private hasToken = false;
+  private pageReady = false;
+  private pageVisible = true;
+  private activeSubagents = 0;
   private postMessageFn: ((msg: HostToWebviewMessage) => void) | null = null;
   private workmateRules: UiWorkmateRuleSummary[] = [];
   private skills: UiSkillSummary[] = [];
@@ -125,6 +130,8 @@ export class ChatController {
     this.toolApprovalMode = getConfig().toolApprovalMode;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
       this.edtDialogs.clear();
+      this.client.closeTalksView();
+      this.activeSubagents = 0;
       this.hasToken = hasToken;
       if (!hasToken) {
         this.cancelGeneration();
@@ -139,7 +146,9 @@ export class ChatController {
     this.changing = true;
     const changed = this.client.profile.id !== provider.profile.id ||
       this.client.profile.baseUrl !== provider.profile.baseUrl;
+    const resume = changed ? undefined : this.client.talksView?.checkpoint();
     this.client.stop();
+    this.activeSubagents = 0;
     this.cancelGeneration();
     try {
       // A running local edit may finish after cancellation. Preserve its result before switching stores.
@@ -166,14 +175,23 @@ export class ChatController {
       this.changing = false;
       this.emitState();
     }
-    void this.refreshConversations();
+    void this.refreshConversations(false, resume);
   }
 
   public attachWebview(postMessage: (msg: HostToWebviewMessage) => void): void {
     this.postMessageFn = postMessage;
   }
 
+  public setViewVisible(visible: boolean) {
+    this.pageVisible = visible;
+    if (this.client.talksView) this.client.talksView.visible = visible;
+  }
+
   public detachWebview(): void {
+    this.pageReady = false;
+    this.pageVisible = true;
+    this.client.closeTalksView();
+    this.activeSubagents = 0;
     this.postMessageFn = null;
   }
 
@@ -266,6 +284,7 @@ export class ChatController {
         isLoadingArchived: this.isLoadingArchived,
         archivedLoaded: this.archivedLoaded,
         activeConversationId: this.activeConversationId,
+        activeSubagents: this.activeSubagents,
         activeTitle: this.activeTitle,
         messages: this.messages,
         isStreaming: this.isStreaming,
@@ -327,9 +346,10 @@ export class ChatController {
   }
 
   public async initialize(): Promise<void> {
+    this.pageReady = true;
     this.hasToken = await this.tokenManager.hasToken();
     await this.refreshWorkspaceMeta();
-    await this.refreshConversations();
+    if (this.pageReady) await this.refreshConversations();
   }
 
   public async handleWebviewMessage(msg: WebviewToHostMessage): Promise<void> {
@@ -446,6 +466,9 @@ export class ChatController {
 
   public startNewConversation(): void {
     this.cancelGeneration();
+    this.client.talksView?.info();
+    this.client.talksView?.agents.open();
+    this.activeSubagents = 0;
     this.activeConversationId = null;
     this.lastUserSubmission = null;
     this.localConversation = false;
@@ -503,16 +526,35 @@ export class ChatController {
     });
   }
 
-  public async refreshConversations(): Promise<void> {
+  public async refreshConversations(quiet = false, resume?: TalksResume): Promise<void> {
     const selection = this.client.signal;
     const ready = await this.tokenManager.hasToken();
-    if (selection?.aborted) return;
+    if (selection?.aborted || (quiet && !this.client.talksView)) return;
     this.hasToken = ready;
-    this.isLoadingConversations = true;
-    this.emitState();
+    if (!ready || this.client.defaultSource !== 'chat_api') {
+      if (this.client.talksView) this.client.closeTalksView();
+      this.activeSubagents = 0;
+    } else if (this.pageReady) {
+      this.client.openTalksView({
+        refresh: () => { if (!this.isLoadingConversations) void this.refreshConversations(true); },
+        children: (_, children) => {
+          const count = children.filter(isActiveSubagent).length;
+          if (count === this.activeSubagents) return;
+          this.activeSubagents = count;
+          this.emitState();
+        },
+      }, resume);
+      this.setViewVisible(this.pageVisible);
+    }
+    const view = this.client.talksView;
+    const stale = () => selection?.aborted || view?.signal.aborted;
+    if (!quiet) {
+      this.isLoadingConversations = true;
+      this.emitState();
+    }
     try {
-      const res = await this.client.listConversations(100, 0, undefined, !ready);
-      if (selection?.aborted) return;
+      const res = await this.client.listConversations(100, 0, undefined, !ready, quiet);
+      if (stale()) return;
       const list = Array.isArray(res)
         ? (res as unknown as ConversationSummary[])
         : Array.isArray(res?.conversations)
@@ -520,9 +562,9 @@ export class ChatController {
           : [];
       this.conversations = list;
     } catch (err) {
-      if (!selection?.aborted) this.error = err instanceof Error ? err.message : String(err);
+      if (!stale() && !quiet) this.error = err instanceof Error ? err.message : String(err);
     } finally {
-      if (!selection?.aborted) this.isLoadingConversations = false;
+      if (!stale() && !quiet) this.isLoadingConversations = false;
     }
     this.emitState();
   }
@@ -555,13 +597,20 @@ export class ChatController {
     this.cancelGeneration();
     this.error = null;
     const knownSource = this.resolveConversationSource(uuid);
+    const page = this.client.talksView;
     try {
       const details = await this.client.getConversation(uuid, undefined, knownSource);
-      if (selection.aborted) return;
+      if (selection.aborted || page?.signal.aborted) return;
       this.localConversation = details.local;
       this.lastUserSubmission = null;
       this.activeConversationId = details.uuid;
       this.activeConversationSource = details.source ?? knownSource;
+      this.activeSubagents = 0;
+      if (this.talks && !details.local) {
+        page?.info();
+        if (details.is_subagent) page?.agents.open(details.parent_uuid ?? undefined, details.uuid);
+        else page?.agents.open(details.uuid);
+      } else page?.agents.open();
       this.activeTitle = details.title ?? null;
       this.titleMode = details.details?.title_mode ?? 'smart';
       this.planFields = details.details?.plan_file_path ? {
@@ -811,6 +860,7 @@ export class ChatController {
       }
     } catch (err) {
       if (!signal.aborted) {
+        if (this.talks) this.client.talksView?.agents.nudge();
         this.error = err instanceof Error ? err.message : String(err);
       }
     } finally {
@@ -941,6 +991,7 @@ export class ChatController {
       this.activeAbortController = null;
     }
     if (this.isStreaming) {
+      if (this.talks) this.client.talksView?.agents.nudge();
       this.isStreaming = false;
       this.toolProgress = null;
       for (const m of this.messages) {
@@ -1068,6 +1119,7 @@ export class ChatController {
         this.activeConversationSource = created.source;
         this.lastMessageUuid = null;
         if (this.talks) {
+          this.client.talksView?.agents.created(created.uuid);
           this.conversations.unshift({ ...created, title: null, last_activity: created.create_time });
         }
       }
@@ -1099,6 +1151,7 @@ export class ChatController {
       if (signal.aborted) {
         // User cancelled cleanly
       } else {
+        if (this.talks && this.activeConversationId) this.client.talksView?.agents.nudge();
         this.error = err instanceof Error ? err.message : String(err);
       }
     } finally {
@@ -1250,6 +1303,11 @@ export class ChatController {
         continue;
       }
 
+      if (event.type === 'tool_render') {
+        this.client.talksView?.agents.nudge();
+        continue;
+      }
+
       if (event.type === 'tool_result') {
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;
@@ -1264,6 +1322,7 @@ export class ChatController {
         this.toolProgress = null;
         let msg = streamingByUuid.get(event.uuid);
         if (!msg) {
+          if (this.talks) this.client.talksView?.agents.nudge();
           msg = {
             id: event.uuid || `stream-${Date.now()}`,
             role: 'assistant',
@@ -1285,6 +1344,7 @@ export class ChatController {
       }
 
       if (event.type === 'assistant_final') {
+        if (this.talks) this.client.talksView?.agents.nudge();
         this.toolProgress = null;
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;

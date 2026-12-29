@@ -10,7 +10,7 @@ const base = path.resolve('builds/edt111/harness');
 fs.mkdirSync(base, { recursive: true });
 const dir = fs.mkdtempSync(path.join(base, 'report-'));
 const run = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run', 'test/edtReference.test.ts'], {
-  stdio: 'inherit', env: { ...process.env, KENT_EDT_STRICT: '', KENT_EDT_DIFF: '1', KENT_EDT_REPORT_DIR: dir },
+  stdio: 'inherit', env: { ...process.env, KENT_EDT_DIFF: '1', KENT_EDT_REPORT_DIR: dir },
 });
 if (run.error) throw run.error;
 
@@ -21,8 +21,9 @@ function read(name) {
   missing.push(name);
   return null;
 }
-const cases = ['empty', 'project', 'empty-defaults', 'project-defaults', 'retry', 'branch'];
+const cases = ['empty', 'project', 'empty-defaults', 'project-defaults', 'retry', 'branch', 'branch-empty', 'early-list'];
 const http = Object.fromEntries(cases.map(name => [name, read(name)]));
+const sessionChanges = read('session-change');
 const groups = Object.fromEntries(batches.map(({ group }) => [group, read('handlers-' + group)]));
 const streams = { empty: read('sse-empty'), project: read('sse-project'), mixed: read('sse-mixed'), integrated: read('sse-integrated') };
 const probes = Object.values(groups).flatMap(group => group?.handlers ?? []);
@@ -35,7 +36,7 @@ const table = (heads, rows) => add(...[heads, heads.map(() => '---'), ...rows].m
 const measured = run.status === 0 && !missing.length;
 add('# Сравнение Кента с Напарником 1.1.1', '',
   'Отчёт создаёт команда `npm run report:edt -- --write`. Плагин 1.1.1.v202612241433, сборки index.43aaebaf.js и chat-page.b85296a9.js. [Условия и ограничения](edt-chat-verification.md).',
-  '', measured ? 'Локальные тесты прошли. Все известные пропуски HTTP входят в подсчёт.' :
+  '', measured ? 'Локальные тесты прошли. Каждая запись сравнивается целиком, включая фоновые запросы.' :
     '**Прогон неполный или есть регрессии.** Отсутствующие измерения помечены отдельно. ' + missing.join(', '));
 add('## HTTP на границе fetchImpl', '',
   'В парах чисел первым указан оригинал, вторым Кент. Пропущенный или лишний запрос даёт одно отличие. Для сопоставленных запросов считаются отличия полей, включая порядок элементов. Проверяются заголовки приложения, адрес, метод и JSON после сериализации.');
@@ -48,12 +49,22 @@ table(['Сценарий', 'Запуск', 'Отличия запуска', 'Д�
 const wireDiff = Object.values(http).flatMap(t => t ? [...t.startup, ...t.dialog] : []);
 const startupDiff = Object.values(http).reduce((n, t) => n + (t?.startup.length ?? 0), 0);
 if (Object.values(http).every(Boolean)) {
-  add('По всем вариантам с повторами найдено различий при запуске — ' + startupDiff +
-    ', во время диалога — ' + (wireDiff.length - startupDiff) + '.');
+  const total = key => Object.values(http).reduce((n, t) => n + t.requests[key].edt, 0);
+  add('В эталонах ' + total('startup') + ' запросов запуска и ' + total('dialog') +
+    ' запросов диалога с учётом всех вариантов. Различий при запуске — ' + startupDiff +
+    ', во время диалога — ' + (wireDiff.length - startupDiff) + '.',
+    '', 'В early-list первый список загружается до передачи ключа. В branch-empty история открывается без проекта. В остальных случаях первый список ещё загружается при передаче ключа. Первый pending остаётся без ответа. Выдача и исполнение задания подагента в эти числа не входят.');
 }
 const absent = new Set(wireDiff.filter(d => d.kind === 'missing' && d.expected?.url).map(({ expected: r }) =>
   r.method + ' ' + r.url.replace('https://example.test', '') + (r.body?.action ? ' (' + r.body.action + ')' : '')));
 if (absent.size) add('Пропущенные запросы без повторов по сценариям', '', ...Array.from(absent, v => '- ' + v));
+
+if (sessionChanges) {
+  add('### Смена сессии на открытой странице', '',
+    'Отдельно проверены вызовы setSessionId после инициализации. Сравнение начинается с момента получения идентификатора от IDE.');
+  const labels = ['Другой проект', 'Сброс без проекта', 'Открытие проекта', 'Повтор того же ID'];
+  table(['Переход', 'Запросы', 'Отличия'], sessionChanges.map((step, i) => [labels[i], pair(step.requests), step.diff.length]));
+}
 
 add('## Выполнение инструментов', '',
   'Прямых сравнений с Java — ' + probes.length + '. Охвачено имён из каталога — ' + byName.size + ' из ' + catalog.length +
@@ -78,9 +89,9 @@ table(['Вход', 'События', 'Потоки', 'Ходы', 'Вызовы',
 
 const replayDiff = Object.values(streams).flatMap(t => t ? [...t.decisions, ...t.http] : []);
 const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t.http, ...t.handlers.flatMap(r => r.diff)] : []);
-const counts = { http: wireDiff.length, handlers: handlerDiff.length, sse: replayDiff.length };
+const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0), handlers: handlerDiff.length, sse: replayDiff.length };
 add('## Живые диалоги NPL-754 от ' + live.date, '',
-  'При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
+  'Это наблюдения до последних исправлений запуска чата и обработчиков. При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
 const sessions = [['Кент без папки', live.kent.empty], ['Кент Demo', live.kent.project],
   ['JS без папки', live.web.empty], ...live.web.projectAttempts.map((a, i) => ['JS Demo №' + (i + 1), a])];
 const status = s => s.complete ? 'завершён' : s.stopped ? 'остановлен мостом' :
@@ -106,7 +117,7 @@ table(['Завершённые пары', 'Ходы с разными вызов
   Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
 add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
   sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
-const summary = { measured, missing, counts, http, groups, streams, unchecked, observations, live };
+const summary = { measured, missing, counts, http, sessionChanges, groups, streams, unchecked, observations, live };
 const output = lines.join('\n');
 for (const folder of [dir, base]) {
   fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');

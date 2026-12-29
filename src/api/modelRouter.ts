@@ -3,6 +3,7 @@ import { selectActiveBranchMessages, selectTalksBranchMessages } from './chatApi
 import { contextFrom, preview, Thread, ThreadStore } from './history';
 import { CompletionOptions, LlmProvider, modelLabel, NaparnikProvider, providerIdentity } from './provider';
 import { continuation, transcript } from './transcript';
+import type { TalksResume, TalksView, TalksViewEvents } from './talksView';
 import type { StreamEvent } from './sse';
 import { NaparnikApiError } from './types';
 import type {
@@ -36,6 +37,8 @@ function now() { return new Date().toISOString(); }
 
 export class ModelRouter {
   private lifetime = new AbortController();
+  private view?: TalksView;
+  get talksView() { return this.view; }
   private tools = new Map<string, ClientTool[]>();
 
   constructor(
@@ -69,7 +72,21 @@ export class ModelRouter {
     return new ModelRouter(this.provider, new ThreadStore(), undefined, this.signal);
   }
 
-  stop() { this.lifetime.abort(); }
+  openTalksView(events: TalksViewEvents, resume?: TalksResume) {
+    if (!this.parent && !this.signal.aborted && this.defaultSource === 'chat_api') {
+      this.view ??= this.server.createTalksView(events, resume);
+    }
+  }
+
+  closeTalksView() {
+    this.view?.close();
+    this.view = undefined;
+  }
+
+  stop() {
+    this.closeTalksView();
+    this.lifetime.abort();
+  }
 
   async switchTo(provider: LlmProvider, activeId?: string | null, nextStore?: ThreadStore) {
     this.stop();
@@ -121,15 +138,17 @@ export class ModelRouter {
     return { uuid, create_time: thread.create_time, source: thread.source };
   }
 
-  async listConversations(limit = 100, offset = 0, cancel?: AbortSignal, localOnly = false) {
+  async listConversations(limit = 100, offset = 0, cancel?: AbortSignal, localOnly = false, quiet = false) {
+    const view = this.view;
     const signal = this.scoped(cancel);
     const local = await this.store.list();
+    view?.signal.throwIfAborted();
     signal.throwIfAborted();
     const items: ConversationSummary[] = local.map(preview);
     if (this.native && !localOnly) {
       try {
         const result = this.defaultSource === 'chat_api'
-          ? { conversations: await this.server.listChatApiConversations(limit, offset, signal) }
+          ? { conversations: await this.server.listChatApiConversations(limit, offset, signal, view, quiet) }
           : await this.server.listConversations(limit, offset, signal);
         signal.throwIfAborted();
         const hidden = new Set(local.flatMap(t => [t.uuid, t.remote?.id]));
@@ -169,7 +188,7 @@ export class ModelRouter {
         tip: messages.at(-1)?.uuid ?? null, synced: messages.length },
     };
     await this.store.save(t);
-    return t;
+    return data.is_subagent ? { ...t, is_subagent: true, parent_uuid: data.parent_uuid } : t;
   }
 
   async deleteConversation(id: string, cancel?: AbortSignal, source?: ConversationSource, serverOnly = false) {

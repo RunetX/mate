@@ -1,0 +1,56 @@
+[
+  {
+    "id": "S:next",
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      }
+    ]
+  },
+  {
+    "id": null,
+    "requests": []
+  },
+  {
+    "id": "S:last",
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      }
+    ]
+  },
+  {
+    "id": "S:last",
+    "requests": []
+  }
+]

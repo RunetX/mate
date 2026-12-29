@@ -68,7 +68,7 @@ describe('Навигация чата', () => {
     const controller = {
       attachWebview: (fn: typeof send) => { send = fn; },
       emitState: vi.fn(() => send({ type: 'state', state: { activeTitle: 'Новый' } as never })),
-      refreshConversations: vi.fn(), handleWebviewMessage: vi.fn(),
+      refreshConversations: vi.fn(), handleWebviewMessage: vi.fn(), setViewVisible: vi.fn(),
     };
     const provider = new ChatViewProvider({} as vscode.Uri, controller as unknown as ChatController);
     provider.resolveWebviewView(view as unknown as vscode.WebviewView);
@@ -92,6 +92,7 @@ describe('Навигация чата', () => {
     expect(postMessage.mock.calls.map(([msg]) => msg.type)).toEqual(['projectChanged', 'attachmentAdded', 'state']);
     expect(postMessage.mock.calls[1][0].attachment.id).toBe('new');
     expect(postMessage.mock.calls[2][0].state.activeTitle).toBe('Новый');
+    expect(controller.setViewVisible.mock.calls).toEqual([[false], [true]]);
     expect(controller.refreshConversations).toHaveBeenCalledOnce();
   });
 });
