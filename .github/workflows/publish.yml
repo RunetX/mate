@@ -1,0 +1,86 @@
+name: Кент в Visual Studio Marketplace
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Версия из package.json
+        type: string
+        required: true
+      publish:
+        description: Опубликовать оба пакета после проверки
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: kent-marketplace
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    if: github.repository == 'RunetX/mate' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    env:
+      TZ: Europe/Moscow
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Проверить номер выпуска
+        run: node -e "require('node:assert/strict').equal(process.env.RELEASE_VERSION, require('./package.json').version)"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RunetX/cf-unwrapper
+          ref: 1df39427360ed1005cbcfe23555d66f274a20bee
+          path: builds/cf-unwrapper
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run package
+      - run: npm run package:win32-x64 -- builds/cf-unwrapper
+      - run: npm test
+      - run: npm run report:edt -- --strict
+      - run: node scripts/verify-release.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kent-vsix
+          if-no-files-found: error
+          path: |
+            builds/kent-${{ inputs.version }}.vsix
+            builds/kent-win32-x64-${{ inputs.version }}.vsix
+            builds/kent-${{ inputs.version }}-SHA256SUMS.txt
+
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kent-vsix
+      - run: sha256sum --check --strict "kent-$RELEASE_VERSION-SHA256SUMS.txt"
+      # Keep the publishing CLI separate from the extension's packaging dependencies.
+      - run: npm install --prefix "$RUNNER_TEMP/publisher" --ignore-scripts --no-audit --no-fund @vscode/vsce@4.1.1
+      - name: Опубликовать Windows x64 и универсальный VSIX
+        run: |
+          "$RUNNER_TEMP/publisher/node_modules/.bin/vsce" publish --oidc --skip-duplicate --packagePath \
+            "kent-win32-x64-$RELEASE_VERSION.vsix" "kent-$RELEASE_VERSION.vsix"
