@@ -79,7 +79,7 @@ const history = {
   ],
 };
 
-async function capture(project, { defaults = false, retry = false, reopen = false, probe = false } = {}) {
+async function capture(project, { defaults = false, retry = false, reopen = false, probe = false, replay } = {}) {
   const console = new VirtualConsole();
   const errors = [];
   for (const event of ['error', 'jsdomError']) console.on(event, e => errors.push(String(e)));
@@ -88,6 +88,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   const window = dom.window;
   const files = new Map(defaults ? [] : [['C:/Home/.workmate/skills/review/SKILL.md', review]]);
   const projects = project ? [{ name: 'Demo', path: 'C:/Demo/Demo', is_current: true, session_id: 'S:test' }] : [];
+  const outcomes = [], confirmations = [];
   const boot = [], startup = [], requests = [], sse = [], calls = [], results = [];
   let phase = boot, winked = false, tools, step = 0;
   // In-memory files for the web client's own silent discovery. No access to the host FS or shell.
@@ -114,11 +115,20 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   };
   function callTools(chatId, messageId, serialized) {
     const input = JSON.parse(serialized);
+    if (replay) for (const call of input) {
+      if (!call.id.startsWith('_silent_')) calls.push({ messageId, ...call });
+    }
     // McpTools.callTools routes unknown names back in its fourth argument.
     const unknown = input.filter(c => ['NoCall', 'GrepResources', 'mcp__knowledge-hub__Search_ITS'].includes(c.function.name));
     const output = input.filter(c => !unknown.includes(c)).map(call => {
       const { name, arguments: raw } = call.function;
       const background = call.id.startsWith('_silent_');
+      if (!background && replay) {
+        const result = replay.results.find(r => r.tool_call_id === call.id);
+        assert.ok(result, 'Unexpected call ' + call.id);
+        results.push(result);
+        return result;
+      }
       const value = background ? silent(name, JSON.parse(raw)) : answers[name];
       const result = { role: 'tool', name, tool_call_id: call.id, status: value == null ? 'error' : 'ok',
         content: value == null ? 'Unavailable in test IDE' : JSON.stringify(value) };
@@ -149,11 +159,12 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     }
     if (reopen && url.endsWith('/conversations/chat')) return Response.json(history);
     if (url.endsWith('/messages')) {
-      const events = retry
+      const events = replay ? replay.sse[step] : retry
         ? (step ? [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true },
           { role: 'assistant', uuid: 'a2', parent_uuid: 'user1', finished: true, content: { content: 'Готово.' } }]
           : incomplete())
         : packets(Math.floor(step / 2), step % 2 ? results.slice(-2) : null);
+      if (!events) throw Error('Unexpected POST #' + (step + 1));
       if (probe && step === 0) events.splice(1, events.length - 1, {
         role: 'assistant', uuid: 'a1', parent_uuid: 'user1', finished: true,
         content: { content: null, tool_calls: probe === 'server' ? [
@@ -235,13 +246,32 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     for (const [index, text] of questions.entries()) {
       page().instruction = text;
       await page().doSend();
-      await until(() => step >= (index + 1) * 2 && page().sm.state === 'idle', 'completion');
+      const end = replay?.turns[index] ?? (index + 1) * 2;
+      // The malformed empty-command case asks even in Auto. This isolated
+      // bridge supplies only precomputed receipts. No command can run here.
+      if (replay?.confirm) {
+        for (const id of replay.confirm) {
+          await until(() => page().tc?.currentPendingEval || step >= end, 'confirmation');
+          const tc = page().tc;
+          if (!tc?.currentPendingEval) break;
+          assert.equal(tc.currentPendingEval.toolCallId, id);
+          assert.equal(tc.currentConfirmOptions[0].kind, 'allow-this');
+          confirmations.push(id);
+          await tc.selectOptionByIndex(0);
+        }
+      }
+      await until(() => step >= end && page().sm.state === 'idle', 'completion');
+      if (replay) {
+        const last = api.chatClient.getChat('chat').messages.filter(m => m.role === 'assistant').at(-1);
+        outcomes.push({ step, uuid: last?.uuid, text: last?.content?.content ?? '', state: page().sm.state });
+        if (index + 1 === replay.turns.length) break;
+      }
       if (retry || probe) break;
     }
     assert.deepEqual(errors, []);
     assert.equal(modules.size, 2);
-    assert.equal(step, retry || probe ? 2 : 6);
-    assert.equal(calls.length, retry || probe ? 0 : 6);
+    assert.equal(step, replay?.sse.length ?? (retry || probe ? 2 : 6));
+    if (!replay) assert.equal(calls.length, retry || probe ? 0 : 6);
     assert.deepEqual(tools.map(t => t.name), names);
     if (defaults && project) {
       const builtins = Object.fromEntries([...files]
@@ -255,7 +285,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
         } else assert.equal(fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), text, slug);
       }
     }
-    return { tools, trace: { boot, ...project && { session }, startup, ...reopen && { history }, requests, sse, calls, results } };
+    return { tools, trace: { ...(replay && { outcomes, confirmations }), boot, ...project && { session }, startup, ...reopen && { history }, requests, sse, calls, results } };
   } finally {
     window.close();
   }
@@ -314,4 +344,5 @@ async function main() {
     console.log(key, value.requests?.length ?? value.length ?? value.name);
   }
 }
-main().catch(error => { console.error(String(error.stack || error).slice(0, 2600)); process.exitCode = 1; });
+module.exports = { capture, checkCatalog };
+if (require.main === module) main().catch(error => { console.error(String(error.stack || error).slice(0, 2600)); process.exitCode = 1; });

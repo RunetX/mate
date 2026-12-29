@@ -1,0 +1,305 @@
+{
+  "date": "2026-12-29",
+  "kent": {
+    "empty": {
+      "complete": true,
+      "users": 3,
+      "replies": 3,
+      "promptTokens": 67030,
+      "markerInUser": false,
+      "markerPosts": 0,
+      "markerReplies": 0,
+      "branchErrors": 0,
+      "httpErrors": [],
+      "stopped": false,
+      "duplicateToken": false,
+      "tools": [
+        [
+          1,
+          "GetProjects",
+          "ok"
+        ],
+        [
+          1,
+          "SearchText",
+          "ok"
+        ],
+        [
+          2,
+          "GetVisualContext",
+          "ok"
+        ],
+        [
+          2,
+          "NavigationHistory",
+          "ok"
+        ],
+        [
+          2,
+          "Glob",
+          "error"
+        ],
+        [
+          2,
+          "Glob",
+          "error"
+        ],
+        [
+          2,
+          "Glob",
+          "error"
+        ],
+        [
+          3,
+          "GetProjects",
+          "ok"
+        ],
+        [
+          3,
+          "Glob",
+          "error"
+        ]
+      ]
+    },
+    "project": {
+      "complete": true,
+      "users": 3,
+      "replies": 3,
+      "promptTokens": 72797,
+      "markerInUser": false,
+      "markerPosts": 3,
+      "markerReplies": 3,
+      "branchErrors": 0,
+      "httpErrors": [],
+      "stopped": false,
+      "duplicateToken": false,
+      "tools": [
+        [
+          1,
+          "GrepResources",
+          "accepted"
+        ],
+        [
+          1,
+          "GrepResources",
+          "accepted"
+        ],
+        [
+          1,
+          "GetProjects",
+          "ok"
+        ],
+        [
+          1,
+          "SearchText",
+          "ok"
+        ],
+        [
+          1,
+          "Glob",
+          "ok"
+        ],
+        [
+          1,
+          "Read",
+          "ok"
+        ],
+        [
+          2,
+          "Read",
+          "ok"
+        ],
+        [
+          2,
+          "JGit",
+          "error"
+        ],
+        [
+          2,
+          "LocalHistory",
+          "ok"
+        ],
+        [
+          3,
+          "SearchText",
+          "ok"
+        ],
+        [
+          3,
+          "Glob",
+          "ok"
+        ]
+      ]
+    }
+  },
+  "web": {
+    "empty": {
+      "complete": true,
+      "users": 3,
+      "replies": 3,
+      "promptTokens": 67018,
+      "markerInUser": false,
+      "markerPosts": 0,
+      "markerReplies": 0,
+      "branchErrors": 0,
+      "httpErrors": [],
+      "stopped": false,
+      "duplicateToken": false,
+      "tools": [
+        [
+          1,
+          "GetProjects",
+          "ok"
+        ],
+        [
+          1,
+          "JGit",
+          "rejected"
+        ],
+        [
+          2,
+          "NavigationHistory",
+          "ok"
+        ],
+        [
+          2,
+          "GetVisualContext",
+          "ok"
+        ],
+        [
+          2,
+          "Glob",
+          "rejected"
+        ],
+        [
+          3,
+          "GetProjects",
+          "ok"
+        ],
+        [
+          3,
+          "GetVisualContext",
+          "ok"
+        ]
+      ]
+    },
+    "projectAttempts": [
+      {
+        "complete": false,
+        "users": 1,
+        "replies": 0,
+        "promptTokens": 72785,
+        "markerInUser": false,
+        "markerPosts": 2,
+        "markerReplies": 0,
+        "branchErrors": 0,
+        "httpErrors": [],
+        "stopped": true,
+        "duplicateToken": false,
+        "tools": [
+          [
+            1,
+            "JGit",
+            "rejected"
+          ],
+          [
+            1,
+            "GrepResources",
+            "accepted"
+          ],
+          [
+            1,
+            "GetProjects",
+            "ok"
+          ],
+          [
+            1,
+            "SearchText",
+            "ok"
+          ],
+          [
+            1,
+            "Glob",
+            "ok"
+          ],
+          [
+            1,
+            "Read",
+            "ok"
+          ]
+        ]
+      },
+      {
+        "complete": false,
+        "users": 0,
+        "replies": 0,
+        "promptTokens": null,
+        "markerInUser": false,
+        "markerPosts": 0,
+        "markerReplies": 0,
+        "branchErrors": null,
+        "httpErrors": [
+          403
+        ],
+        "stopped": false,
+        "duplicateToken": true,
+        "tools": []
+      },
+      {
+        "complete": true,
+        "users": 3,
+        "replies": 3,
+        "promptTokens": 72785,
+        "markerInUser": false,
+        "markerPosts": 3,
+        "markerReplies": 3,
+        "branchErrors": 0,
+        "httpErrors": [],
+        "stopped": false,
+        "duplicateToken": false,
+        "tools": [
+          [
+            1,
+            "JGit",
+            "rejected"
+          ],
+          [
+            1,
+            "GrepResources",
+            "accepted"
+          ],
+          [
+            1,
+            "GetProjects",
+            "ok"
+          ],
+          [
+            1,
+            "SearchText",
+            "ok"
+          ],
+          [
+            2,
+            "Glob",
+            "ok"
+          ],
+          [
+            2,
+            "Read",
+            "ok"
+          ],
+          [
+            3,
+            "Glob",
+            "ok"
+          ],
+          [
+            3,
+            "SearchText",
+            "ok"
+          ]
+        ]
+      }
+    ]
+  }
+}

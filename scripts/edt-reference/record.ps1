@@ -5,6 +5,8 @@ param(
     [string]$Java = 'C:/Program Files/1C/1CE/components/axiom-jdk-full-25.0.4+5-x86_64/bin/java.exe',
     [string]$Plugins = 'C:/Program Files/1C/1CE/components/1c-edt-2026.2.2+21-x86_64/plugins',
     [string]$ProfilePlugins = "$env:USERPROFILE/.eclipse/org.eclipse.platform_4.38.0_*/plugins",
+    [switch]$Replay,
+    [switch]$WriteReplay,
     [switch]$WriteSkills,
     [switch]$WriteFixtures
 )
@@ -26,6 +28,22 @@ $runtime = Get-ChildItem "$Plugins/org.eclipse.compare*.jar", "$Plugins/com.goog
 $cp = ($ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
 & $Java -cp $cp "$PSScriptRoot/EdtBridge.java" "$work/bridge.json"
 if ($LASTEXITCODE -ne 0) { throw 'EDT Java probe failed.' }
+if ($Replay -or $WriteReplay) {
+    $savedJava = $env:EDT_JAVA
+    $savedCp = $env:EDT_CP
+    $env:EDT_JAVA = $Java
+    $env:EDT_CP = $cp
+    $arguments = @()
+    if ($WriteReplay) { $arguments += '--write' }
+    try {
+        & node --experimental-vm-modules "$PSScriptRoot/replay.cjs" $Bundles @arguments
+        if ($LASTEXITCODE -ne 0) { throw 'EDT replay failed.' }
+    } finally {
+        $env:EDT_JAVA = $savedJava
+        $env:EDT_CP = $savedCp
+    }
+    return
+}
 $options = @()
 if ($WriteSkills) { $options += '--write-skills' }
 if ($WriteFixtures) { $options += '--write' }

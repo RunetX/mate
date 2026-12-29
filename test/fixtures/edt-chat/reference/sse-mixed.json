@@ -1,0 +1,75 @@
+{
+  "turns": [
+    2
+  ],
+  "sse": [
+    [
+      {
+        "role": "user",
+        "uuid": "user1",
+        "parent_uuid": null,
+        "finished": true
+      },
+      {
+        "role": "assistant",
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "finished": true,
+        "content": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "server",
+              "function": {
+                "name": "GrepResources",
+                "arguments": "{\"scope\":\"memory\",\"search_query\":\"NPL-754\"}"
+              }
+            },
+            {
+              "id": "local",
+              "function": {
+                "name": "GetProjects",
+                "arguments": "{}"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "role": "tool",
+        "uuid": "t1",
+        "parent_uuid": "a1",
+        "finished": true,
+        "content": {
+          "tool_call_id": "server",
+          "name": "GrepResources",
+          "status": "ok",
+          "content": "{}"
+        }
+      },
+      {
+        "role": "tool",
+        "uuid": "t2",
+        "parent_uuid": "t1",
+        "finished": true,
+        "content": {
+          "tool_call_id": "local",
+          "name": "GetProjects",
+          "status": "ok",
+          "content": "[]"
+        }
+      },
+      {
+        "role": "assistant",
+        "uuid": "a2",
+        "parent_uuid": "t2",
+        "finished": true,
+        "content": {
+          "content": "Готово."
+        }
+      }
+    ]
+  ]
+}

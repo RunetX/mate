@@ -15,15 +15,22 @@ const categories = new Map([
 
 export async function commands(category?: string) {
   const ids = await vscode.commands.getCommands(true);
-  const byId = (id: string) => ids.filter(key => key.startsWith(id + '.'));
-  if (category === undefined) return [...categories].filter(([id]) => byId(id).length)
-    .map(([category_id, category_name]) => ({ category_id, category_name }));
-  if (!categories.has(category)) return [];
-  const manifest = vscode.extensions.getExtension('SemenTian.1c-mate')?.packageJSON;
+  if (category === undefined) {
+    const available = [...categories].filter(([id]) => ids.some(key => key.startsWith(id + '.')))
+      .map(([category_id, category_name]) => ({ category_id, category_name }));
+    return [...available, { category_id: 'uncategorized', category_name: 'Uncategorized',
+      category_description: 'Commands without specific category' }];
+  }
+  // EDT uses uncategorized to skip the category filter. Keep the VS Code
+  // allowlist even then, and preserve the service order for parameterless commands.
+  const filter = category.toLowerCase();
+  const prefixes = [...categories.keys()].filter(id => filter === 'uncategorized' || filter === id);
+  if (!prefixes.length) return [];
+  const manifest = vscode.extensions?.getExtension('SemenTian.1c-mate')?.packageJSON;
   const known: { command: string; title: string }[] = manifest?.contributes?.commands ?? [];
-  return byId(category).sort().map(command_id => ({
+  return ids.filter(key => prefixes.some(id => key.startsWith(id + '.'))).map(command_id => ({
     command_id, command_name: known.find(x => x.command === command_id)?.title ?? command_id,
-    command_return_is_defined: false, parameters: [],
+    command_return_is_defined: false,
   }));
 }
 

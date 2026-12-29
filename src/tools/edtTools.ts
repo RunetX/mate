@@ -11,10 +11,13 @@ import type { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } fr
 import type { NavigationHistoryTracker } from './ideTools';
 import { RegisteredTool, ToolExecutionContext, ToolRegistry } from './registry';
 import { describeProject, edtGlob, edtPath, edtSearch, navigationHistory, projectInfo, readEdtFile, visualContext } from './edtWorkspace';
+import { edtHistory } from './edtHistory';
+import { LocalHistoryStore } from './localHistoryTools';
 import { edtMetadata, readOnlyMetadata } from './edtMetadata';
 import { edtArchive, writeArchive } from './edtArchive';
 import { edtSvg, readOnlySvg } from './edtSvg';
 import { callHierarchy, commands, manualEdit } from './edtIde';
+import { edtGit } from './edtGit';
 import { dialogTools, type DialogContext } from './edtDialog';
 import catalog from './edtCatalog.json';
 
@@ -76,7 +79,7 @@ async function adapt(name: string, args: Args, ctx: ToolExecutionContext, tool: 
   const run = (mapped: Args) => tool.execute(mapped, ctx);
   switch (name) {
     case 'JGit':
-      return run({ args: args.args, working_directory: args.working_directory ? await relative(args.working_directory, true) : '' });
+      return edtGit(args, ctx, tool);
     case 'Delete':
       return run({ path: await relative(args.path) });
     case 'Edit': {
@@ -112,9 +115,6 @@ async function adapt(name: string, args: Args, ctx: ToolExecutionContext, tool: 
       if (stat?.size && args.overwrite !== true) throw new Error('File already exists and is not empty.');
       return run({ path: file, content });
     }
-    case 'LocalHistory':
-    case 'LocalChanges':
-      return run({ path: await relative(args.file_path), from_revision_id: args.from_revision_id ?? args.revision_id });
     case 'DeleteMarkers':
       if (!args.id || !args.path) throw new Error('Кент удаляет отдельные маркеры по path и id.');
       return run({ path: await relative(args.path), marker_ids: [String(args.id)] });
@@ -249,7 +249,8 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       if (!manager || !tool) continue;
       execute = async (args, ctx) => {
         const root = ctx.workspaceRoot;
-        if (!root) return ok({ markers: [], total_markers: 0, markers_incomplete: true });
+        if (typeof args.project_name !== 'string' || !args.project_name.trim()) throw Error('Project name is required.');
+        if (!root) return ok({ total_markers: 0, markers_incomplete: true, markers: [] });
         checkProject(args, projectInfo(root, host.identity)?.name);
         const file = args.path ? await edtPath(root, args.path) : undefined;
         const markers = [];
@@ -262,8 +263,12 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
         }
         const start = Math.max(0, Number(args.first_index) || 0);
         const count = Math.max(1, Math.min(3000, Number(args.max_count) || 100));
-        return ok({ markers: markers.slice(start, start + count), total_markers: markers.length,
-          markers_incomplete: true });
+        // Only ai_marker is backed by a complete local store. Other EDT
+        // categories may require Eclipse validation. Unknown filters match nothing.
+        const incomplete = !args.marker_type || ['marker', 'task', 'problem', 'text', 'bookmark', '1c', 'unknown']
+          .includes(String(args.marker_type));
+        return ok({ total_markers: markers.length, markers_incomplete: incomplete,
+          markers: markers.slice(start, start + count) });
       };
     } else if (name === 'GetCommandCategories' || name === 'GetCommands') {
       if (!vscode.commands?.getCommands) continue;
@@ -271,6 +276,11 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
     } else if (name === 'GetCallHierarchy') {
       if (!base.has('read_file') || !vscode.commands?.executeCommand || !vscode.languages?.getLanguages) continue;
       execute = async (args, ctx) => ok(await callHierarchy(args, ctx, projectInfo(ctx.workspaceRoot, host.identity)?.name ?? ''));
+    } else if (name === 'LocalHistory' || name === 'LocalChanges') {
+      if (!tool || !('history' in tool) || !(tool.history instanceof LocalHistoryStore)) continue;
+      const store = tool.history;
+      execute = async (args, ctx) => ok(await edtHistory(name === 'LocalChanges', args, ctx,
+        projectInfo(ctx.workspaceRoot, host.identity)?.name, store));
     } else if (name === 'ZipRead' || name === 'ZipList') {
       if (!base.has('read_file')) continue;
       execute = async (args, ctx) => ok(await edtArchive(name === 'ZipRead', args, ctx));
@@ -305,11 +315,17 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       if (!tool) continue;
       execute = async (args, ctx) => {
         checkProject(args, projectInfo(ctx.workspaceRoot, host.identity)?.name);
-        if (name === 'SearchText') return ok(await edtSearch(args, ctx, host.identity));
+        if (name === 'SearchText') {
+          const out = await edtSearch(args, ctx, host.identity);
+          return { ...ok(out.json), meta: { searchLines: out.lines } };
+        }
         if (name === 'Glob') return ok(await edtGlob(args, ctx));
         if (name === 'NavigationHistory') return ok(await navigationHistory(ctx.workspaceRoot, args, host.navTracker));
         if (name === 'GetVisualContext') return ok(await visualContext(ctx.workspaceRoot, args));
-        if (name === 'Read' && ctx.workspaceRoot) return ok(await readEdtFile(ctx.workspaceRoot, args, host.fileTracker));
+        if (name === 'Read' && ctx.workspaceRoot) {
+          const out = await readEdtFile(ctx.workspaceRoot, args, host.fileTracker);
+          return { ...ok(out.json), plain_content: out.text };
+        }
         return adapt(name, args, ctx, tool);
       };
     }

@@ -107,10 +107,10 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean): Reg
             } }, { workspaceRoot: ctx.workspaceRoot, signal })
             : { status: 'permission_required', content: 'permission_required' };
           signal.throwIfAborted();
-          if ((value.content?.length ?? 0) > 1024 * 1024) throw Error('Code: oversized tool result.');
+          let content = 'plain_content' in value && value.plain_content !== undefined ? value.plain_content : value.content ?? '';
+          if (content.length > 1024 * 1024) throw Error('Code: oversized tool result.');
           cpuEnd = Date.now() + 1000;
           // Never let guest code copy the talks session into logs or local transcripts.
-          let content = value.content ?? '';
           if (req.name === 'GetProjects' && value.status === 'ok') {
             content = JSON.stringify(JSON.parse(content), (key, v) => key === 'session_id' ? undefined : v);
           }

@@ -55,12 +55,16 @@ export async function describeProject(root?: string, identity?: TalksIdentity, r
     if (stat.isFile() && stat.size < 256 * 1024) xml = await fs.readFile(file, 'utf8');
   } catch { /* a VS Code folder need not have an Eclipse project descriptor */ }
   const values = (pattern: RegExp) => Array.from(xml.matchAll(pattern), m => m[1].trim());
-  const details = project.details ?? {};
+  // The original tool serializes its Project fields in declaration order.
+  // Eclipse's ProjectDescriptionReader defaults a missing comment to "".
   return [{
-    ...project, read_only: readOnly, details,
-    comment: /<comment>([^<]*)<\/comment>/.exec(xml)?.[1],
-    natures: values(/<nature>([^<]+)<\/nature>/g),
+    name: project.name, uuid: project.uuid, path: project.path,
+    is_open: project.is_open, exists: project.exists, is_current: project.is_current,
+    read_only: readOnly, session_id: project.session_id,
     build_commands: values(/<buildCommand>\s*<name>([^<]+)<\/name>/g),
+    natures: values(/<nature>([^<]+)<\/nature>/g),
+    comment: /<comment>([^<]*)<\/comment>/.exec(xml)?.[1] ?? '',
+    details: project.details ?? {},
   }];
 }
 
@@ -76,47 +80,131 @@ export async function source(file: string) {
 }
 
 export async function readEdtFile(root: string, args: Args, tracker?: FileModificationTracker) {
+  if (typeof args.path !== 'string' || !args.path.trim()) throw Error('`path` is required.');
   const file = await edtPath(root, args.path);
-  const { text } = await source(file);
+  const { text } = await source(file).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw Error('The file "' + args.path + '" does not exist within the IDE project context.');
+    }
+    throw error;
+  });
   await tracker?.recordRead(file, text);
   const start = integer(args.first_line, 1, Number.MAX_SAFE_INTEGER);
   const count = integer(args.lines_number, 1000, 2000);
-  return numberedContent(file, text, start, count);
+  return readView(file, text, start, count);
 }
 
 export function numberedContent(file: string, text: string, start = 1, count = 1000) {
-  const content = text.replace(/^\uFEFF/, '');
-  const separators = new Set(content.match(/\r\n?|\n/g) ?? []);
-  const endings = separators.size > 1 ? 'mixed' : separators.has('\r\n') ? 'CRLF'
-    : separators.has('\n') ? 'LF' : separators.has('\r') ? 'CR' : 'none';
-  const lines = content.split(/\r\n?|\n/);
-  if (lines.at(-1) === '') lines.pop();
-  let body = '', n = 0, cut = '';
-  for (const line of lines.slice(start - 1, start - 1 + count)) {
-    if (n && body.length + line.length > 100000) break;
-    const number = start + n++;
-    body += String(number).padStart(7) + ':' + line.slice(0, 100000) + '\n';
-    if (line.length > 100000) {
-      cut = 'note: line ' + number + ' has ' + line.length + ' characters; only the first 100000 are shown. To edit it, use a unique fragment from the shown part.\n';
-      break;
-    }
-  }
-  return 'path: ' + file + '\ncharset: UTF-8\nline_endings: ' + endings + '\nlines: ' +
-    (n ? start + '-' + (start + n - 1) : 'none') + ' of ' + lines.length + '\n' +
-    (lines.length && !/[\r\n]$/.test(content) ? 'note: no line break at the end of the file\n' : '') + cut +
-    (start + n <= lines.length ? 'truncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: ' + (start + n) + '.\n' : '') +
-    '---\n' + body;
+  return readView(file, text, start, count).text;
 }
 
-function patterns(value: unknown) {
-  if (value === undefined) return [];
+// EDT exposes two representations. The structured one preserves the original
+// delimiters. The human-readable one always uses LF and describes the whole file.
+function readView(file: string, source: string, start: number, count: number) {
+  const delimiters = ['\n', '\r\n', '\r'].map((value, i) => ({
+    value, name: ['LF', 'CRLF', 'CR'][i], count: 0, lines: [] as number[],
+  }));
+  const separators = /\r\n?|\n/g;
+  const limit = 100000;
+  let body = '', structured = '', total = 0, n = 0, cut = '', exhausted = false;
+  for (let pos = 0; pos < source.length;) {
+    const separator = separators.exec(source);
+    const end = separator?.index ?? source.length;
+    const delimiter = separator?.[0] ?? '';
+    ++total;
+    if (delimiter) {
+      const entry = delimiters.find(d => d.value === delimiter)!;
+      if (++entry.count <= 20) entry.lines.push(total);
+    }
+    if (total >= start && n < count && !exhausted) {
+      const line = source.slice(pos === 0 && source.startsWith('\uFEFF') ? 1 : pos, end);
+      if (n && body.length + line.length > limit) exhausted = true;
+      else {
+        const numbered = String(total).padStart(7) + ':' + line.slice(0, limit);
+        ++n;
+        body += numbered + '\n';
+        structured += numbered + (line.length <= limit ? delimiter : '');
+        if (line.length > limit) {
+          exhausted = true;
+          cut = 'line ' + total + ' has ' + line.length + ' characters; only the first ' + limit + ' are shown.';
+        }
+      }
+    }
+    pos = end + delimiter.length;
+  }
+  const used = delimiters.filter(d => d.count);
+  const dominant = used.reduce((max, d) => d.count > max.count ? d : max, delimiters[0]);
+  const endings = used.length < 2 ? used[0]?.name ?? 'none' : 'mixed (' +
+    used.map(d => d.name + ': ' + d.count + (d === dominant ? '' : ' - lines ' + d.lines.join(', ') +
+      (d.count > 20 ? ', ...' : ''))).join('; ') + "). Edit keeps each line's own ending.";
+  const more = start + n <= total;
+  const truncate = 'Result TRUNCATED: use first_line and lines_number to retrieve more content.' +
+    (more ? ' Next unread line: ' + (start + n) + '.' : '');
+  const note = [more && 'There are more lines in the file that were not read. Increase lines_number parameter to read more content.',
+    cut && 'L' + cut.slice(1)].filter(Boolean).join(' ');
+  const json = { charset_name: 'UTF-8', total_lines: total, ...(note && { note, truncate_desc: truncate }), content: structured };
+  const text = 'path: ' + file + '\ncharset: UTF-8\nline_endings: ' + endings + '\nlines: ' +
+    (n ? start + '-' + (start + n - 1) : 'none') + ' of ' + total + '\n' +
+    (total && !/[\r\n]$/.test(source) ? 'note: no line break at the end of the file\n' : '') +
+    (cut && 'note: ' + cut + ' To edit it, use a unique fragment from the shown part.\n') +
+    (more ? 'truncate_desc: ' + truncate + '\n' : '') + '---\n' + body;
+  return { json, text };
+}
+
+// Split top-level alternatives only. Keep glob syntax out of user-supplied
+// regular expressions and bound the expansion of nested brace lists.
+function alternatives(pattern: string, delimiter: string) {
+  const result: string[] = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    if ('[{'.includes(pattern[i])) depth++;
+    if (depth && ']}'.includes(pattern[i])) depth--;
+    if (!depth && pattern[i] === delimiter) {
+      result.push(pattern.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return [...result, pattern.slice(start)];
+}
+
+function patterns(value: unknown, multiple = false) {
+  if (value == null) return [];
   const items = Array.isArray(value) ? value : [value];
   if (!items.every(x => typeof x === 'string' && x.length <= 1024)) throw new Error('Неверный шаблон пути.');
-  return items.map(x => slash(x));
+  const result: string[] = [];
+  function expand(pattern: string, depth = 0) {
+    if (result.length >= 128 || depth > 16) throw Error('Слишком много вариантов шаблона.');
+    const group = /\{([^{}\/]*)\}/.exec(pattern);
+    if (group) {
+      const options = alternatives(group[1], ',');
+      if (options.length > 1) {
+        for (const option of options) expand(pattern.slice(0, group.index) + option +
+          pattern.slice(group.index + group[0].length), depth + 1);
+        return;
+      }
+    }
+    result.push(pattern);
+  }
+  for (const item of items) {
+    if (!multiple) expand(slash(item));
+    else for (const part of alternatives(slash(item), '|')) if (part.trim()) expand(part.trim());
+  }
+  return multiple && !result.length ? ['*'] : result;
+}
+
+function inClass(value: string, group: string) {
+  const negative = group[0] === '!' || group[0] === '^';
+  for (let i = negative ? 1 : 0; i < group.length; i++) {
+    if (group[i + 1] === '-' && group[i] < group[i + 2]) {
+      if (value >= group[i] && value <= group[i + 2]) return !negative;
+      i += 2;
+    } else if (value === group[i]) return !negative;
+  }
+  return negative;
 }
 
 // Dynamic programming keeps glob matching bounded for repeated ** and *.
-export function glob(file: string, pattern: string, fold: boolean): boolean {
+export function glob(file: string, pattern: string, fold: boolean, classes = false): boolean {
   if (fold) { file = file.toLowerCase(); pattern = pattern.toLowerCase(); }
   const names = pattern.includes('/') ? file.split('/') : [path.basename(file)];
   const parts = pattern.split('/');
@@ -132,8 +220,10 @@ export function glob(file: string, pattern: string, fold: boolean): boolean {
     const word = names[j];
     let x = 0, y = 0, star = -1, back = 0;
     while (y < word.length) {
+      const end = classes && part[x] === '[' ? part.indexOf(']', x + 1) : -1;
       if (part[x] === '*') { star = x++; back = y; }
-      else if (part[x] === '?' || part[x] === word[y]) { x++; y++; }
+      else if (end > x + 1 && inClass(word[y], part.slice(x + 1, end))) { x = end + 1; y++; }
+      else if (end <= x + 1 && (part[x] === '?' || part[x] === word[y])) { x++; y++; }
       else if (star >= 0) { x = star + 1; y = ++back; }
       else return false;
     }
@@ -142,40 +232,65 @@ export function glob(file: string, pattern: string, fold: boolean): boolean {
   return match(0, 0);
 }
 
-export async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
+export async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64,
+  exclude?: (file: string) => boolean): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
   const items = await fs.readdir(dir, { withFileTypes: true });
-  items.sort((a, b) => a.name.localeCompare(b.name));
+  items.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   for (const item of items) {
     signal?.throwIfAborted();
     if (item.isSymbolicLink() || (ignored.test(item.name) && !(item.isFile() && item.name === '.project')) || privateFile(item.name)) continue;
     const file = path.join(dir, item.name);
+    if (exclude?.(file)) continue;
     if (item.isFile() || item.isDirectory()) yield { file, depth, directory: item.isDirectory() };
-    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit);
+    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit, exclude);
   }
 }
 
+const ignoredCache = (file: string) => /^(?:obj|tmp|temp|cache)$/.test(path.basename(file));
+
 export async function edtGlob(args: Args, ctx: ToolExecutionContext) {
   const root = ctx.workspaceRoot;
+  const inferred = args.path == null || (typeof args.path === 'string' && !args.path.trim());
+  if (!root && inferred) throw Error('The "path" parameter is required and must be a valid directory path.');
   if (!root) throw new Error('Нет выбранного проекта.');
-  const base = await edtPath(root, args.path ?? root, true);
-  const include = patterns(args.pattern ?? '*');
-  const exclude = patterns(args.ignore);
-  const max = integer(args.max_count, 100, 3000);
-  const depth = args.depth === 0 ? 0 : integer(args.depth, include.includes('*') ? 3 : 64, 64);
-  const items: { path: string; type: string; modified: number }[] = [];
-  let reached = 0;
-  for await (const item of walk(base, ctx.signal, 0, depth)) {
-    const rel = slash(path.relative(base, item.file));
-    if (!include.some(p => glob(rel, p, !!args.ignore_case)) || exclude.some(p => glob(rel, p, !!args.ignore_case))) continue;
-    items.push({ path: item.file, type: item.directory ? 'directory' : 'file', modified: Math.floor((await fs.stat(item.file)).mtimeMs) });
-    reached = Math.max(reached, item.depth);
-    if (items.length > max && args.sort !== 'modified') break;
+  const sort = String(args.sort ?? '').trim().toLowerCase() || 'none';
+  if (sort !== 'none' && sort !== 'modified') {
+    throw Error('Unknown sort "' + args.sort + '": use "none" (the first matches found, the default) or "modified" (the newest of the whole tree).');
   }
-  if (args.sort === 'modified') items.sort((a, b) => b.modified - a.modified);
-  return { stats: { total_items: Math.min(items.length, max), max_depth_reached: reached, truncated: items.length > max,
-    ...(items.length <= max || args.sort === 'modified' ? { total_matches: items.length } : {}) },
-    items: items.slice(0, max), ...(items.length > max && { truncate_desc: 'Result TRUNCATED' }),
-    ...(!args.path && { path_inferred: '\x60path\x60 was not given; listed the root of the only open project: ' + root }) };
+  const base = await edtPath(root, inferred ? root : args.path, true);
+  if (!await fs.stat(base).then(entry => entry.isDirectory(), () => false)) {
+    throw Error('The directory "' + args.path + '" does not exist or is not a directory.');
+  }
+  const include = patterns(args.pattern ?? '*', true);
+  const exclude = patterns(args.ignore).map(p => p.replace(/\/+$/, '')).filter(Boolean);
+  const fold = !!args.ignore_case;
+  const skip = (file: string) => ignoredCache(file) || exclude.some(p => glob(slash(path.relative(base, file)), p, fold, true));
+  const max = integer(args.max_count, 100, 3000);
+  const implicit = Math.max(...include.map(p => p === '*' ? 3 : p.includes('**') || !p.includes('/') ? 64 : p.split('/').length - 1));
+  const depth = args.depth === 0 ? 0 : integer(args.depth, Math.min(implicit, 64), 64);
+  type Match = { path: string; type: string; modified: number; depth: number };
+  const found: Match[] = [];
+  const newest = (a: Match, b: Match) => b.modified - a.modified || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  let total = 0;
+  for await (const item of walk(base, ctx.signal, 0, depth, skip)) {
+    const rel = slash(path.relative(base, item.file));
+    if (!include.some(p => glob(rel, p, fold, true))) continue;
+    if (++total > max && sort === 'none') break;
+    found.push({ path: item.file, type: item.directory ? 'directory' : 'file',
+      modified: Math.floor((await fs.stat(item.file)).mtimeMs), depth: item.depth });
+    if (found.length >= max * 2) found.sort(newest).length = max;
+  }
+  // Even the default first-found subset is returned sorted, with ties by path.
+  const selected = found.sort(newest).slice(0, max);
+  const truncated = total > max;
+  const stopped = truncated && sort === 'none';
+  const truncate = stopped
+    ? 'Result TRUNCATED: these are the first ' + max + ' matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass "sort": "modified" for the newest matches of the whole tree and their total count.'
+    : 'Result TRUNCATED: these are the newest of ' + total + ' matches. Narrow path or pattern, or raise max_count, to see others.';
+  return { stats: { total_items: selected.length, max_depth_reached: Math.max(0, ...selected.map(item => item.depth)), truncated,
+    ...(!stopped && { total_matches: total }) },
+    items: selected.map(({ path, type, modified }) => ({ path, type, modified })), ...(truncated && { truncate_desc: truncate }),
+    ...(inferred && { path_inferred: '\x60path\x60 was not given; listed the root of the only open project: ' + root }) };
 }
 
 // Only this fixed program is executed. Model arguments enter as RegExp data. A timeout
@@ -189,17 +304,55 @@ const matchLines = new Script(`{
     const m = expression.exec(lines[i]);
     if (!m) continue;
     n++;
-    if (!count) hits.push({ line: i+1, offset: m.index, length: m[0].length, text: lines[i] });
+    if (!count || n === 1) hits.push({ line: i+1, offset: m.index, length: m[0].length, text: lines[i] });
   }
   n;
 }`);
+
+function wildcard(query: string) {
+  let pattern = '';
+  for (let i = 0; i < query.length; i++) {
+    const c = query[i];
+    if (c === '*' || c === '?') pattern += c === '*' ? '.*' : '.';
+    else if (c === '\\' && '*?\\'.includes(query[i + 1])) pattern += '\\' + query[++i];
+    else pattern += /[.+^$()|[\]{}\\]/.test(c) ? '\\' + c : c;
+  }
+  return pattern.startsWith('.*') ? '^' + pattern : pattern;
+}
+
+// SearchText uses Pattern.UNICODE_CHARACTER_CLASS. In JS even the u flag
+// leaves \w and \d ASCII-only, which misses Cyrillic BSL identifiers.
+function searchPattern(query: string) {
+  const word = '\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}\\p{Join_Control}';
+  let inGroup = false;
+  return query.replace(/\\.|[[\]]/gu, token => {
+    switch (token) {
+      case '[': inGroup = true; break;
+      case ']': inGroup = false; break;
+      case '\\d': return '\\p{Nd}';
+      case '\\D': return '\\P{Nd}';
+      case '\\s': return '\\p{White_Space}';
+      case '\\S': return '\\P{White_Space}';
+      case '\\w': return inGroup ? word : '[' + word + ']';
+      case '\\W': if (!inGroup) return '[^' + word + ']'; break;
+      case '\\b':
+      case '\\B': {
+        if (inGroup) break;
+        const before = '(?<=[' + word + '])', after = '(?=[' + word + '])';
+        const noBefore = '(?<![' + word + '])', noAfter = '(?![' + word + '])';
+        return '(?:' + (token === '\\b' ? before + noAfter + '|' + noBefore + after
+          : before + after + '|' + noBefore + noAfter) + ')';
+      }
+    }
+    return token;
+  });
+}
 
 export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?: TalksIdentity) {
   const project = projectInfo(ctx.workspaceRoot, identity);
   const query = args.search_query;
   if (typeof query !== 'string' || !query.trim()) throw new Error("Field 'search_query' is required and cannot be empty.");
-  let pattern = args.regex !== false ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\*/g, '.*').replace(/\\\?/g, '.');
-  if (args.regex === false && pattern.startsWith('.*')) pattern = '^' + pattern;
+  const pattern = args.regex !== false ? searchPattern(query) : wildcard(query);
   const flags = args.case_sensitive === false ? 'iu' : 'u';
   new RegExp(pattern, flags);
   const filters = patterns(args.file_path_patterns);
@@ -208,57 +361,72 @@ export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?
   if (first >= 3000) throw new Error("Parameter 'first_index' cannot be greater than or equal to 3000. Maximum pagination depth is 3000 results.");
   const budget = Math.min(first + max + 1, 3000);
   const mode = String(args.output_mode ?? '').trim().toLowerCase() || 'content';
-  if (!['count', 'content', 'files_with_matches'].includes(mode)) throw new Error('Неизвестный output_mode.');
+  if (!['count', 'content', 'files_with_matches'].includes(mode)) {
+    throw Error("Field 'output_mode' must be one of: content, files_with_matches, count.");
+  }
   const count = mode === 'count';
   const files = count || mode === 'files_with_matches';
   const matches: Args[] = [];
+  const lines: number[] = [];
   let total = 0;
   if (project) {
-    const base = await edtPath(project.path, args.path || project.path, true);
-    const single = (await fs.stat(base)).isFile();
-    const entries = single ? [{ file: base, directory: false }] : walk(base, ctx.signal);
+    const fromWorkspace = args.path == null || (typeof args.path === 'string' && !args.path.trim());
+    const base = await edtPath(project.path, fromWorkspace ? project.path : args.path, true);
+    const single = (await fs.stat(base).catch(error => {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw Error('The path "' + args.path + '" does not exist.');
+      throw error;
+    })).isFile();
+    const entries = single ? [{ file: base, directory: false }] : walk(base, ctx.signal, 0, 64, ignoredCache);
     for await (const { file, directory } of entries) {
       ctx.signal?.throwIfAborted();
-      if (directory || binary.test(file) || ignored.test(path.basename(file))) continue;
-      const rel = single ? path.basename(base) : slash(path.relative(base, file));
-      if (filters.length && !filters.some(p => glob(rel, p, false))) continue;
+      if (directory || binary.test(file) || file.endsWith('~') ||
+          (ignored.test(path.basename(file)) && !(single && path.basename(file) === '.project'))) continue;
+      const relative = single ? path.basename(base) : slash(path.relative(base, file));
+      const rel = fromWorkspace ? '/' + project.name + '/' + relative : relative;
+      if (filters.length && !filters.some(p => glob(rel, p, false, true))) continue;
       const data = await source(file).catch(() => undefined);
       if (!data) continue;
       const hits: { line: number; offset: number; length: number; text: string }[] = [];
       const matched: number = matchLines.runInNewContext({ pattern, flags, count, text: data.text.replace(/^\uFEFF/, ''), hits,
         remaining: count ? Infinity : files ? 1 : budget - matches.length }, { timeout: 500 });
       if (!matched) continue;
-      const common = { project_name: project.name, path: file, unsaved: data.unsaved };
+      const common = { project_name: project.name, path: file };
       total += matched;
-      if (files) matches.push({ ...common, ...(count && { count: matched }) });
-      else for (const hit of hits) {
+      if (files) {
+        matches.push({ ...common, ...(count && { count: matched }), unsaved: data.unsaved });
+        lines.push(hits[0].line);
+      } else for (const hit of hits) {
         const start = Math.min(Math.max(0, hit.offset - 166), Math.max(0, hit.text.length - 500));
         const excerpt = (start ? '…' : '') + hit.text.slice(start, start + 500) + (hit.text.length > start + 500 ? '…' : '');
         matches.push({ ...common, offset: hit.offset, length: hit.length, line_offset: hit.offset, line_length: hit.length,
-          line_number: hit.line, line_content: excerpt });
+          line_number: hit.line, line_content: excerpt, unsaved: data.unsaved });
       }
       if (matches.length >= budget) break;
     }
   }
-  return { total_results: matches.length,
+  const json = { total_results: matches.length,
     ...(matches.length >= budget ? {
       truncate_desc: 'Result TRUNCATED: use first_index and max_count to retrieve more results.',
     } : {}), ...(count && { total_matches: total }),
     ...(args.regex === false && !matches.length && query.includes('|') && {
       hint: 'No line contains the literal text, `|` included. To find any of the alternatives, call again with "regex": true and the same search_query.',
     }), results: matches.slice(first, Math.min(first + max, 3000)) };
+  return { json, lines: lines.slice(first, first + max) };
 }
 
-export async function visualContext(root: string | undefined, args: Args) {
+export async function visualContext(root: string | undefined, _args: Args) {
   const editor = vscode.window?.activeTextEditor;
-  const limit = integer(args.max_field_length, 2000, 10000);
-  const snapshot: Args = { windows: [{ title: 'Visual Studio Code', is_active: true, fields: [] }] };
-  if (root && editor?.document.uri.scheme === 'file') {
-    const file = await edtPath(root, editor.document.uri.fsPath).catch(() => undefined);
+  // max_field_length applies to SWT controls, not the editor viewport. The
+  // VS Code adapter exposes one focused window, without SWT fields or clipboard.
+  const limit = 8192;
+  const snapshot: Args = { windows: [{ is_active: true, title: 'Visual Studio Code' }] };
+  const project = projectInfo(root);
+  if (project && editor?.document.uri.scheme === 'file') {
+    const file = await edtPath(project.path, editor.document.uri.fsPath).catch(() => undefined);
     if (file) snapshot.active_editor = {
-      title: path.basename(file), path: slash(path.relative(path.dirname(root), file)), is_dirty: editor.document.isDirty,
-      visible_text: editor.visibleRanges.map(range => editor.document.getText(range)).join('\n').slice(0, limit),
-      selected_text: editor.selection.isEmpty ? '' : editor.document.getText(editor.selection).slice(0, limit),
+      title: path.basename(file), path: project.name + '/' + slash(path.relative(project.path, file)), is_dirty: editor.document.isDirty,
+      visible_text: editor.visibleRanges.map(range => editor.document.getText(range)).join('\n').slice(0, limit) || undefined,
+      selected_text: editor.selection.isEmpty ? undefined : editor.document.getText(editor.selection).slice(0, limit) || undefined,
       cursor_line: editor.selection.active.line + 1, cursor_column: editor.selection.active.character + 1,
     };
   }
@@ -266,13 +434,19 @@ export async function visualContext(root: string | undefined, args: Args) {
 }
 
 export async function navigationHistory(root: string | undefined, args: Args, tracker?: NavigationHistoryTracker) {
-  const max = integer(args.max_entries, 20, 1000);
+  const value = args.max_entries ?? 20;
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isInteger(parsed) || parsed < -2147483648 || parsed > 2147483647) {
+    throw Error('Cannot deserialize arguments. Use this example: {\n  "max_entries": 20\n}');
+  }
+  const max = parsed > 0 ? parsed : 20;
+  const project = projectInfo(root);
   const entries: Args[] = [];
   for (const entry of tracker?.getEntries() ?? []) {
-    if (!entry.absolutePath || !root) continue;
-    const file = await edtPath(root, entry.absolutePath).catch(() => undefined);
-    if (file) entries.push({ index: entries.length, text: path.basename(file) + ':' + entry.line,
-      project_name: path.basename(root), path: file, is_current: !entries.length });
+    if (!entry.absolutePath || !project) continue;
+    const file = await edtPath(project.path, entry.absolutePath).catch(() => undefined);
+    if (file) entries.push({ index: entries.length, text: path.basename(file),
+      project_name: project.name, path: file, is_current: !entries.length });
   }
   entries.reverse().forEach((item, index) => { item.index = index; });
   return { has_more: entries.length >= max, entries: entries.slice(-max) };

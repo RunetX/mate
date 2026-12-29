@@ -1,0 +1,469 @@
+{
+  "calls": [
+    {
+      "messageId": "id1",
+      "id": "id2",
+      "function": {
+        "name": "GrepResources",
+        "arguments": "{\"scope\": \"conversations\", \"search_query\": \"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "id1",
+      "id": "id3",
+      "function": {
+        "name": "GrepResources",
+        "arguments": "{\"scope\": \"memory\", \"search_query\": \"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "id6",
+      "id": "id7",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "id6",
+      "id": "id8",
+      "function": {
+        "name": "SearchText",
+        "arguments": "{\"search_query\": \"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "id11",
+      "id": "id12",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"path\": \"C:\\\\Demo\", \"pattern\": \"**/*\"}"
+      }
+    },
+    {
+      "messageId": "id11",
+      "id": "id13",
+      "function": {
+        "name": "Read",
+        "arguments": "{\"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\"}"
+      }
+    },
+    {
+      "messageId": "id18",
+      "id": "id19",
+      "function": {
+        "name": "Read",
+        "arguments": "{\"path\": \"C:\\\\Demo\\\\.project\"}"
+      }
+    },
+    {
+      "messageId": "id18",
+      "id": "id20",
+      "function": {
+        "name": "JGit",
+        "arguments": "{\"args\": [\"status\"], \"working_directory\": \"C:\\\\Demo\"}"
+      }
+    },
+    {
+      "messageId": "id18",
+      "id": "id21",
+      "function": {
+        "name": "LocalHistory",
+        "arguments": "{\"project_name\": \"Demo\", \"file_path\": \"src/CommonModules/Trace/Module.bsl\", \"max_entries\": 20}"
+      }
+    },
+    {
+      "messageId": "id27",
+      "id": "id28",
+      "function": {
+        "name": "SearchText",
+        "arguments": "{\"search_query\": \"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "id27",
+      "id": "id29",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"path\": \"C:\\\\Demo\", \"pattern\": \"**/*\", \"sort\": \"modified\"}"
+      }
+    }
+  ],
+  "local": [
+    {
+      "id": "id7"
+    },
+    {
+      "id": "id8"
+    },
+    {
+      "id": "id12"
+    },
+    {
+      "id": "id13"
+    },
+    {
+      "id": "id19"
+    },
+    {
+      "id": "id20"
+    },
+    {
+      "id": "id21"
+    },
+    {
+      "id": "id28"
+    },
+    {
+      "id": "id29"
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "session-id": "S:test"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id1",
+        "role": "tool",
+        "content": [
+          {
+            "content": null,
+            "tool_call_id": "id2",
+            "name": "GrepResources",
+            "status": "accepted",
+            "details": {
+              "auto_call": true
+            }
+          },
+          {
+            "content": null,
+            "tool_call_id": "id3",
+            "name": "GrepResources",
+            "status": "accepted",
+            "details": {
+              "auto_call": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id6",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [],\n    \"natures\": [],\n    \"comment\": \"\",\n    \"details\": {}\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "id7",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo**\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":3,\"length\":7,\"line_offset\":3,\"line_length\":7,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "id8",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id11",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":5,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}]}",
+            "durationMs": 3,
+            "tool_call_id": "id12",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 1-3 of 3\n---\n      1:Процедура Тест()\n      2:// NPL-754 TRACE_BSL_2f19\n      3:КонецПроцедуры\n",
+            "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 1-3 of 3\n---\n      1:Процедура Тест()\n      2:// NPL-754 TRACE_BSL_2f19\n      3:КонецПроцедуры\n",
+            "durationMs": 3,
+            "tool_call_id": "id13",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:0:0:3:14\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">3/3</span>",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id16",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Мне нужна информация на основе исходников конфигурации в данном каталоге"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id18",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\.project\ncharset: UTF-8\nline_endings: none\nlines: 1-1 of 1\nnote: no line break at the end of the file\n---\n      1:<projectDescription><name>Demo</name></projectDescription>\n",
+            "plain_content": "path: C:\\Demo\\.project\ncharset: UTF-8\nline_endings: none\nlines: 1-1 of 1\nnote: no line break at the end of the file\n---\n      1:<projectDescription><name>Demo</name></projectDescription>\n",
+            "durationMs": 3,
+            "tool_call_id": "id19",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/.project:0:0:1:58\" title=\"C:\\Demo\\.project\">.project</a> прочитано <span style=\"color: green; font-weight: bold\">1/1</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: not a git repository (or any of the parent directories): .git\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "id20",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git status выполнена\n\nОшибки:\n```\nfatal: not a git repository (or any of the parent directories): .git\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "id21",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для src/CommonModules/Trace/Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id25",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "А сейчас?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "id27",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":3,\"length\":7,\"line_offset\":3,\"line_length\":7,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "id28",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":5,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}]}",
+            "durationMs": 3,
+            "tool_call_id": "id29",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "step": 4,
+      "uuid": "id16",
+      "text": "x x x x x x x x x x x x x x x x x x\n\nx x\nx\nx x\nx x x\nx\nx\n\nx x x x x x x x x x x x x x x x\nx x x x x x x x x x x x x x x x x x x x\nx x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 6,
+      "uuid": "id25",
+      "text": "x x x x x x x x x x x x\n\nx x x x x\nx\nx\nx\nx\nx\nx\nx\n\nx x x x x x\nx\nx x\nx x x\nx\nx\n\nx x x x\nx x x x x x x x x x x x x x x\nx x x x x x x x x x x\nx x x x x x x x x x x x x x x\nx x x x x x x x x x\nx x x x x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 8,
+      "uuid": "id32",
+      "text": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    }
+  ],
+  "confirmations": []
+}

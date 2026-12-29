@@ -24,27 +24,42 @@ const zip: { openPromise(path: string, opts: { autoClose: boolean }): Promise<{
 }> } = require('yauzl');
 
 export async function edtArchive(read: boolean, args: Record<string, unknown>, ctx: ToolExecutionContext) {
+  if (typeof args.path !== 'string' || !args.path.trim()) throw new Error('`path` is required.');
+  if (read && (typeof args.entry_path !== 'string' || !args.entry_path.trim())) throw new Error('`entry_path` is required.');
   if (!ctx.workspaceRoot) throw new Error('Нет выбранного проекта.');
-  const path = await edtPath(ctx.workspaceRoot, args.path);
-  const stat = await fs.stat(path);
-  if (!stat.isFile() || stat.size > 128 * 1024 * 1024) throw new Error('Ожидается ZIP-файл до 128 МБ.');
+  const path = args.path;
+  const file = await edtPath(ctx.workspaceRoot, path);
+  const stat = await fs.stat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+  });
+  if (!stat?.isFile()) {
+    throw new Error(`The file "${path}" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.`);
+  }
+  if (stat.size > 128 * 1024 * 1024) throw new Error('Ожидается ZIP-файл до 128 МБ.');
   const wanted = read ? relative(String(args.entry_path ?? '')) : undefined;
-  const pattern = typeof args.pattern === 'string' ? args.pattern : '';
+  const pattern = typeof args.pattern === 'string' ? args.pattern.replace(/\\/g, '/') : '';
   if (pattern.length > 1024 || (wanted && privateFile(wanted))) throw new Error('Недопустимый путь в архиве.');
-  const archive = await zip.openPromise(path, { autoClose: false });
+  const archive = await zip.openPromise(file, { autoClose: false }).catch(() => {
+    const location = read ? `the entry "${wanted}" of the archive` : 'the archive';
+    const hint = /\.(?:mxlx|dcs)$/i.test(path)
+      ? ' This is not an archive and not damaged: EDT keeps a 1C template body as XML. Read it with 1C_EditMetadata inspectTemplate and change it with the template operations.'
+      : '';
+    throw new Error(`Cannot read ${location} "${path}".${hint}`);
+  });
   const entries: Record<string, unknown>[] = [];
   let chars = 0, total = 0, compressed = 0, truncated = false;
   try {
     if (archive.entryCount > 100000) throw new Error('Слишком много элементов в архиве.');
     for await (const entry of archive.eachEntry()) {
       ctx.signal?.throwIfAborted();
-      const name = entry.fileName;
+      const name = entry.fileName.replace(/[\\/]+/g, '/');
       const directory = name.endsWith('/');
       const size = entry.uncompressedSize;
       total += size;
       compressed += entry.compressedSize;
       if (privateFile(name)) continue;
       if (read) {
+        if (directory && name.slice(0, -1) === wanted) throw new Error(`The entry "${wanted}" is a directory, not a file.`);
         if (directory || name !== wanted) continue;
         if (size > 8 * 1024 * 1024) throw new Error('Слишком большой элемент архива.');
         const stream = await archive.openReadStreamPromise(entry);
@@ -58,16 +73,17 @@ export async function edtArchive(read: boolean, args: Record<string, unknown>, c
         }
         return { path, entry_path: name, content: content.slice(0, 262144), size, truncated: content.length > 262144 };
       }
-      if (pattern && !glob(name, pattern, false)) continue;
+      if (pattern.trim() && !glob(directory ? name.slice(0, -1) : name, pattern, false, true)) continue;
       if (entries.length >= 5000 || chars + name.length >= 131072) {
         truncated = true;
         continue;
       }
-      chars += name.length;
+      chars += name.length + 80;
+      const date = entry.getLastModDate();
       entries.push({ path: name, kind: directory ? 'directory' : 'file', size: directory ? 0 : size,
-        compressed_size: directory ? 0 : entry.compressedSize, modified_at: entry.getLastModDate().toISOString() });
+        compressed_size: directory ? 0 : entry.compressedSize, modified_at: date.getTime() > 0 ? date.toISOString().replace(/\.000Z$/, 'Z') : undefined });
     }
-    if (read) throw new Error('Элемент архива не найден.');
+    if (read) throw new Error(`The archive "${path}" has no entry "${wanted}". Use ZipList to see the entry names.`);
     return { path, entries, entry_count: archive.entryCount, total_bytes: total, compressed_bytes: compressed, truncated };
   } finally {
     archive.close();
@@ -144,7 +160,7 @@ async function unpack(root: string, path: string, args: ArchiveArgs, signal?: Ab
     for await (const entry of archive.eachEntry()) {
       signal?.throwIfAborted();
       const name = entry.fileName.replace(/\/$/, '');
-      if (pattern && !glob(name, pattern, false)) { skipped++; continue; }
+      if (pattern.trim() && !glob(name, pattern, false, true)) { skipped++; continue; }
       if (entry.fileName.endsWith('/')) continue;
       if (relative(name) !== name || name.split('/').some(n => n.startsWith('.')) ||
           (entry.externalFileAttributes >>> 28) === 10) throw new Error('Недопустимое имя или ссылка в архиве.');

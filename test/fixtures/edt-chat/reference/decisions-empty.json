@@ -1,0 +1,389 @@
+{
+  "calls": [
+    {
+      "messageId": "id1",
+      "id": "id2",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "id1",
+      "id": "id3",
+      "function": {
+        "name": "SearchText",
+        "arguments": "{\"xxxxxxxxxxxx\": \"xxx-754\", \"xxxxxxxxxxx\": \"xxxxxxxxxxxxxxxxxx\", \"xxxxxxxxx\": 50}"
+      }
+    },
+    {
+      "messageId": "id8",
+      "id": "id9",
+      "function": {
+        "name": "GetVisualContext",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "id8",
+      "id": "id10",
+      "function": {
+        "name": "NavigationHistory",
+        "arguments": "{\"xxxxxxxxxxx\": 20}"
+      }
+    },
+    {
+      "messageId": "id13",
+      "id": "id14",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"xxxx\": \".\", \"xxxxxxx\": \"x\", \"xxxxx\": 0}"
+      }
+    },
+    {
+      "messageId": "id16",
+      "id": "id17",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"xxxxx\": 0, \"xxxx\": \"x:xxxxxxxxxxxxx\", \"xxxxxxx\": \"x\"}"
+      }
+    },
+    {
+      "messageId": "id16",
+      "id": "id18",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"xxxxx\": 0, \"xxxx\": \"x:x\", \"xxxxxxx\": \"x\"}"
+      }
+    },
+    {
+      "messageId": "id23",
+      "id": "id24",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "id26",
+      "id": "id27",
+      "function": {
+        "name": "Glob",
+        "arguments": "{\"xxxxx\": 0, \"xxxx\": \".\", \"xxxxxxx\": \"x\"}"
+      }
+    }
+  ],
+  "local": [
+    {
+      "id": "id2"
+    },
+    {
+      "id": "id3"
+    },
+    {
+      "id": "id9"
+    },
+    {
+      "id": "id10"
+    },
+    {
+      "id": "id14"
+    },
+    {
+      "id": "id17"
+    },
+    {
+      "id": "id18"
+    },
+    {
+      "id": "id24"
+    },
+    {
+      "id": "id27"
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id2",
+            "name": "GetProjects",
+            "status": "ok",
+            "content": "{}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "id3",
+            "name": "SearchText",
+            "status": "ok",
+            "content": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id6",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Мне нужна информация на основе исходников конфигурации в данном каталоге"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id8",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id9",
+            "name": "GetVisualContext",
+            "status": "ok",
+            "content": "{}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "id10",
+            "name": "NavigationHistory",
+            "status": "ok",
+            "content": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id13",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id14",
+            "name": "Glob",
+            "status": "error",
+            "content": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id16",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id17",
+            "name": "Glob",
+            "status": "error",
+            "content": "{}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "id18",
+            "name": "Glob",
+            "status": "error",
+            "content": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id21",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "А сейчас?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id23",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id24",
+            "name": "GetProjects",
+            "status": "ok",
+            "content": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id26",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "tool_call_id": "id27",
+            "name": "Glob",
+            "status": "error",
+            "content": "{}"
+          }
+        ]
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "step": 2,
+      "uuid": "id6",
+      "text": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nx x x x x x x\nx x x x x x x x x x x x x x x x\nx x x x x x x x\nx x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 6,
+      "uuid": "id21",
+      "text": "x x x x x x x x x x x x x x x x x x x x x x x x\n\nx x x\nx x x x x x x x x x x x x x x x x x x x x\nx x x x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 9,
+      "uuid": "id29",
+      "text": "x x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    }
+  ],
+  "confirmations": []
+}

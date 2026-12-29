@@ -1,0 +1,117 @@
+// No JDK, network, IDE or access to real credentials. Use a fresh output
+// directory for every test run so that a failed scenario cannot inherit a zero.
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const live = require('../../test/fixtures/edt-chat/reference/live-summary.json');
+const batches = require('../../test/fixtures/edt-chat/reference/handlers.json');
+const catalog = require('../../test/fixtures/edt-chat/reference/catalog.json');
+const base = path.resolve('builds/edt111/harness');
+fs.mkdirSync(base, { recursive: true });
+const dir = fs.mkdtempSync(path.join(base, 'report-'));
+const run = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run', 'test/edtReference.test.ts'], {
+  stdio: 'inherit', env: { ...process.env, KENT_EDT_STRICT: '', KENT_EDT_DIFF: '1', KENT_EDT_REPORT_DIR: dir },
+});
+if (run.error) throw run.error;
+
+const missing = [];
+function read(name) {
+  const file = path.join(dir, name + '-diff.json');
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  missing.push(name);
+  return null;
+}
+const cases = ['empty', 'project', 'empty-defaults', 'project-defaults', 'retry', 'branch'];
+const http = Object.fromEntries(cases.map(name => [name, read(name)]));
+const groups = Object.fromEntries(batches.map(({ group }) => [group, read('handlers-' + group)]));
+const streams = { empty: read('sse-empty'), project: read('sse-project'), mixed: read('sse-mixed'), integrated: read('sse-integrated') };
+const probes = Object.values(groups).flatMap(group => group?.handlers ?? []);
+const byName = Map.groupBy(probes, row => row.name);
+const unchecked = catalog.map(t => t.name).filter(n => !byName.has(n));
+const lines = [];
+const add = (...text) => lines.push(...text, '');
+const table = (heads, rows) => add(...[heads, heads.map(() => '---'), ...rows].map(row =>
+  '| ' + row.map(cell => cell ?? 'нет замера').join(' | ') + ' |'));
+const measured = run.status === 0 && !missing.length;
+add('# Сравнение Кента с Напарником 1.1.1', '',
+  'Отчёт создаёт команда `npm run report:edt -- --write`. Плагин 1.1.1.v202612241433, сборки index.43aaebaf.js и chat-page.b85296a9.js. [Условия и ограничения](edt-chat-verification.md).',
+  '', measured ? 'Локальные тесты прошли. Все известные пропуски HTTP входят в подсчёт.' :
+    '**Прогон неполный или есть регрессии.** Отсутствующие измерения помечены отдельно. ' + missing.join(', '));
+add('## HTTP на границе fetchImpl', '',
+  'В парах чисел первым указан оригинал, вторым Кент. Пропущенный или лишний запрос даёт одно отличие. Для сопоставленных запросов считаются отличия полей, включая порядок элементов. Проверяются заголовки приложения, адрес, метод и JSON после сериализации.');
+const pair = p => p && p.edt + ' / ' + p.kent;
+table(['Сценарий', 'Запуск', 'Отличия запуска', 'Диалог', 'Отличия диалога', 'Из них в каталоге'], cases.map(key => {
+  const row = http[key];
+  return [key, pair(row?.requests.startup), row?.startup.length, pair(row?.requests.dialog), row?.dialog.length,
+    row?.dialog.filter(d => d.path.includes('.content.tools')).length];
+}));
+const wireDiff = Object.values(http).flatMap(t => t ? [...t.startup, ...t.dialog] : []);
+const startupDiff = Object.values(http).reduce((n, t) => n + (t?.startup.length ?? 0), 0);
+if (Object.values(http).every(Boolean)) {
+  add('По всем вариантам с повторами найдено различий при запуске — ' + startupDiff +
+    ', во время диалога — ' + (wireDiff.length - startupDiff) + '.');
+}
+const absent = new Set(wireDiff.filter(d => d.kind === 'missing' && d.expected?.url).map(({ expected: r }) =>
+  r.method + ' ' + r.url.replace('https://example.test', '') + (r.body?.action ? ' (' + r.body.action + ')' : '')));
+if (absent.size) add('Пропущенные запросы без повторов по сценариям', '', ...Array.from(absent, v => '- ' + v));
+
+add('## Выполнение инструментов', '',
+  'Прямых сравнений с Java — ' + probes.length + '. Охвачено имён из каталога — ' + byName.size + ' из ' + catalog.length +
+  '. В столбце ошибок указано число входов с ожидаемым статусом error. Остальные столбцы после него показывают расхождения.');
+const toolStats = [];
+for (const [name, rows] of byName) {
+  const diffs = rows.flatMap(row => row.diff);
+  const fields = [/\.content$/, /\.plain_content$/, /\.response_markdown$/, /\.status$/].map(re => diffs.filter(d => re.test(d.path)).length);
+  toolStats.push([name, rows.length, rows.filter(r => r.status === 'error').length, ...fields,
+    diffs.length - fields.reduce((a, b) => a + b, 0)]);
+}
+table(['Инструмент', 'Проверки', 'Ошибки EDT', 'JSON или текст', 'plain_content', 'Markdown', 'Статус', 'Прочие поля'], toolStats);
+table(['Группа', 'Результаты в POST', 'Различия вызовов и подтверждений', 'Различия HTTP'],
+  batches.map(b => [b.group, groups[b.group]?.posted, groups[b.group]?.decisions.length, groups[b.group]?.http.length]));
+add('Для каждой группы сравнивается один POST с результатами. Для неизвестной команды JGit отдельно сравниваются ошибка Java и отказ веб-клиента до исполнения. Пустая команда подтверждается только на стенде.',
+  '', 'Без прямого сравнения обработчика с Java в этой серии остаются ' + unchecked.join(', ') + '. Часть этих инструментов реализована в самом веб-клиенте.');
+add('## Повтор записанных SSE', '',
+  'В empty и project воспроизводятся живые записи. В mixed одна синтетическая группа объединяет серверный GrepResources и локальный GetProjects. В этих трёх случаях ответы локальных инструментов заданы записью. В integrated повторяется поток project с результатами Java на стороне JS и реальными обработчиками в Кенте. Эту строку не следует суммировать с project. Сравнение начинается после запуска клиента и продолжается до завершения последнего хода.');
+table(['Вход', 'События', 'Потоки', 'Ходы', 'Вызовы', 'Из них локально', 'HTTP', 'Различия решений', 'Различия HTTP'],
+  Object.entries(streams).map(([key, s]) => [key, s?.packets, s?.streams, s?.turns, s?.calls, s?.local, s?.requests, s?.decisions.length, s?.http.length]));
+
+
+const replayDiff = Object.values(streams).flatMap(t => t ? [...t.decisions, ...t.http] : []);
+const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t.http, ...t.handlers.flatMap(r => r.diff)] : []);
+const counts = { http: wireDiff.length, handlers: handlerDiff.length, sse: replayDiff.length };
+add('## Живые диалоги NPL-754 от ' + live.date, '',
+  'При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
+const sessions = [['Кент без папки', live.kent.empty], ['Кент Demo', live.kent.project],
+  ['JS без папки', live.web.empty], ...live.web.projectAttempts.map((a, i) => ['JS Demo №' + (i + 1), a])];
+const status = s => s.complete ? 'завершён' : s.stopped ? 'остановлен мостом' :
+  s.duplicateToken ? 'duplicate_token_usage' : 'не завершён';
+table(['Клиент', 'Итог', 'Вопросы', 'Ответы в UI', 'Токены в начале', 'Вызовы', 'Ошибки ветки', 'HTTP ≥ 400', 'POST с меткой', 'Ответы с меткой'],
+  sessions.map(([label, s]) => [label, status(s), s.users, s.replies, s.promptTokens, s.tools.length,
+    s.branchErrors, s.httpErrors.join(', ') || '—', s.markerPosts, s.markerReplies]));
+table(['Клиент', 'Ход 1', 'Ход 2', 'Ход 3'], sessions.filter(([, s]) => s.users).map(([label, s]) =>
+  [label, ...[1, 2, 3].map(turn => turn > s.users ? '—' : s.tools.filter(t => t[0] === turn)
+    .map(([, name, state]) => name + ' (' + state + ')').join(', ') || 'нет')]));
+function compareLive(kent, web) {
+  if (!kent?.complete || !web?.complete) return null;
+  const changedTurns = [1, 2, 3].filter(n => {
+    const tools = s => JSON.stringify(s.tools.filter(t => t[0] === n));
+    return tools(kent) !== tools(web);
+  });
+  return { changedTurns, tokens: kent.promptTokens == null || web.promptTokens == null ? null : kent.promptTokens - web.promptTokens,
+    markerReplies: kent.markerReplies - web.markerReplies };
+}
+const observations = { empty: compareLive(live.kent.empty, live.web.empty),
+  project: compareLive(live.kent.project, live.web.projectAttempts.findLast(a => a.complete)) };
+table(['Завершённые пары', 'Ходы с разными вызовами или статусами', 'Разница токенов', 'Разница ответов с меткой'],
+  Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
+add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
+  sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
+const summary = { measured, missing, counts, http, groups, streams, unchecked, observations, live };
+const output = lines.join('\n');
+for (const folder of [dir, base]) {
+  fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');
+  fs.writeFileSync(path.join(folder, 'report.md'), output);
+}
+if (process.argv.includes('--write') && measured) fs.writeFileSync('docs/rea-edt-analysis/edt-chat-report.md', output);
+console.log(path.relative('.', dir), { measured, missing, counts });
+if (!measured || (process.argv.includes('--strict') && Object.values(counts).some(Boolean))) process.exitCode = 1;

@@ -21,7 +21,10 @@ import { createMetadataEditTools } from '../src/tools/metadataEditTools';
 import { createOneCTools } from '../src/tools/oneCTools';
 import { ToolRegistry } from '../src/tools/registry';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
-import { Ids, differences, serialized, type Wire } from './support/edtWire';
+import { canonical, compareBatch, fixture, localCall, moduleFile, type Batch } from './support/edtHandlers';
+import * as edt from '../src/tools/edtTools';
+import { edtRegistry, edtResult } from '../src/tools/edtTools';
+import { Ids, compareValues, differences, serialized, type Wire } from './support/edtWire';
 import catalog from './fixtures/edt-chat/reference/catalog.json';
 import defaultSkill from './fixtures/edt-chat/reference/default-skill.json';
 import empty from './fixtures/edt-chat/reference/empty.json';
@@ -29,9 +32,17 @@ import project from './fixtures/edt-chat/reference/project.json';
 import retry from './fixtures/edt-chat/reference/retry.json';
 import branch from './fixtures/edt-chat/reference/branch.json';
 import webResults from './fixtures/edt-chat/reference/web-results.json';
+import handlers from './fixtures/edt-chat/reference/handlers.json';
+import sseMixed from './fixtures/edt-chat/reference/sse-mixed.json';
+import decisionsIntegrated from './fixtures/edt-chat/reference/decisions-integrated.json';
+import decisionsMixed from './fixtures/edt-chat/reference/decisions-mixed.json';
+import sseEmpty from './fixtures/edt-chat/reference/sse-empty.json';
+import sseProject from './fixtures/edt-chat/reference/sse-project.json';
+import decisionsEmpty from './fixtures/edt-chat/reference/decisions-empty.json';
+import decisionsProject from './fixtures/edt-chat/reference/decisions-project.json';
 import names from './fixtures/edt-chat/original-names.json';
 
-const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, approve: vi.fn() }));
+const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, approve: vi.fn(), editor: undefined as unknown }));
 vi.mock('node:os', async original => ({
   ...await original<typeof import('node:os')>(), homedir: () => host.home,
   cpus: () => Array(4).fill({ model: 'Test CPU' }), totalmem: () => 8589934592,
@@ -40,7 +51,8 @@ vi.mock('node:os', async original => ({
 vi.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 vi.mock('vscode', () => ({
   debug: { breakpoints: [] },
-  commands: { getCommands: async () => [], executeCommand: vi.fn() },
+  commands: { getCommands: async () => ['editor.action.formatDocument', 'editor.action.commentLine'], executeCommand: vi.fn() },
+  extensions: { getExtension: () => undefined },
   languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: vi.fn() },
   workspace: {
     get workspaceFolders() { return host.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: host.root } }] : []; },
@@ -48,6 +60,7 @@ vi.mock('vscode', () => ({
     textDocuments: [], isTrusted: true, updateWorkspaceFolders: vi.fn(),
   },
   window: {
+    get activeTextEditor() { return host.editor; },
     createWebviewPanel: vi.fn(), showWarningMessage: host.approve, showQuickPick: vi.fn(), showInformationMessage: vi.fn(),
     onDidChangeActiveTextEditor: vi.fn(), onDidChangeTextEditorSelection: vi.fn(),
   },
@@ -58,11 +71,14 @@ beforeEach(async () => {
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-reference-'));
   host.home = path.join(temp, 'Home');
   host.root = '';
+  host.editor = undefined;
+  host.bsl = true;
   host.approve.mockReset();
   vi.stubEnv('JAVA_HOME', undefined);
   vi.stubGlobal('fetch', () => { throw Error('Network disabled'); });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   await fs.rm(temp, { recursive: true, force: true });
@@ -70,13 +86,13 @@ afterEach(async () => {
 
 const questions = ['Что было сделано в рамках задачи NPL-754?',
   'Мне нужна информация на основе исходников конфигурации в данном каталоге', 'А сейчас?'];
-function registry(skillRegistry: SkillRegistry) {
+function registry(skillRegistry: SkillRegistry, history = new LocalHistoryStore()) {
   const base = new ToolRegistry(), navTracker = new NavigationHistoryTracker(), aiMarkers = new AiMarkersManager();
   const deps = { fileTracker: new FileModificationTracker(), diffPreview: {} as DiffPreviewManager,
     readOnlyGuard: new ReadOnlyPathGuard(() => []), rollbackStack: new EditRollbackStack() };
   for (const t of [
     ...createWorkspaceTools(deps.fileTracker), ...createOneCTools(), ...createIdeTools(navTracker), ...aiMarkers.createTools(),
-    ...createGitTools(), ...createLocalHistoryTools(new LocalHistoryStore()), ...createEditTools(deps),
+    ...createGitTools(), ...createLocalHistoryTools(history), ...createEditTools(deps),
     ...createMetadataEditTools(deps),
   ]) base.register(t);
   return { base, extras: { ...deps, aiMarkers, navTracker, skillRegistry } };
@@ -199,18 +215,13 @@ it.each(scenarios)('compares all fetches from the original chat and Kent ($name)
     (k, v) => k === 'tools' && v === '<catalog>' ? definitions : v);
   const startup = differences(actual.startup, expectedStartup);
   const dialog = differences(actual.requests, expected);
-  if (process.env.KENT_EDT_DIFF === '1') {
-    const dir = 'builds/edt111/harness';
-    await fs.mkdir(dir, { recursive: true });
-    const report = {
-      requests: {
-        startup: { edt: expectedStartup.length, kent: actual.startup.length },
-        dialog: { edt: expected.length, kent: actual.requests.length },
-      },
-      startup, dialog,
-    };
-    await fs.writeFile(path.join(dir, name + '-diff.json'), JSON.stringify(report, null, 2) + '\n');
-  }
+  await report(name, {
+    requests: {
+      startup: { edt: expectedStartup.length, kent: actual.startup.length },
+      dialog: { edt: expected.length, kent: actual.requests.length },
+    },
+    startup, dialog,
+  });
   if (process.env.KENT_EDT_STRICT === '1') {
     expect({ startup, dialog }).toEqual({ startup: [], dialog: [] });
     return;
@@ -333,4 +344,198 @@ it('returns real JShell results on the same talks branch without JAVA_HOME', asy
     repl_session_id: sessionId, std_out: expect.stringMatching(/^Demo\r?\n$/),
     std_err: '', compilation_errors: [], runtime_errors: [],
   });
+});
+
+async function report(key: string, value: unknown) {
+  if (process.env.KENT_EDT_DIFF !== '1') return;
+  const dir = process.env.KENT_EDT_REPORT_DIR || 'builds/edt111/harness';
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, key + '-diff.json'), JSON.stringify(value, null, 2) + '\n');
+}
+
+it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST ($group)', async batch => {
+  const history = new LocalHistoryStore();
+  const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills')), history);
+  if (batch.group !== 'empty') {
+    host.root = path.join(temp, 'Demo');
+    const editor = await fixture(host.root, batch.group);
+    if (batch.group === 'ide') host.editor = editor;
+    if (batch.group === 'file') {
+      vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
+      history.recordSnapshot(path.join(host.root, '.project'), 'old\n').timestamp = 1767225599000;
+    }
+    vi.spyOn(extras.navTracker, 'getEntries').mockReturnValue([moduleFile, '.project'].map((file, i) => ({
+      path: file, absolutePath: path.join(host.root, file), timestamp: 2 - i, line: i ? 1 : 2, column: i ? 1 : 11,
+    })));
+  }
+  const calls = batch.rows.map(r => localCall(r, host.root));
+  const raw = new Map<string, ToolContent>();
+  const executed: string[] = [], confirmations: string[] = [];
+  const posts: Wire[] = [];
+  let uuid = '';
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => host.root ? { name: 'Demo', root: host.root } : undefined,
+    fetchImpl: async (input, init) => {
+      const wire = serialized(input, init);
+      if (wire.url.endsWith('/create_session')) {
+        uuid = (wire.body as { project_parameters: { uuid: string } }).project_parameters.uuid;
+        return Response.json({ session_id: 'S:test' });
+      }
+      if (!wire.url.endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL' });
+      const first = (wire.body as MessagePost).role === 'user';
+      if (!first) posts.push(wire);
+      const events = first ? [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true },
+        { role: 'assistant', uuid: 'a1', parent_uuid: 'user1', finished: true, content: { content: null, tool_calls: calls } }]
+        : [{ role: 'assistant', uuid: 'a2', parent_uuid: 'a1', finished: true, content: { content: 'Готово.' } }];
+      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
+    },
+  });
+  const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
+    extras.diffPreview, undefined, extras);
+  vi.spyOn(chat as unknown as { requestUserApproval(call: ToolCall): Promise<{ approved: boolean }> },
+    'requestUserApproval').mockImplementation(async call => {
+    confirmations.push(call.id);
+    return { approved: batch.confirmations.includes(call.id) };
+  });
+  const execute = ToolRegistry.prototype.executeToolCallWithMeta;
+  const spy = vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    const result = await execute.call(this, call, ctx);
+    executed.push(call.id);
+    const output = edtResult(call.function.name, result.toolContent, 3, call.function.arguments, 'ru', result.meta);
+    raw.set(call.id, { ...output, content: result.toolContent.content });
+    return result;
+  });
+  await chat.setToolApprovalMode('auto');
+  await chat.sendPromptFromCommand(questions[0]);
+  spy.mockRestore();
+  // This malformed command is denied by the web client. Compare the Java
+  // dispatcher error independently without executing an unknown Git command.
+  const invalid = calls.find(c => c.id === 'git-unknown');
+  if (invalid) {
+    const direct = await edtRegistry(base, { root: host.root });
+    const out = await direct.executeToolCall(invalid, { workspaceRoot: host.root });
+    raw.set(invalid.id, edtResult('JGit', out, 3, invalid.function.arguments));
+  }
+  const result = compareBatch(batch, posts, raw, host.root, uuid, executed, confirmations);
+  await report('handlers-' + batch.group, result);
+  expect([...result.handlers.flatMap(r => r.diff), ...result.decisions, ...result.http]).toEqual([]);
+});
+
+it.each([
+  { key: 'empty', input: sseEmpty, reference: decisionsEmpty },
+  { key: 'project', input: sseProject, reference: decisionsProject },
+  { key: 'integrated', input: sseProject, reference: decisionsIntegrated },
+  { key: 'mixed', input: sseMixed, reference: decisionsMixed },
+])('replays recorded SSE through the controller up to idle on every turn ($key)', async ({ key, input, reference }) => {
+  const ids = new Ids();
+  const integrated = key === 'integrated';
+  const withProject = key === 'project' || integrated;
+  let uuid = '';
+  const resolved = new Map<string, string>();
+  if (integrated) vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
+  if (withProject) {
+    host.root = path.join(temp, 'Demo');
+    await fixture(host.root, 'project');
+  }
+  const skills = path.join(host.home, '.workmate/skills');
+  await fs.mkdir(path.join(skills, 'review'), { recursive: true });
+  await fs.writeFile(path.join(skills, 'review/SKILL.md'),
+    '---\nname: BSL Review\ndescription: Review BSL code\n---\nRead the file.');
+  const { base, extras } = registry(new SkillRegistry(skills, skills));
+  const requests: Wire[] = [], calls: unknown[] = [], outcomes: unknown[] = [], confirmations: string[] = [];
+  const streams = ids.translate(input.sse, 'toClient');
+  const local: { id: string }[] = [];
+  const echoes = new Map<string, ToolContent>();
+  for (const event of streams.flat()) {
+    if (event.role === 'tool' && event.finished && event.content && 'tool_call_id' in event.content) {
+      const result = { role: 'tool', ...event.content } as ToolContent;
+      echoes.set(result.tool_call_id, result);
+    }
+  }
+  let step = 0;
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => withProject ? { name: 'Demo', root: host.root } : undefined,
+    fetchImpl: async (url, init) => {
+      const wire = serialized(url, init);
+      if (wire.url.endsWith('/create_session')) {
+        uuid = (wire.body as { project_parameters: { uuid: string } }).project_parameters.uuid;
+        return Response.json({ session_id: ids.issue('S:test') });
+      }
+      requests.push(wire);
+      if (!wire.url.endsWith('/messages')) return Response.json({ uuid: ids.issue('chat'), title: 'NPL', params: {} });
+      const events = streams[step++];
+      if (!events) throw Error('Unexpected continuation');
+      const bytes = new TextEncoder().encode(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
+      return new Response(new ReadableStream({ start(controller) {
+        for (let i = 0; i < bytes.length; i += 37) controller.enqueue(bytes.slice(i, i + 37));
+        controller.close();
+      } }), { headers: { 'Content-Type': 'text/event-stream' } });
+    },
+  });
+  const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
+    extras.diffPreview, undefined, extras);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  vi.spyOn(chat as unknown as { requestUserApproval(call: ToolCall): Promise<{ approved: boolean }> },
+    'requestUserApproval').mockImplementation(async call => { confirmations.push(call.id); return { approved: false }; });
+  // The integrated run executes the actual registry. Only rebase the
+  // synthetic drive prefix after recording exactly what the client requested.
+  const execute = ToolRegistry.prototype.executeToolCallWithMeta;
+  vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    local.push({ id: call.id });
+    if (integrated) {
+      const { name, arguments: raw } = call.function;
+      if (!['GetProjects', 'SearchText', 'Read', 'Glob', 'JGit', 'LocalHistory'].includes(name)) {
+        throw Error('Unexpected tool in recording ' + name);
+      }
+      const args = JSON.parse(raw);
+      if (name === 'JGit' && JSON.stringify(args.args) !== '["status"]') throw Error('Expected git status');
+      resolved.set(call.id, name);
+      return execute.call(this, localCall({ id: call.id, name, args }, host.root), ctx);
+    }
+    const response = echoes.get(call.id);
+    if (!response) throw Error('Missing recorded tool echo ' + call.id);
+    return { toolContent: response };
+  });
+  if (!integrated) vi.spyOn(edt, 'edtResult').mockImplementation((_name, result) => result);
+  const target = chat as unknown as { executeToolCalls(c: ToolCall[], ...rest: unknown[]): Promise<ToolContent[]> };
+  const run = target.executeToolCalls.bind(chat);
+  vi.spyOn(target, 'executeToolCalls').mockImplementation(async (batch, ...rest) => {
+    const messageId = [...state.messages].reverse().find(m => m.role === 'assistant')?.id;
+    calls.push(...batch.map(c => ({ messageId, ...c })));
+    return run(batch, ...rest);
+  });
+  await chat.setToolApprovalMode('auto');
+  for (const prompt of questions.slice(0, input.turns.length)) {
+    await chat.sendPromptFromCommand(prompt);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const last = state.messages.at(-1);
+    outcomes.push({ step, uuid: last?.id, text: last?.content, state: state.error ?? (state.isStreaming ? 'generating' : 'idle') });
+  }
+  for (const r of requests) {
+    const content = (r.body as { content?: { tools?: ClientTool[] } })?.content;
+    const write = content?.tools?.find(t => t.name === 'Write');
+    if (write) write.description = write.description.replace(os.tmpdir(), '<temp>');
+  }
+  if (integrated) {
+    const results = requests.map(r => r.body as MessagePost).filter(b => b?.role === 'tool');
+    expect(results.filter(b => JSON.stringify(b).includes('TRACE_BSL_2f19'))).toHaveLength(3);
+    for (const body of results) {
+      const receipt = body as { content: ToolContent[] };
+      receipt.content = receipt.content.map(t => canonical(t, host.root, uuid, resolved.get(t.tool_call_id) ?? '', ids.issue('S:test')));
+    }
+  }
+  const expected = JSON.parse(JSON.stringify(reference.requests), (k, v) => k === 'tools' && v === '<catalog>' ? catalog : v);
+  const reportData = {
+    packets: streams.flat().length, streams: step, turns: outcomes.length, calls: calls.length, local: local.length, requests: requests.length,
+    decisions: compareValues(ids.translate({ calls, local, outcomes, confirmations }, 'toFixture'),
+      { calls: reference.calls, local: reference.local, outcomes: reference.outcomes, confirmations: reference.confirmations }, 'client'),
+    http: differences(ids.translate(requests, 'toFixture'), expected),
+  };
+  await report('sse-' + key, reportData);
+  expect([...reportData.decisions, ...reportData.http]).toEqual([]);
 });

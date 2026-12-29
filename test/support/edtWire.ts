@@ -78,7 +78,7 @@ export function normalize(trace: Wire[]) {
   return trace.map(r => ({ ...r, headers: normalizeHeaders(r.headers) }));
 }
 
-export function differences(actual: Wire[], expected: Wire[]) {
+export function compareValues(actual: unknown, expected: unknown, prefix: string) {
   const result: Difference[] = [];
   function compare(a: unknown, b: unknown, path: string) {
     if (Object.is(a, b)) return;
@@ -112,6 +112,12 @@ export function differences(actual: Wire[], expected: Wire[]) {
       else compare(Reflect.get(a, key), Reflect.get(b, key), field);
     }
   }
+  compare(actual, expected, prefix);
+  return result;
+}
+
+export function differences(actual: Wire[], expected: Wire[]) {
+  const result: Difference[] = [];
   const left = normalize(actual), right = normalize(expected);
   // Align a missing/extra fetch without shifting all later request numbers. Prefer
   // matching the same authorization and session when the page repeats a GET.
@@ -127,7 +133,7 @@ export function differences(actual: Wire[], expected: Wire[]) {
   while (i < left.length || j < right.length) {
     const path = 'HTTP #' + (j + 1);
     if (left[i] && right[j] && distance[i][j] === cost(left[i], right[j]) + distance[i + 1][j + 1]) {
-      compare(left[i++], right[j++], path);
+      result.push(...compareValues(left[i++], right[j++], path));
     } else if (right[j] && distance[i][j] === 5 + distance[i][j + 1]) {
       result.push({ path, kind: 'missing', expected: right[j++] });
     } else {

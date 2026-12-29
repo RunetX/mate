@@ -1,0 +1,3020 @@
+[
+  {
+    "group": "empty",
+    "rows": [
+      {
+        "id": "ide-projects-empty",
+        "name": "GetProjects",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "[]",
+          "durationMs": 3,
+          "tool_call_id": "ide-projects-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">0</span>\n\n**Проекты**\n\n"
+          }
+        },
+        "coverage": "McpTools + GetProjectsMcpTool + ProjectDescriptionReader, synthetic workspace, project, session and permissions"
+      },
+      {
+        "id": "ide-visual-empty",
+        "name": "GetVisualContext",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-navigation-empty",
+        "name": "NavigationHistory",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"entries\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> записей навигации\n\nИстория навигации не найдена."
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "file-search-empty",
+        "name": "SearchText",
+        "args": {
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 0,\n  \"results\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `NPL-754`"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse workspace without projects"
+      },
+      {
+        "id": "file-error-glob-empty",
+        "name": "Glob",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "The \"path\" parameter is required and must be a valid directory path.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-glob-empty",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The \"path\" parameter is required and must be a valid directory path."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse workspace without projects"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "ide-projects-empty",
+      "ide-visual-empty",
+      "ide-navigation-empty",
+      "file-search-empty",
+      "file-error-glob-empty"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "[]",
+            "durationMs": 3,
+            "tool_call_id": "ide-projects-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">0</span>\n\n**Проекты**\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"entries\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> записей навигации\n\nИстория навигации не найдена.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":0,\"results\":[],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `NPL-754`",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The \"path\" parameter is required and must be a valid directory path.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-glob-empty",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The \"path\" parameter is required and must be a valid directory path.",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "ide",
+    "rows": [
+      {
+        "id": "ide-projects",
+        "name": "GetProjects",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [],\n    \"natures\": [],\n    \"comment\": \"\",\n    \"details\": {}\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-projects",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo**\n"
+          }
+        },
+        "coverage": "McpTools + GetProjectsMcpTool + ProjectDescriptionReader, synthetic workspace, project, session and permissions"
+      },
+      {
+        "id": "ide-visual",
+        "name": "GetVisualContext",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-visual-focused",
+        "name": "GetVisualContext",
+        "args": {
+          "max_field_length": 3,
+          "scope": "focused_window"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-focused",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-navigation",
+        "name": "NavigationHistory",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n"
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-navigation-last",
+        "name": "NavigationHistory",
+        "args": {
+          "max_entries": 1
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": true,\n  \"entries\": [\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-last",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей навигации\n\n**Просмотр истории навигации**\n\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n"
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-navigation-default",
+        "name": "NavigationHistory",
+        "args": {
+          "max_entries": 0
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-default",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n"
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-navigation-invalid",
+        "name": "NavigationHistory",
+        "args": {
+          "max_entries": "invalid"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\n  \"max_entries\": 20\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-categories",
+        "name": "GetCommandCategories",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"category_id\": \"editor\",\n    \"category_name\": \"Editor\"\n  },\n  {\n    \"category_id\": \"uncategorized\",\n    \"category_name\": \"Uncategorized\",\n    \"category_description\": \"Commands without specific category\"\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-categories",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Загружено категорий команд <span style=\"color: green; font-weight: bold\">2</span>"
+          }
+        },
+        "coverage": "McpTools + GetCommandCategoriesMcpTool, Eclipse CommandManager with two synthetic editor commands"
+      },
+      {
+        "id": "ide-commands",
+        "name": "GetCommands",
+        "args": {
+          "category_id": "editor"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-commands",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>"
+          }
+        },
+        "coverage": "McpTools + GetCommandsMcpTool, Eclipse CommandManager with two synthetic editor commands"
+      },
+      {
+        "id": "ide-commands-case",
+        "name": "GetCommands",
+        "args": {
+          "category_id": "EDITOR"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-commands-case",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>"
+          }
+        },
+        "coverage": "McpTools + GetCommandsMcpTool, Eclipse CommandManager with two synthetic editor commands"
+      },
+      {
+        "id": "ide-commands-all",
+        "name": "GetCommands",
+        "args": {
+          "category_id": "uncategorized"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-commands-all",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>"
+          }
+        },
+        "coverage": "McpTools + GetCommandsMcpTool, Eclipse CommandManager with two synthetic editor commands"
+      },
+      {
+        "id": "ide-commands-unknown",
+        "name": "GetCommands",
+        "args": {
+          "category_id": "unknown"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[]",
+          "durationMs": 3,
+          "tool_call_id": "ide-commands-unknown",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">0</span>"
+          }
+        },
+        "coverage": "McpTools + GetCommandsMcpTool, Eclipse CommandManager with two synthetic editor commands"
+      },
+      {
+        "id": "ide-markers",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-markers",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool, synthetic project with no AI markers, no validation"
+      },
+      {
+        "id": "ide-markers-file",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker",
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-markers-file",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool, synthetic project with no AI markers, no validation"
+      },
+      {
+        "id": "ide-markers-unknown",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "invalid",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-markers-unknown",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool, synthetic project with no AI markers, no validation"
+      },
+      {
+        "id": "ide-markers-invalid",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Project name is required.",
+          "durationMs": 3,
+          "tool_call_id": "ide-markers-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool, synthetic project with no AI markers, no validation"
+      },
+      {
+        "id": "ide-profiling-no-results",
+        "name": "GetProfilingHistory",
+        "args": {
+          "result_type": "all"
+        },
+        "result": {
+          "role": "tool",
+          "content": "No profiling results available.",
+          "durationMs": 3,
+          "tool_call_id": "ide-profiling-no-results",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service"
+      },
+      {
+        "id": "ide-profiling-invalid",
+        "name": "GetProfilingHistory",
+        "args": {
+          "result_type": "name"
+        },
+        "result": {
+          "role": "tool",
+          "content": "result_name is required when result_type='name'.",
+          "durationMs": 3,
+          "tool_call_id": "ide-profiling-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "ide-projects",
+      "ide-visual",
+      "ide-visual-focused",
+      "ide-navigation",
+      "ide-navigation-last",
+      "ide-navigation-default",
+      "ide-navigation-invalid",
+      "ide-categories",
+      "ide-commands",
+      "ide-commands-case",
+      "ide-commands-all",
+      "ide-commands-unknown",
+      "ide-markers",
+      "ide-markers-file",
+      "ide-markers-unknown",
+      "ide-markers-invalid",
+      "ide-profiling-no-results",
+      "ide-profiling-invalid"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [],\n    \"natures\": [],\n    \"comment\": \"\",\n    \"details\": {}\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-projects",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo**\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-focused",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": true,\n  \"entries\": [\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-last",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей навигации\n\n**Просмотр истории навигации**\n\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-default",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\n  \"max_entries\": 20\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"category_id\": \"editor\",\n    \"category_name\": \"Editor\"\n  },\n  {\n    \"category_id\": \"uncategorized\",\n    \"category_name\": \"Uncategorized\",\n    \"category_description\": \"Commands without specific category\"\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-categories",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Загружено категорий команд <span style=\"color: green; font-weight: bold\">2</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-commands",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-commands-case",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"command_id\": \"editor.action.formatDocument\",\n    \"command_name\": \"editor.action.formatDocument\",\n    \"command_return_is_defined\": false\n  },\n  {\n    \"command_id\": \"editor.action.commentLine\",\n    \"command_name\": \"editor.action.commentLine\",\n    \"command_return_is_defined\": false\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-commands-all",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">2</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[]",
+            "durationMs": 3,
+            "tool_call_id": "ide-commands-unknown",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено команд <span style=\"color: green; font-weight: bold\">0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-markers",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-markers-file",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-markers-unknown",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Project name is required.",
+            "durationMs": 3,
+            "tool_call_id": "ide-markers-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "No profiling results available.",
+            "durationMs": 3,
+            "tool_call_id": "ide-profiling-no-results",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "result_name is required when result_type='name'.",
+            "durationMs": 3,
+            "tool_call_id": "ide-profiling-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "file",
+    "rows": [
+      {
+        "id": "file-read",
+        "name": "Read",
+        "args": {
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"charset_name\": \"UTF-8\",\n  \"total_lines\": 3,\n  \"content\": \"      1:Процедура Тест()\\n      2:// NPL-754 TRACE_BSL_2f19\\n      3:КонецПроцедуры\\n\"\n}",
+          "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 1-3 of 3\n---\n      1:Процедура Тест()\n      2:// NPL-754 TRACE_BSL_2f19\n      3:КонецПроцедуры\n",
+          "durationMs": 3,
+          "tool_call_id": "file-read",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:0:0:3:14\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">3/3</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-read-part",
+        "name": "Read",
+        "args": {
+          "first_line": 2,
+          "lines_number": 1,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"charset_name\": \"UTF-8\",\n  \"total_lines\": 3,\n  \"note\": \"There are more lines in the file that were not read. Increase lines_number parameter to read more content.\",\n  \"truncate_desc\": \"Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\",\n  \"content\": \"      2:// NPL-754 TRACE_BSL_2f19\\n\"\n}",
+          "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+          "durationMs": 3,
+          "tool_call_id": "file-read-part",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-read-end",
+        "name": "Read",
+        "args": {
+          "first_line": 5,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"charset_name\": \"UTF-8\",\n  \"total_lines\": 3,\n  \"content\": \"\"\n}",
+          "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: none of 3\n---\n",
+          "durationMs": 3,
+          "tool_call_id": "file-read-end",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:4:0:4:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">0/3</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-read-project",
+        "name": "Read",
+        "args": {
+          "path": "C:\\Demo\\.project"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"charset_name\": \"UTF-8\",\n  \"total_lines\": 1,\n  \"content\": \"      1:<projectDescription><name>Demo</name></projectDescription>\"\n}",
+          "plain_content": "path: C:\\Demo\\.project\ncharset: UTF-8\nline_endings: none\nlines: 1-1 of 1\nnote: no line break at the end of the file\n---\n      1:<projectDescription><name>Demo</name></projectDescription>\n",
+          "durationMs": 3,
+          "tool_call_id": "file-read-project",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/.project:0:0:1:58\" title=\"C:\\Demo\\.project\">.project</a> прочитано <span style=\"color: green; font-weight: bold\">1/1</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-read-missing",
+        "name": "Read",
+        "args": {
+          "path": "C:\\Demo\\missing.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-read-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-read-blank",
+        "name": "Read",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-read-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search",
+        "name": "SearchText",
+        "args": {
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 1,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 3,\n      \"length\": 7,\n      \"line_offset\": 3,\n      \"line_length\": 7,\n      \"line_number\": 2,\n      \"line_content\": \"// NPL-754 TRACE_BSL_2f19\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-filter",
+        "name": "SearchText",
+        "args": {
+          "case_sensitive": false,
+          "file_path_patterns": [
+            "src/**/*.bsl",
+            "*.mdo"
+          ],
+          "path": "C:\\Demo",
+          "search_query": "npl-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 1,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 3,\n      \"length\": 7,\n      \"line_offset\": 3,\n      \"line_length\": 7,\n      \"line_number\": 2,\n      \"line_content\": \"// NPL-754 TRACE_BSL_2f19\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-filter",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `npl-754`\n\nШаблоны файлов: `src/**/*.bsl`, `*.mdo`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-unanchored",
+        "name": "SearchText",
+        "args": {
+          "file_path_patterns": [
+            "src/**/*.bsl"
+          ],
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 0,\n  \"results\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-unanchored",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `NPL-754`\n\nШаблоны файлов: `src/**/*.bsl`"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-unicode",
+        "name": "SearchText",
+        "args": {
+          "file_path_patterns": [
+            "/Demo/src/**/*.bsl"
+          ],
+          "search_query": "\\b\\w+\\b"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 3,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 0,\n      \"length\": 9,\n      \"line_offset\": 0,\n      \"line_length\": 9,\n      \"line_number\": 1,\n      \"line_content\": \"Процедура Тест()\"\n    },\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 3,\n      \"length\": 3,\n      \"line_offset\": 3,\n      \"line_length\": 3,\n      \"line_number\": 2,\n      \"line_content\": \"// NPL-754 TRACE_BSL_2f19\"\n    },\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 0,\n      \"length\": 14,\n      \"line_offset\": 0,\n      \"line_length\": 14,\n      \"line_number\": 3,\n      \"line_content\": \"КонецПроцедуры\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-unicode",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">3</span>\n\nЗапрос: `\\b\\w+\\b`\n\nШаблоны файлов: `/Demo/src/**/*.bsl`\n\n**Результаты поиска**\n\n**Demo** (3 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 1\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:3:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 3\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-descriptor",
+        "name": "SearchText",
+        "args": {
+          "path": "C:\\Demo\\.project",
+          "search_query": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 1,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"offset\": 26,\n      \"length\": 4,\n      \"line_offset\": 26,\n      \"line_length\": 4,\n      \"line_number\": 1,\n      \"line_content\": \"<projectDescription><name>Demo</name></projectDescription>\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-descriptor",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `Demo`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/.project:1:0\" title=\"C:\\Demo\\.project\">.project</a>** - строка 1\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-count",
+        "name": "SearchText",
+        "args": {
+          "output_mode": "count",
+          "search_query": "Процедур"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 1,\n  \"total_matches\": 2,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"count\": 2\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-count",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `Процедур`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 1 (2)\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-files",
+        "name": "SearchText",
+        "args": {
+          "output_mode": "files_with_matches",
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 1,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-files",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-part",
+        "name": "SearchText",
+        "args": {
+          "first_index": 1,
+          "max_count": 1,
+          "search_query": "."
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 3,\n  \"truncate_desc\": \"Result TRUNCATED: use first_index and max_count to retrieve more results.\",\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 0,\n      \"length\": 1,\n      \"line_offset\": 0,\n      \"line_length\": 1,\n      \"line_number\": 2,\n      \"line_content\": \"// NPL-754 TRACE_BSL_2f19\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-part",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">3+/1</span>\n\nЗапрос: `.`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-search-missing",
+        "name": "SearchText",
+        "args": {
+          "regex": false,
+          "search_query": "A|B"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 0,\n  \"hint\": \"No line contains the literal text, `|` included. To find any of the alternatives, call again with \\\"regex\\\": true and the same search_query.\",\n  \"results\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-missing",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `A|B`"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-search-blank",
+        "name": "SearchText",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "Field 'search_query' is required and cannot be empty.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-search-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-search-path",
+        "name": "SearchText",
+        "args": {
+          "path": "C:\\Demo\\missing.bsl",
+          "search_query": "NPL"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The path \"C:\\Demo\\missing.bsl\" does not exist.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-search-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-search-mode",
+        "name": "SearchText",
+        "args": {
+          "output_mode": "unknown",
+          "search_query": "NPL"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Field 'output_mode' must be one of: content, files_with_matches, count.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-search-mode",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob",
+        "name": "Glob",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 5,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 5\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-all",
+        "name": "Glob",
+        "args": {
+          "path": "C:\\Demo",
+          "pattern": "**/*"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 5,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 5\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-all",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-all-modified",
+        "name": "Glob",
+        "args": {
+          "path": "C:\\Demo",
+          "pattern": "**/*",
+          "sort": "modified"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 5,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 5\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-all-modified",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-bsl",
+        "name": "Glob",
+        "args": {
+          "path": "C:\\Demo",
+          "pattern": "**/*.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 1\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-bsl",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\*/\\*\\.bsl"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-alt",
+        "name": "Glob",
+        "args": {
+          "pattern": "*.xml|**/[Mm]odule.{mdo,bsl}"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 1\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-alt",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\.xml|\\*\\*/\\[Mm\\]odule\\.\\{mdo,bsl\\}"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-modified",
+        "name": "Glob",
+        "args": {
+          "max_count": 2,
+          "sort": "modified"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 2,\n    \"max_depth_reached\": 0,\n    \"truncated\": true,\n    \"total_matches\": 5\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\src\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"truncate_desc\": \"Result TRUNCATED: these are the newest of 5 matches. Narrow path or pattern, or raise max_count, to see others.\",\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-modified",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> элементов по шаблону: \\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-first",
+        "name": "Glob",
+        "args": {
+          "depth": 0,
+          "max_count": 1
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 0,\n    \"truncated\": true\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"truncate_desc\": \"Result TRUNCATED: these are the first 1 matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass \\\"sort\\\": \\\"modified\\\" for the newest matches of the whole tree and their total count.\",\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-first",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-ignore",
+        "name": "Glob",
+        "args": {
+          "ignore": [
+            "src/"
+          ],
+          "pattern": "*.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 0,\n    \"max_depth_reached\": 0,\n    \"truncated\": false,\n    \"total_matches\": 0\n  },\n  \"items\": [],\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-ignore",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> элементов по шаблону: \\*\\.bsl"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-glob-sort",
+        "name": "Glob",
+        "args": {
+          "sort": "random"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Unknown sort \"random\": use \"none\" (the first matches found, the default) or \"modified\" (the newest of the whole tree).",
+          "durationMs": 3,
+          "tool_call_id": "file-error-glob-sort",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Unknown sort \"random\": use \"none\" (the first matches found, the default) or \"modified\" (the newest of the whole tree)."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-glob-path",
+        "name": "Glob",
+        "args": {
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The directory \"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\" does not exist or is not a directory.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-glob-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-history",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-history",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для src/CommonModules/Trace/Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-history-page",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "max_entries": 20,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-history-page",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для src/CommonModules/Trace/Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-history-one",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "max_entries": 1,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": true,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-history-one",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-history-saved",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": ".project",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"differs_from_latest\": true,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 58,\n      \"location\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": false\n    },\n    {\n      \"index\": 1,\n      \"revision_id\": \".project_20260101-025959\",\n      \"timestamp\": 1767225599000,\n      \"formatted_time\": \"2026-01-01T02:59:59+03:00\",\n      \"file_size\": 4,\n      \"location\": \"local_history:.project_20260101-025959\",\n      \"is_current\": false,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-history-saved",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей истории для \\.project в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 58 bytes\n**Расположение:** C:\\\\Demo\\\\\\.project\n\n---\n\n### **<span style=\"color: blue; font-weight: normal\">.project_20260101-025959</span>** - 2026-01-01T02:59:59+03:00\n\n**Размер файла:** 4 bytes\n**Расположение:** local\\_history:\\.project\\_20260101\\-025959\n\n---\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-changes-saved",
+        "name": "LocalChanges",
+        "args": {
+          "file_path": ".project",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \".project\",\n  \"from_revision_id\": \".project_20260101-025959\",\n  \"from_history_location\": \"local_history:.project_20260101-025959\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\.project\",\n  \"context_lines\": 3,\n  \"has_changes\": true,\n  \"current_is_dirty\": false,\n  \"diff_text\": \"diff --git a/.project b/.project\\n--- a/.project\\n+++ b/.project\\n@@ -1 +1 @@\\n-old\\n+<projectDescription><name>Demo</name></projectDescription>\\n\\\\ No newline at end of file\\n\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-changes-saved",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдены локальные изменения для **\\.project** (ревизия **<span style=\"color: blue; font-weight: normal\">.project_20260101-025959 -> current</span>**) в **Demo**\n\n**.project**\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code><span style=\"color: cyan\">@@ -1 +1 @@</span>\n <a href=\"edt-file://.project:1:1\">1</a> <span style=\"color: red\">-old</span>\n <a href=\"edt-file://.project:1:1\">1</a> <span style=\"color: green\">+&lt;projectDescription&gt;&lt;name&gt;Demo&lt;/name&gt;&lt;/projectDescription&gt;</span>\n <a href=\"edt-file://.project:2:1\">2</a>  \n <a href=\"edt-file://.project:3:1\">3</a>  \n</code></pre>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-history-project",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`project_name` is required.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-history-project",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-history-file",
+        "name": "LocalHistory",
+        "args": {
+          "file_path": "missing.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"missing.bsl\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-history-file",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-changes",
+        "name": "LocalChanges",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \"src/CommonModules/Trace/Module.bsl\",\n  \"from_revision_id\": \"current\",\n  \"from_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"context_lines\": 3,\n  \"has_changes\": false,\n  \"current_is_dirty\": false,\n  \"note\": \"The file has no local history yet, so there is nothing to compare the current content with.\",\n  \"diff_text\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-changes",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Локальные изменения для **src/CommonModules/Trace/Module\\.bsl** (ревизия **<span style=\"color: blue; font-weight: normal\">current -> current</span>**) в **Demo** не найдены."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-changes-current",
+        "name": "LocalChanges",
+        "args": {
+          "context_lines": 5,
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "from_index": 0,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \"src/CommonModules/Trace/Module.bsl\",\n  \"from_revision_id\": \"current\",\n  \"from_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"context_lines\": 5,\n  \"has_changes\": false,\n  \"current_is_dirty\": false,\n  \"diff_text\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-changes-current",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Локальные изменения для **src/CommonModules/Trace/Module\\.bsl** (ревизия **<span style=\"color: blue; font-weight: normal\">current -> current</span>**) в **Demo** не найдены."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-changes-path",
+        "name": "LocalChanges",
+        "args": {
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`file_path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-changes-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-changes-latest",
+        "name": "LocalChanges",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo",
+          "revision_id": "latest"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Failed to get local changes: No local history entries available.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-changes-latest",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-changes-index",
+        "name": "LocalChanges",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "from_index": 1,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Failed to get local changes: Local history entry with index \"1\" was not found.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-changes-index",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-error-changes-id",
+        "name": "LocalChanges",
+        "args": {
+          "file_path": "src/CommonModules/Trace/Module.bsl",
+          "project_name": "Demo",
+          "revision_id": "missing"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Failed to get local changes: Local history entry \"missing\" was not found.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-changes-id",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
+      },
+      {
+        "id": "file-git-no-repository",
+        "name": "JGit",
+        "args": {
+          "args": [
+            "status"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: not a git repository (or any of the parent directories): .git\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-git-no-repository",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git status выполнена\n\nОшибки:\n```\nfatal: not a git repository (or any of the parent directories): .git\n```"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "file-read",
+      "file-read-part",
+      "file-read-end",
+      "file-read-project",
+      "file-error-read-missing",
+      "file-error-read-blank",
+      "file-search",
+      "file-search-filter",
+      "file-search-unanchored",
+      "file-search-unicode",
+      "file-search-descriptor",
+      "file-search-count",
+      "file-search-files",
+      "file-search-part",
+      "file-search-missing",
+      "file-error-search-blank",
+      "file-error-search-path",
+      "file-error-search-mode",
+      "file-glob",
+      "file-glob-all",
+      "file-glob-all-modified",
+      "file-glob-bsl",
+      "file-glob-alt",
+      "file-glob-modified",
+      "file-glob-first",
+      "file-glob-ignore",
+      "file-error-glob-sort",
+      "file-error-glob-path",
+      "file-history",
+      "file-history-page",
+      "file-history-one",
+      "file-history-saved",
+      "file-changes-saved",
+      "file-error-history-project",
+      "file-error-history-file",
+      "file-changes",
+      "file-changes-current",
+      "file-error-changes-path",
+      "file-error-changes-latest",
+      "file-error-changes-index",
+      "file-error-changes-id",
+      "file-git-no-repository"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 1-3 of 3\n---\n      1:Процедура Тест()\n      2:// NPL-754 TRACE_BSL_2f19\n      3:КонецПроцедуры\n",
+            "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 1-3 of 3\n---\n      1:Процедура Тест()\n      2:// NPL-754 TRACE_BSL_2f19\n      3:КонецПроцедуры\n",
+            "durationMs": 3,
+            "tool_call_id": "file-read",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:0:0:3:14\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">3/3</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+            "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+            "durationMs": 3,
+            "tool_call_id": "file-read-part",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: none of 3\n---\n",
+            "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: none of 3\n---\n",
+            "durationMs": 3,
+            "tool_call_id": "file-read-end",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:4:0:4:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">0/3</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\.project\ncharset: UTF-8\nline_endings: none\nlines: 1-1 of 1\nnote: no line break at the end of the file\n---\n      1:<projectDescription><name>Demo</name></projectDescription>\n",
+            "plain_content": "path: C:\\Demo\\.project\ncharset: UTF-8\nline_endings: none\nlines: 1-1 of 1\nnote: no line break at the end of the file\n---\n      1:<projectDescription><name>Demo</name></projectDescription>\n",
+            "durationMs": 3,
+            "tool_call_id": "file-read-project",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/.project:0:0:1:58\" title=\"C:\\Demo\\.project\">.project</a> прочитано <span style=\"color: green; font-weight: bold\">1/1</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-read-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-read-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":3,\"length\":7,\"line_offset\":3,\"line_length\":7,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":3,\"length\":7,\"line_offset\":3,\"line_length\":7,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-filter",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `npl-754`\n\nШаблоны файлов: `src/**/*.bsl`, `*.mdo`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":0,\"results\":[],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-unanchored",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `NPL-754`\n\nШаблоны файлов: `src/**/*.bsl`",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":3,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":0,\"length\":9,\"line_offset\":0,\"line_length\":9,\"line_number\":1,\"line_content\":\"Процедура Тест()\"},{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":3,\"length\":3,\"line_offset\":3,\"line_length\":3,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"},{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":0,\"length\":14,\"line_offset\":0,\"line_length\":14,\"line_number\":3,\"line_content\":\"КонецПроцедуры\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-unicode",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">3</span>\n\nЗапрос: `\\b\\w+\\b`\n\nШаблоны файлов: `/Demo/src/**/*.bsl`\n\n**Результаты поиска**\n\n**Demo** (3 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 1\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:3:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 3\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\.project\",\"offset\":26,\"length\":4,\"line_offset\":26,\"line_length\":4,\"line_number\":1,\"line_content\":\"<projectDescription><name>Demo</name></projectDescription>\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-descriptor",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `Demo`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/.project:1:0\" title=\"C:\\Demo\\.project\">.project</a>** - строка 1\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"total_matches\":2,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"count\":2}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-count",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `Процедур`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 1 (2)\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":1,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-files",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":3,\"truncate_desc\":\"Result TRUNCATED: use first_index and max_count to retrieve more results.\",\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":0,\"length\":1,\"line_offset\":0,\"line_length\":1,\"line_number\":2,\"line_content\":\"// NPL-754 TRACE_BSL_2f19\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-part",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">3+/1</span>\n\nЗапрос: `.`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"total_results\":0,\"hint\":\"No line contains the literal text, `|` included. To find any of the alternatives, call again with \\\"regex\\\": true and the same search_query.\",\"results\":[],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-missing",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">0</span>\n\nЗапрос: `A|B`",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Field 'search_query' is required and cannot be empty.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-search-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The path \"C:\\Demo\\missing.bsl\" does not exist.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-search-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Field 'output_mode' must be one of: content, files_with_matches, count.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-search-mode",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":5,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}],\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":5,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}]}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-all",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":5,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\",\"type\":\"directory\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}]}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-all-modified",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">5</span> элементов по шаблону: \\*\\*/\\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":1,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}]}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-bsl",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\*/\\*\\.bsl",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":1,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}],\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-alt",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\.xml|\\*\\*/\\[Mm\\]odule\\.\\{mdo,bsl\\}",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":2,\"max_depth_reached\":0,\"truncated\":true,\"total_matches\":5,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000},{\"path\":\"C:\\\\Demo\\\\src\",\"type\":\"directory\",\"modified\":1767225600000}],\"truncate_desc\":\"Result TRUNCATED: these are the newest of 5 matches. Narrow path or pattern, or raise max_count, to see others.\",\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-modified",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> элементов по шаблону: \\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":0,\"truncated\":true,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000}],\"truncate_desc\":\"Result TRUNCATED: these are the first 1 matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass \\\"sort\\\": \\\"modified\\\" for the newest matches of the whole tree and their total count.\",\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-first",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":0,\"max_depth_reached\":0,\"truncated\":false,\"total_matches\":0,\"duration_ms\":3},\"items\":[],\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-ignore",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> элементов по шаблону: \\*\\.bsl",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Unknown sort \"random\": use \"none\" (the first matches found, the default) or \"modified\" (the newest of the whole tree).",
+            "durationMs": 3,
+            "tool_call_id": "file-error-glob-sort",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Unknown sort \"random\": use \"none\" (the first matches found, the default) or \"modified\" (the newest of the whole tree).",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The directory \"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\" does not exist or is not a directory.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-glob-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-history",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для src/CommonModules/Trace/Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-history-page",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для src/CommonModules/Trace/Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": true,\n  \"current_is_dirty\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 85,\n      \"location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-history-one",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> записей истории для C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 85 bytes\n**Расположение:** C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module\\.bsl\n\n---\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": false,\n  \"current_is_dirty\": false,\n  \"differs_from_latest\": true,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"revision_id\": \"current\",\n      \"timestamp\": 1767225600000,\n      \"formatted_time\": \"2026-01-01T03:00:00+03:00\",\n      \"file_size\": 58,\n      \"location\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": true,\n      \"is_dirty\": false,\n      \"is_oldest\": false\n    },\n    {\n      \"index\": 1,\n      \"revision_id\": \".project_20260101-025959\",\n      \"timestamp\": 1767225599000,\n      \"formatted_time\": \"2026-01-01T02:59:59+03:00\",\n      \"file_size\": 4,\n      \"location\": \"local_history:.project_20260101-025959\",\n      \"is_current\": false,\n      \"is_dirty\": false,\n      \"is_oldest\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-history-saved",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей истории для \\.project в Demo\n\n**Просмотр истории**\n\n### **<span style=\"color: blue; font-weight: normal\">current</span>** (текущий) - 2026-01-01T03:00:00+03:00\n\n**Размер файла:** 58 bytes\n**Расположение:** C:\\\\Demo\\\\\\.project\n\n---\n\n### **<span style=\"color: blue; font-weight: normal\">.project_20260101-025959</span>** - 2026-01-01T02:59:59+03:00\n\n**Размер файла:** 4 bytes\n**Расположение:** local\\_history:\\.project\\_20260101\\-025959\n\n---\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \".project\",\n  \"from_revision_id\": \".project_20260101-025959\",\n  \"from_history_location\": \"local_history:.project_20260101-025959\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\.project\",\n  \"context_lines\": 3,\n  \"has_changes\": true,\n  \"current_is_dirty\": false,\n  \"diff_text\": \"diff --git a/.project b/.project\\n--- a/.project\\n+++ b/.project\\n@@ -1 +1 @@\\n-old\\n+<projectDescription><name>Demo</name></projectDescription>\\n\\\\ No newline at end of file\\n\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-changes-saved",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдены локальные изменения для **\\.project** (ревизия **<span style=\"color: blue; font-weight: normal\">.project_20260101-025959 -> current</span>**) в **Demo**\n\n**.project**\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code><span style=\"color: cyan\">@@ -1 +1 @@</span>\n <a href=\"edt-file://.project:1:1\">1</a> <span style=\"color: red\">-old</span>\n <a href=\"edt-file://.project:1:1\">1</a> <span style=\"color: green\">+&lt;projectDescription&gt;&lt;name&gt;Demo&lt;/name&gt;&lt;/projectDescription&gt;</span>\n <a href=\"edt-file://.project:2:1\">2</a>  \n <a href=\"edt-file://.project:3:1\">3</a>  \n</code></pre>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`project_name` is required.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-history-project",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"missing.bsl\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-history-file",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \"src/CommonModules/Trace/Module.bsl\",\n  \"from_revision_id\": \"current\",\n  \"from_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"context_lines\": 3,\n  \"has_changes\": false,\n  \"current_is_dirty\": false,\n  \"note\": \"The file has no local history yet, so there is nothing to compare the current content with.\",\n  \"diff_text\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-changes",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Локальные изменения для **src/CommonModules/Trace/Module\\.bsl** (ревизия **<span style=\"color: blue; font-weight: normal\">current -> current</span>**) в **Demo** не найдены.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"project_name\": \"Demo\",\n  \"file_path\": \"src/CommonModules/Trace/Module.bsl\",\n  \"from_revision_id\": \"current\",\n  \"from_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"to_revision_id\": \"current\",\n  \"to_history_location\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n  \"context_lines\": 5,\n  \"has_changes\": false,\n  \"current_is_dirty\": false,\n  \"diff_text\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-changes-current",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Локальные изменения для **src/CommonModules/Trace/Module\\.bsl** (ревизия **<span style=\"color: blue; font-weight: normal\">current -> current</span>**) в **Demo** не найдены.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`file_path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-changes-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Failed to get local changes: No local history entries available.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-changes-latest",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Failed to get local changes: Local history entry with index \"1\" was not found.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-changes-index",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Failed to get local changes: Local history entry \"missing\" was not found.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-changes-id",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: not a git repository (or any of the parent directories): .git\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-git-no-repository",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git status выполнена\n\nОшибки:\n```\nfatal: not a git repository (or any of the parent directories): .git\n```",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "zip",
+    "rows": [
+      {
+        "id": "zip-list",
+        "name": "ZipList",
+        "args": {
+          "path": "C:\\Demo\\sample.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [\n    {\n      \"path\": \"demo.txt\",\n      \"kind\": \"file\",\n      \"size\": 5,\n      \"compressed_size\": 5,\n      \"modified_at\": \"2026-01-01T00:00:00Z\"\n    }\n  ],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "zip-list",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Элементов архива получено 1"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-list-pattern",
+        "name": "ZipList",
+        "args": {
+          "path": "C:\\Demo\\sample.zip",
+          "pattern": "**/*.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [\n    {\n      \"path\": \"demo.txt\",\n      \"kind\": \"file\",\n      \"size\": 5,\n      \"compressed_size\": 5,\n      \"modified_at\": \"2026-01-01T00:00:00Z\"\n    }\n  ],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "zip-list-pattern",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Элементов архива получено 1"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-list-miss",
+        "name": "ZipList",
+        "args": {
+          "path": "C:\\Demo\\sample.zip",
+          "pattern": "*.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "zip-list-miss",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Элементов архива получено 0"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-read",
+        "name": "ZipRead",
+        "args": {
+          "entry_path": "demo.txt",
+          "path": "C:\\Demo\\sample.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entry_path\": \"demo.txt\",\n  \"content\": \"hello\",\n  \"size\": 5,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "zip-read",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "demo\\.txt прочитано <span style=\"color: green; font-weight: bold\">5</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-error-list-path",
+        "name": "ZipList",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "zip-error-list-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-error-read-blank",
+        "name": "ZipRead",
+        "args": {
+          "path": "C:\\Demo\\sample.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`entry_path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "zip-error-read-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-error-read-miss",
+        "name": "ZipRead",
+        "args": {
+          "entry_path": "missing.txt",
+          "path": "C:\\Demo\\sample.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The archive \"C:\\Demo\\sample.zip\" has no entry \"missing.txt\". Use ZipList to see the entry names.",
+          "durationMs": 3,
+          "tool_call_id": "zip-error-read-miss",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The archive \"C:\\Demo\\sample.zip\" has no entry \"missing.txt\". Use ZipList to see the entry names."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-error-list-missing",
+        "name": "ZipList",
+        "args": {
+          "path": "C:\\Demo\\missing.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+          "durationMs": 3,
+          "tool_call_id": "zip-error-list-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      },
+      {
+        "id": "zip-error-read-invalid",
+        "name": "ZipRead",
+        "args": {
+          "entry_path": "demo.txt",
+          "path": "C:\\Demo\\.project"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot read the entry \"demo.txt\" of the archive \"C:\\Demo\\.project\".",
+          "durationMs": 3,
+          "tool_call_id": "zip-error-read-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Cannot read the entry \"demo.txt\" of the archive \"C:\\Demo\\.project\"."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "zip-list",
+      "zip-list-pattern",
+      "zip-list-miss",
+      "zip-read",
+      "zip-error-list-path",
+      "zip-error-read-blank",
+      "zip-error-read-miss",
+      "zip-error-list-missing",
+      "zip-error-read-invalid"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [\n    {\n      \"path\": \"demo.txt\",\n      \"kind\": \"file\",\n      \"size\": 5,\n      \"compressed_size\": 5,\n      \"modified_at\": \"2026-01-01T00:00:00Z\"\n    }\n  ],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "zip-list",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Элементов архива получено 1",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [\n    {\n      \"path\": \"demo.txt\",\n      \"kind\": \"file\",\n      \"size\": 5,\n      \"compressed_size\": 5,\n      \"modified_at\": \"2026-01-01T00:00:00Z\"\n    }\n  ],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "zip-list-pattern",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Элементов архива получено 1",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entries\": [],\n  \"entry_count\": 1,\n  \"total_bytes\": 5,\n  \"compressed_bytes\": 5,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "zip-list-miss",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Элементов архива получено 0",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\sample.zip\",\n  \"entry_path\": \"demo.txt\",\n  \"content\": \"hello\",\n  \"size\": 5,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "zip-read",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "demo\\.txt прочитано <span style=\"color: green; font-weight: bold\">5</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "zip-error-list-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`entry_path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "zip-error-read-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The archive \"C:\\Demo\\sample.zip\" has no entry \"missing.txt\". Use ZipList to see the entry names.",
+            "durationMs": 3,
+            "tool_call_id": "zip-error-read-miss",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The archive \"C:\\Demo\\sample.zip\" has no entry \"missing.txt\". Use ZipList to see the entry names.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+            "durationMs": 3,
+            "tool_call_id": "zip-error-list-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot read the entry \"demo.txt\" of the archive \"C:\\Demo\\.project\".",
+            "durationMs": 3,
+            "tool_call_id": "zip-error-read-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Cannot read the entry \"demo.txt\" of the archive \"C:\\Demo\\.project\".",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "git",
+    "rows": [
+      {
+        "name": "JGit",
+        "id": "git-status",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-status",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "status"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-status-short",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-status-short",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "status",
+            "--short"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-ls",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-ls",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git ls-files выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "ls-files"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-grep",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-grep",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git grep выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "grep",
+            "NPL-754"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-miss",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-miss",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git grep выполнена"
+          }
+        },
+        "args": {
+          "args": [
+            "grep",
+            "NO_SUCH_ISSUE"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-grep-empty",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: missing <pattern>\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-grep-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git grep выполнена\n\nОшибки:\n```\nfatal: missing <pattern>\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "grep"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-log",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No HEAD exists and no explicit starting revision was specified\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-log",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git log выполнена\n\nОшибки:\n```\nNo HEAD exists and no explicit starting revision was specified\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "log",
+            "--oneline",
+            "--grep=NPL-754"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-inside",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"true\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-inside",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git rev-parse выполнена\n\nВывод:\n```\ntrue\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "rev-parse",
+            "--is-inside-work-tree"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-verify",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: bad revision 'HEAD'\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-verify",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git rev-parse выполнена\n\nОшибки:\n```\nfatal: bad revision 'HEAD'\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "rev-parse",
+            "--verify",
+            "HEAD"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-unknown",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"jgit: 'not-a-command' is not a jgit command. See 'jgit --help'.\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-unknown",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Ошибка: jgit: 'not\\-a\\-command' is not a jgit command\\. See 'jgit \\-\\-help'\\."
+          }
+        },
+        "args": {
+          "args": [
+            "not-a-command"
+          ],
+          "working_directory": "C:\\Demo"
+        }
+      },
+      {
+        "name": "JGit",
+        "id": "git-empty",
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"No Git command specified.\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-empty",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Ошибка: No Git command specified\\."
+          }
+        },
+        "args": {
+          "args": [],
+          "working_directory": "C:\\Demo"
+        }
+      }
+    ],
+    "confirmations": [
+      "git-empty"
+    ],
+    "executed": [
+      "git-status",
+      "git-status-short",
+      "git-ls",
+      "git-grep",
+      "git-miss",
+      "git-grep-empty",
+      "git-log",
+      "git-inside",
+      "git-verify",
+      "git-empty"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-status",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-status-short",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-ls",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git ls-files выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-grep",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git grep выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-miss",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git grep выполнена",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: missing <pattern>\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-grep-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git grep выполнена\n\nОшибки:\n```\nfatal: missing <pattern>\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No HEAD exists and no explicit starting revision was specified\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-log",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git log выполнена\n\nОшибки:\n```\nNo HEAD exists and no explicit starting revision was specified\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"true\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-inside",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git rev-parse выполнена\n\nВывод:\n```\ntrue\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: bad revision 'HEAD'\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-verify",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git rev-parse выполнена\n\nОшибки:\n```\nfatal: bad revision 'HEAD'\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "content": "Инструмент \"JGit\" не поддерживает команду \"not-a-command\": её нет среди поддерживаемых git-команд, поэтому подтверждение не запрашивалось — такой вызов всё равно завершился бы ошибкой. Используй одну из команд, перечисленных в разделе Supported Commands описания инструмента JGit. Команд \"help\", \"--help\" и \"-h\" у инструмента нет.",
+            "tool_call_id": "git-unknown",
+            "name": "JGit",
+            "status": "rejected"
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"No Git command specified.\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-empty",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Ошибка: No Git command specified\\.",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  }
+]

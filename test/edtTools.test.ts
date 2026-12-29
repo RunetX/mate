@@ -74,10 +74,10 @@ afterEach(async () => {
 });
 
 async function run(name: string, args: Record<string, unknown>) {
-  const { toolContent } = await registry.executeToolCallWithMeta({
+  const { toolContent, meta } = await registry.executeToolCallWithMeta({
     id: 'id', function: { name, arguments: JSON.stringify(args) },
   }, { workspaceRoot: host.root });
-  return edtResult(name, toolContent, 7);
+  return edtResult(name, toolContent, 7, JSON.stringify(args), 'ru', meta);
 }
 async function json(name: string, args: Record<string, unknown> = {}) {
   const result = await run(name, args);
@@ -101,6 +101,7 @@ it('keeps the EDT order and never advertises commands lacking a local implementa
   expect(names).not.toContain('read_file');
   expect(await json('GetCommandCategories')).toEqual([
     { category_id: 'mate1c', category_name: 'Кент' }, { category_id: 'editor', category_name: 'Editor' },
+    { category_id: 'uncategorized', category_name: 'Uncategorized', category_description: 'Commands without specific category' },
   ]);
   expect(await json('GetCommands', { category_id: 'private' })).toEqual([]);
   expect(await json('GetCommands', { category_id: 'mate1c' })).toMatchObject([{ command_id: 'mate1c.openChat' }]);
@@ -116,7 +117,8 @@ it('maps absolute paths, one-based lines, offsets and dirty buffers', async () =
   ] });
   const read = await run('Read', { path: file, first_line: 2, lines_number: 1 });
   expect(read.plain_content).toContain('      2:// NPL-754');
-  expect(read.content).toContain('line_endings: CRLF');
+  expect(read.plain_content).toContain('line_endings: CRLF');
+  expect(JSON.parse(read.content!)).toEqual({ charset_name: 'UTF-8', total_lines: 2, content: '      2:// NPL-754\r\n' });
   expect(read.content).not.toContain('Первая');
   expect(read.details).toMatchObject({ duration_ms: 7 });
   host.doc = file;
@@ -127,6 +129,64 @@ it('maps absolute paths, one-based lines, offsets and dirty buffers', async () =
   } });
   expect(await json('NavigationHistory')).toMatchObject({ entries: [] });
   expect(await json('Glob', { pattern: '**/*.bsl' })).toMatchObject({ items: [{ path: file }] });
+});
+
+it('preserves mixed separators in structured Read and reports their line numbers in the plain view', async () => {
+  await fs.writeFile(file, '\uFEFFa\r\nb\nc\r\nd\re');
+  const result = await run('Read', { path: file, lines_number: 3 });
+  expect(JSON.parse(result.content!)).toEqual({
+    charset_name: 'UTF-8', total_lines: 5,
+    note: 'There are more lines in the file that were not read. Increase lines_number parameter to read more content.',
+    truncate_desc: 'Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 4.',
+    content: '      1:a\r\n      2:b\n      3:c\r\n',
+  });
+  expect(result.plain_content).toContain("mixed (LF: 1 - lines 2; CRLF: 2; CR: 1 - lines 4). Edit keeps each line's own ending.");
+  expect(result.plain_content).toContain('note: no line break at the end of the file\n');
+  expect(result.plain_content).toContain('---\n      1:a\n      2:b\n      3:c\n');
+  await fs.writeFile(file, 'a'.repeat(100001) + '\n');
+  const cut = await json('Read', { path: file });
+  expect(cut.content).toBe('      1:' + 'a'.repeat(100000));
+  expect(cut.note).toBe('Line 1 has 100001 characters; only the first 100000 are shown.');
+  expect(cut.truncate_desc).not.toContain('Next unread line');
+});
+
+it('uses first hits for file-only search Markdown without leaking extra fields in JSON', async () => {
+  const result = await run('SearchText', { search_query: 'NPL-754', output_mode: 'files_with_matches' });
+  expect(JSON.parse(result.content!).results).toEqual([{ project_name: 'Demo', path: file }]);
+  expect(result.details?.response_markdown).toContain('строка 2');
+  await fs.writeFile(file, 'ab*cd\nab?cd\nabxcd\n');
+  const escaped = await json('SearchText', { search_query: 'ab\\?cd', regex: false });
+  expect(escaped.results).toMatchObject([{ line_number: 2, line_content: 'ab?cd' }]);
+});
+
+it('matches Eclipse workspace-rooted filters, explicit files and Unicode BSL words', async () => {
+  const search = { search_query: '\\b\\w+\\b', file_path_patterns: ['src/**/*.bsl'] };
+  expect((await json('SearchText', search)).total_results).toBe(0);
+  for (const args of [{ ...search, path: host.root }, { ...search, file_path_patterns: ['/Demo/src/**/*.bsl'] }]) {
+    const { results } = await json('SearchText', args);
+    expect(results[0]).toMatchObject({ line_number: 1, offset: 0, length: 6, line_content: 'Первая' });
+  }
+  const descriptor = path.join(host.root, '.project');
+  await fs.writeFile(descriptor, '<name>Demo</name>');
+  expect((await json('SearchText', { search_query: 'Demo', path: descriptor })).total_results).toBe(1);
+  expect((await json('SearchText', { search_query: 'Demo' })).total_results).toBe(0);
+  await fs.writeFile(file, 'Тест\\w\n₽\n٣\n');
+  expect((await json('SearchText', { search_query: '^[\\w]+\\\\w$' })).total_results).toBe(1);
+  expect((await json('SearchText', { search_query: '^\\d$' })).total_results).toBe(1);
+});
+
+it('orders Glob by modification time, prunes ignored trees and limits depth statistics to returned entries', async () => {
+  const other = path.join(host.root, 'Other.xml');
+  await fs.writeFile(other, 'data');
+  await fs.utimes(file, 100, 100);
+  await fs.utimes(other, 200, 200);
+  const pattern = '**/[a-z]xample.{bsl,mdo}|*.xml';
+  const all = await json('Glob', { pattern, ignore_case: true });
+  expect(all.items.map((item: { path: string }) => item.path)).toEqual([other, file]);
+  const newest = await json('Glob', { pattern, ignore_case: true, sort: 'modified', max_count: 1 });
+  expect(newest.stats).toMatchObject({ total_items: 1, max_depth_reached: 0, total_matches: 2, truncated: true });
+  expect((await json('Glob', { pattern, ignore_case: true, ignore: ['src/'] })).items).toEqual([all.items[0]]);
+  expect((await run('Glob', { pattern: '{a,b}'.repeat(22) })).status).toBe('error');
 });
 
 it('rejects traversal, private files, symlinks and mismatched projects', async () => {
@@ -273,7 +333,7 @@ it('guards ZIP writes, validates the whole selection and supports undo without o
   expect((await run('ZipExtract', { path: archive, destination })).status).toBe('error');
   await expect(fs.stat(destination)).rejects.toMatchObject({ code: 'ENOENT' });
   const copy = path.join(destination, 'src', 'Example.bsl');
-  expect(await json('ZipExtract', { path: archive, destination, pattern: '**/*.bsl' })).toMatchObject({
+  expect(await json('ZipExtract', { path: archive, destination, pattern: '**/[Ee]xample.bsl' })).toMatchObject({
     skipped: 1, files: [{ path: copy }], overwrite: false,
   });
   expect(await fs.readFile(copy)).toEqual(await fs.readFile(file));
@@ -340,4 +400,28 @@ it('matches the Java search pagination, count, literal hint and 500-character ex
     total_results: 0, hint: expect.stringContaining('"regex": true'),
   });
   expect((await run('SearchText', { ...query, first_index: 3000 })).status).toBe('error');
+});
+
+it('applies Glob ignore_case to directory and file exclusions', async () => {
+  for (const ignore of [['SRC/'], ['SRC/[e]XAMPLE.BSL']]) {
+    const args = { pattern: '*.bsl', ignore };
+    expect((await json('Glob', args)).items).toMatchObject([{ path: file }]);
+    expect((await json('Glob', { ...args, ignore_case: true })).items).toEqual([]);
+  }
+});
+
+it('searches both ends of long lines and bounds excerpts without truncating offsets or counts', async () => {
+  const padding = 'a'.repeat(1_000_001);
+  await fs.writeFile(file, 'hit' + padding + '\r\n' + padding + 'hit');
+  const args = { path: file, search_query: '^hit|hit$' };
+  expect(await json('SearchText', args)).toMatchObject({
+    total_results: 2,
+    results: [
+      { line_number: 1, line_offset: 0, line_content: 'hit' + 'a'.repeat(497) + '…' },
+      { line_number: 2, line_offset: padding.length, line_content: '…' + 'a'.repeat(497) + 'hit' },
+    ],
+  });
+  expect(await json('SearchText', { ...args, output_mode: 'count' })).toMatchObject({
+    total_results: 1, total_matches: 2, results: [{ path: file, count: 2 }],
+  });
 });

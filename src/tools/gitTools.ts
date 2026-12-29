@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolveWorkspacePath } from './pathSafety';
-import { RegisteredTool } from './registry';
+import { RegisteredTool, ToolExecutionContext } from './registry';
 import type { ProjectStateService } from '../project/service';
 
 const execFileAsync = promisify(execFile);
@@ -173,7 +173,7 @@ export function isGitArgsReadOnly(args: string[]): boolean {
   return false;
 }
 
-function truncateGitOutput(text: string): string {
+export function truncateGitOutput(text: string): string {
   const lines = text.split(/\r?\n/);
   let clipped = text;
   let truncated = false;
@@ -189,6 +189,12 @@ function truncateGitOutput(text: string): string {
     return `${clipped}\n... [вывод git усечён до лимита ${MAX_OUTPUT_LINES} строк / ${MAX_OUTPUT_CHARS} символов; уточните путь или диапазон]`;
   }
   return clipped;
+}
+
+// Trusted caller options only. Model arguments never populate the context.
+export interface GitToolContext extends ToolExecutionContext {
+  gitEnv?: NodeJS.ProcessEnv;
+  gitResult?: (code: number, stdout: string, stderr: string) => { status: 'ok' | 'error'; content: string };
 }
 
 export function createGitTools(current?: (root:string)=>ProjectStateService|undefined): RegisteredTool[] {
@@ -225,7 +231,7 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
         required: ['args'],
       },
     },
-    execute: async (rawArgs, ctx) => {
+    execute: async (rawArgs, ctx: GitToolContext) => {
       if (!ctx.workspaceRoot) {
         return { status: 'error', content: 'Рабочее пространство не открыто.' };
       }
@@ -258,7 +264,6 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
             }
           }
         }
-        // Force UTF-8 path quoting off so Cyrillic 1C filenames print legibly
         const fullArgs = ['-c', 'core.quotepath=false', ...gitArgs];
         const { stdout, stderr } = await execFileAsync('git', fullArgs, {
           cwd,
@@ -267,7 +272,9 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
           timeout: 20_000,
           signal: ctx.signal,
           windowsHide: true,
+          ...(ctx.gitEnv && { env: ctx.gitEnv }),
         });
+        if (ctx.gitResult) return ctx.gitResult(0, stdout, stderr);
 
         const combined = [stdout.trimEnd(), stderr.trimEnd()].filter(Boolean).join('\n');
         return {
@@ -285,6 +292,9 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
             status: 'error',
             content: 'Утилита git не найдена в PATH. Установите Git для работы Git-инструментов.',
           };
+        }
+        if (ctx.gitResult && typeof execErr.code === 'number' && !ctx.signal?.aborted) {
+          return ctx.gitResult(execErr.code, execErr.stdout ?? '', execErr.stderr ?? '');
         }
         const details = [execErr.stderr?.trim(), execErr.stdout?.trim()]
           .filter(Boolean)

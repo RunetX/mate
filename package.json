@@ -42,6 +42,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "report:edt": "node scripts/edt-reference/report.cjs",
     "package": "npm run build && node scripts/package.mjs",
     "package:win32-x64": "npm run build && node scripts/package.mjs win32-x64"
   },

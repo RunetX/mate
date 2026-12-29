@@ -36,6 +36,7 @@ import { resolveWorkspacePath } from '../tools/pathSafety';
 import { edtPath } from '../tools/edtWorkspace';
 import { EdtDialogs } from '../tools/edtDialog';
 import { planTools } from '../tools/edtPlan';
+import { getEdtGitDecision } from '../tools/edtGit';
 import { allowedEdtTool, edtRegistry, edtResult, edtServerTool } from '../tools/edtTools';
 import type { NavigationHistoryTracker } from '../tools/ideTools';
 import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
@@ -1459,8 +1460,15 @@ export class ChatController {
         continue;
       }
 
+      const git = this.talks && call.function.name === 'JGit'
+        ? getEdtGitDecision(call.function.arguments, getConfig().uiLanguage === 'ru') : undefined;
+      if (git && git !== 'ask') {
+        this.updateToolExecutionStatus(call.id, 'rejected', git.denial);
+        results.push({ tool_call_id: call.id, status: 'rejected', content: git.denial });
+        continue;
+      }
       const needsConfirmation =
-        mode === 'confirm' || (mode === 'changes' && !isReadOnly);
+        mode === 'confirm' || (mode === 'changes' && !isReadOnly) || git === 'ask';
 
       if (needsConfirmation && !isSelfConfirming) {
         this.updateToolExecutionStatus(call.id, 'pending_approval');
@@ -1493,11 +1501,11 @@ export class ChatController {
       this.updateToolExecutionStatus(
         call.id,
         toolContent.status,
-        toolContent.content ?? undefined,
+        (this.talks ? toolContent.plain_content ?? toolContent.content : toolContent.content) ?? undefined,
         meta,
       );
       results.push(this.talks ? edtResult(call.function.name, toolContent, Math.floor(performance.now() - started),
-        call.function.arguments, getConfig().uiLanguage) : toolContent);
+        call.function.arguments, getConfig().uiLanguage, meta) : toolContent);
     }
 
     if (this.talks) results.forEach((result, index) => {

@@ -155,12 +155,12 @@ export class SkillRunner {
           }
 
           const started = performance.now();
-          const res = await registry.executeToolCall(call, {
+          const { toolContent: res, meta } = await registry.executeToolCallWithMeta(call, {
             workspaceRoot,
             signal,
           });
           toolResults.push(talks ? edtResult(call.function.name, res, Math.floor(performance.now() - started),
-            call.function.arguments, cfg.uiLanguage) : res);
+            call.function.arguments, cfg.uiLanguage, meta) : res);
         }
 
         pendingToolCalls = await consumeOnce({

@@ -1,0 +1,122 @@
+{
+  "calls": [
+    {
+      "messageId": "a1",
+      "id": "server",
+      "function": {
+        "name": "GrepResources",
+        "arguments": "{\"scope\":\"memory\",\"search_query\":\"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "a1",
+      "id": "local",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    }
+  ],
+  "local": [
+    {
+      "id": "local"
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "content": null,
+            "tool_call_id": "server",
+            "name": "GrepResources",
+            "status": "accepted",
+            "details": {
+              "auto_call": true
+            }
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "local",
+            "name": "GetProjects",
+            "status": "ok",
+            "content": "[]"
+          }
+        ]
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "step": 2,
+      "uuid": "a2",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  ],
+  "confirmations": []
+}

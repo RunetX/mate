@@ -131,8 +131,10 @@ async function analyzeProfile(file: string, root: string, args: Args, signal?: A
 }
 
 export async function profiling(args: Args, ctx: ToolExecutionContext) {
+  if (args.result_type === 'name' && (typeof args.result_name !== 'string' || !args.result_name.trim())) {
+    throw Error("result_name is required when result_type='name'.");
+  }
   if (!['all', 'last', 'name'].includes(String(args.result_type)) ||
-      (args.result_type === 'name' && typeof args.result_name !== 'string') ||
       (args.scope ? args.sort || args.top || !(Number(args.min_percentile) >= 0 && Number(args.min_percentile) <= 100)
         : args.min_percentile !== undefined || !['count', 'own', 'total'].includes(String(args.sort ?? 'own'))) ||
       !Number.isInteger(args.top ?? 10) || Number(args.top ?? 10) < 1 || Number(args.top ?? 10) > 1000) {
@@ -150,6 +152,7 @@ export async function profiling(args: Args, ctx: ToolExecutionContext) {
     results.push(await analyzeProfile(file, root!, args, ctx.signal));
     if (args.result_type !== 'all') break;
   }
+  if (!results.length) throw Error('No profiling results available.');
   return { results, total_results: results.length };
 }
 

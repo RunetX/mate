@@ -29,9 +29,13 @@ export function computeUnifiedLineDiff(
   oldText: string,
   newText: string,
   contextLines = 3,
+  edtFilePath?: string,
 ): { hasChanges: boolean; diffText: string; changedNewLines: number[] } {
-  const a = oldText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
-  const b = newText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
+  const lines = (text: string) => edtFilePath
+    ? text.replace(/\r\n?/g, '\n').match(/[^\n]+\n?|\n/g) ?? []
+    : text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
+  const a = lines(oldText);
+  const b = lines(newText);
 
   // Trim common prefix and suffix first (fast path for large BSL modules)
   let prefix = 0;
@@ -147,10 +151,25 @@ export function computeUnifiedLineDiff(
   }
 
   const outLines: string[] = [];
+  if (edtFilePath) {
+    const file = edtFilePath.replace(/\\/g, '/');
+    outLines.push(`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`);
+  }
   for (const hunk of hunks) {
     const slice = ops.slice(hunk.start, hunk.end + 1);
     const firstOld = slice.find((o) => o.oldLine !== undefined)?.oldLine ?? 1;
     const firstNew = slice.find((o) => o.newLine !== undefined)?.newLine ?? 1;
+    if (edtFilePath) {
+      const range = (start: number, count: number) => count === 1 ? String(start) : `${count ? start : start - 1},${count}`;
+      const before = range(firstOld, slice.filter(op => op.type !== 'add').length);
+      const after = range(firstNew, slice.filter(op => op.type !== 'del').length);
+      outLines.push(`@@ -${before} +${after} @@`);
+      for (const op of slice) {
+        outLines.push(({ eq: ' ', add: '+', del: '-' })[op.type] + op.text.replace(/\n$/, ''));
+        if (!op.text.endsWith('\n')) outLines.push('\\ No newline at end of file');
+      }
+      continue;
+    }
     outLines.push(`@@ -${firstOld} +${firstNew} @@`);
     for (const op of slice) {
       if (op.type === 'eq') {
@@ -165,7 +184,7 @@ export function computeUnifiedLineDiff(
 
   return {
     hasChanges: true,
-    diffText: outLines.join('\n'),
+    diffText: outLines.join('\n') + (edtFilePath ? '\n' : ''),
     changedNewLines,
   };
 }
@@ -228,10 +247,14 @@ export class LocalHistoryStore {
   }
 }
 
+export interface LocalHistoryTool extends RegisteredTool {
+  readonly history: LocalHistoryStore;
+}
+
 export function createLocalHistoryTools(
   store: LocalHistoryStore,
   readLiveContent?: (fullPath: string) => Promise<string>,
-): RegisteredTool[] {
+): LocalHistoryTool[] {
   const getCurrent = async (fullPath: string): Promise<string> => {
     if (readLiveContent) {
       return readLiveContent(fullPath);
@@ -239,7 +262,8 @@ export function createLocalHistoryTools(
     return fs.readFile(fullPath, 'utf8');
   };
 
-  const localHistoryTool: RegisteredTool = {
+  const localHistoryTool: LocalHistoryTool = {
+    history: store,
     readOnly: true,
     definition: {
       name: 'local_history',
@@ -280,7 +304,8 @@ export function createLocalHistoryTools(
     },
   };
 
-  const localChangesTool: RegisteredTool = {
+  const localChangesTool: LocalHistoryTool = {
+    history: store,
     readOnly: true,
     definition: {
       name: 'local_changes',

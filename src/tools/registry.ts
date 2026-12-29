@@ -10,6 +10,8 @@ export interface ToolExecutionContext {
 }
 
 export interface ToolExecutionMeta {
+  /** First hit per file for EDT's files_with_matches / count Markdown, omitted from the JSON data. */
+  searchLines?: number[];
   filePath?: string;
   startLine?: number;
   endLine?: number;
@@ -37,6 +39,7 @@ export interface RegisteredTool {
   ) => Promise<{
     status: 'ok' | 'rejected' | 'error';
     content: string;
+    plain_content?: string;
     meta?: ToolExecutionMeta;
   }>;
 }
@@ -221,6 +224,7 @@ export class ToolRegistry {
           tool_call_id: call.id,
           status: result.status,
           content: result.content,
+          ...(result.plain_content !== undefined && { plain_content: result.plain_content }),
         },
         meta: result.meta,
       };

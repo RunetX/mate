@@ -1,4 +1,6 @@
 import * as path from 'node:path';
+import type { ToolExecutionMeta } from './registry';
+import { edtGitResult } from './edtGit';
 import type { ToolContent, UiLanguage } from '../api/types';
 
 function count(value: string | number) {
@@ -17,7 +19,7 @@ function link(file: string, ...coords: number[]) {
 
 function searchSummary(data: { total_results: number; truncate_desc?: string; results: {
   project_name: string; path: string; line_number?: number; count?: number;
-}[] }, args: Record<string, unknown>, ru: boolean) {
+}[] }, args: Record<string, unknown>, ru: boolean, lines?: number[]) {
   const n = data.results.length;
   const total = data.total_results > Number(args.max_count ?? 100) || args.first_index ? data.total_results + (data.truncate_desc ? '+' : '') + '/' + n : n;
   let md = (ru ? 'Найдено совпадений ' : 'Matches found ') + count(total) +
@@ -28,8 +30,8 @@ function searchSummary(data: { total_results: number; truncate_desc?: string; re
   if (n) {
     md += (ru ? '\n\n**Результаты поиска**\n\n' : '\n\n**Search Results**\n\n') +
       '**' + escape(data.results[0].project_name) + '** (' + n + (ru ? ' совпадений)\n\n' : ' matches)\n\n');
-    for (const item of data.results) {
-      const line = item.line_number ?? 0;
+    for (const [i, item] of data.results.entries()) {
+      const line = item.line_number ?? lines?.[i] ?? 0;
       md += '- **' + link(item.path, line, 0) + '** - ' + (ru ? 'строка ' : 'Line ') + line +
         (item.count === undefined ? '' : ' (' + item.count + ')') + '\n';
     }
@@ -38,7 +40,60 @@ function searchSummary(data: { total_results: number; truncate_desc?: string; re
   return md;
 }
 
-export function edtResult(name: string, result: ToolContent, durationMs: number, raw = '{}', language: UiLanguage = 'ru'): ToolContent {
+const html = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const revision = (...ids: string[]) => '<span style="color: blue; font-weight: normal">' + ids.map(html).join(' -> ') + '</span>';
+
+interface HistoryEntry {
+  revision_id: string; formatted_time: string; file_size: number; location: string; is_current: boolean;
+}
+
+function historySummary(content: string, raw: string, ru: boolean) {
+  const args = JSON.parse(raw);
+  const entries: HistoryEntry[] = JSON.parse(content).entries;
+  const title = (ru ? 'Найдено ' : 'Found ') + count(entries.length) + (ru ? ' записей истории для ' : ' history entries for ') +
+    escape(args.file_path) + (ru ? ' в ' : ' in ') + escape(args.project_name);
+  if (!entries.length) return title + (ru ? '\n\nИстория для этого файла не найдена.' : '\n\nNo local history found for this file.');
+  return title + (ru ? '\n\n**Просмотр истории**\n\n' : '\n\n**View History**\n\n') +
+    entries.map(entry => '### **' + revision(entry.revision_id) + '**' +
+      (entry.is_current ? (ru ? ' (текущий)' : ' (current)') : '') + ' - ' + entry.formatted_time +
+      (ru ? '\n\n**Размер файла:** ' : '\n\n**File Size:** ') + entry.file_size + ' bytes' +
+      (ru ? '\n**Расположение:** ' : '\n**Location:** ') + escape(entry.location) + '\n\n---\n\n').join('');
+}
+
+function changesSummary(content: string, ru: boolean) {
+  const data = JSON.parse(content);
+  const change = revision(data.from_revision_id, data.to_revision_id);
+  const title = (ru ? (data.has_changes ? 'Найдены локальные изменения для ' : 'Локальные изменения для ')
+    : (data.has_changes ? 'Local changes found for ' : 'No local changes found for ')) +
+    '**' + escape(data.file_path) + '** (' + (ru ? 'ревизия' : 'revision') + ' **' + change + '**) ' +
+    (ru ? 'в' : 'in') + ' **' + escape(data.project_name) + '**';
+  if (!data.has_changes) return title + (ru ? ' не найдены.' : '.');
+  const lines: string[] = data.diff_text.split('\n');
+  const hunks: string[] = [];
+  let line = 0, oldLine = 0;
+  for (const text of lines) {
+    const header = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(text);
+    if (header) {
+      oldLine = Number(header[1]);
+      line = Number(header[2]);
+      hunks.push('<span style="color: cyan">' + html(text) + '</span>');
+    } else if (hunks.length) {
+      const deleted = text.startsWith('-'), added = text.startsWith('+');
+      const number = deleted ? oldLine : line;
+      const markup = added || deleted ? '<span style="color: ' + (added ? 'green' : 'red') + '">' + html(text) + '</span>'
+        : text.startsWith(' ') ? html(text) : ' ';
+      hunks.push(' <a href="edt-file://' + html(data.file_path) + ':' + number + ':1">' + number + '</a> ' + markup);
+      if (!added) oldLine++;
+      if (!deleted) line++;
+    }
+  }
+  return title + '\n\n**' + html(data.file_path) + '**\n\n' +
+    '<pre style="background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;"><code>' +
+    hunks.join('\n') + '\n</code></pre>';
+}
+
+export function edtResult(name: string, result: ToolContent, durationMs: number, raw = '{}', language: UiLanguage = 'ru',
+  meta?: ToolExecutionMeta): ToolContent {
   if (name === 'NoCall' && result.status === 'ok') {
     return { tool_call_id: result.tool_call_id, name, status: 'accepted', content: null, details: { auto_call: true } };
   }
@@ -46,11 +101,23 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
     return { ...result, name };
   }
   const ru = language === 'ru';
+  if (name === 'JGit') return edtGitResult(result, raw, durationMs, ru);
   const details: Record<string, unknown> = { auto_call: !['Write', 'Edit', 'Delete', 'Svg'].includes(name), duration_ms: durationMs };
   if (['GetProjects', 'GetVisualContext', 'Skills', 'DeleteMarkers', 'GetCommands', 'ZipCreate'].includes(name)) details.hide_after = true;
   if (name === 'GetCallHierarchy') details.hide_after = false;
   let content = result.content;
-  let plain: string | undefined;
+  let plain = result.plain_content;
+  if (result.status === 'error' && ['Read', 'Glob', 'NavigationHistory', 'SearchText', 'ZipList', 'ZipRead',
+    'GetMarkers', 'GetProfilingHistory', 'LocalHistory', 'LocalChanges'].includes(name)) {
+    if ((['ZipList', 'ZipRead'].includes(name) && /^(?:The (?:file|archive|entry) |Cannot read )/.test(content ?? '')) ||
+        (name === 'Read' && content?.startsWith('The file "')) || (name === 'Glob' &&
+        (content?.startsWith('Unknown sort "') || content === 'The "path" parameter is required and must be a valid directory path.'))) {
+      details.response_markdown = content;
+    } else {
+      details.hide_after = true;
+      details.response_markdown = ru ? 'Попробуем другой способ ...' : "Let's try another way ...";
+    }
+  }
   if (result.status === 'ok' && content) {
     if (name === 'SearchText' || name === 'Glob') {
       const data = JSON.parse(content);
@@ -58,7 +125,7 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       if (name === 'SearchText') {
         data.duration_ms = durationMs;
         details.hide_after = !data.results.length;
-        details.response_markdown = searchSummary(data, args, ru);
+        details.response_markdown = searchSummary(data, args, ru, meta?.searchLines);
       } else {
         data.stats.duration_ms = durationMs;
         details.hide_after = !data.stats.total_items;
@@ -76,6 +143,10 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       details.response_markdown = (ru ? 'Загружено проектов ' : 'Projects loaded ') + count(projects.length) +
         (ru ? '\n\n**Проекты**\n\n' : '\n\n**Projects**\n\n') +
         projects.map(p => '- [x] **' + escape(p.name) + '**' + (p.comment?.trim() ? ' - ' + escape(p.comment.trim()) : '') + '\n').join('');
+    } else if (name === 'GetCommands' || name === 'GetCommandCategories') {
+      const label = name === 'GetCommands' ? (ru ? 'Загружено команд ' : 'Commands loaded ')
+        : (ru ? 'Загружено категорий команд ' : 'Command categories loaded ');
+      details.response_markdown = label + count(JSON.parse(content).length);
     } else if (name === 'GetVisualContext') {
       details.response_markdown = '🚀 GetVisualContext';
     } else if (name === 'NavigationHistory') {
@@ -86,19 +157,34 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
           entries.map(e => '- ' + escape(e.text) + ' ' + link(e.path) + '\n').join('') :
           ru ? '\n\nИстория навигации не найдена.' : '\n\nNo navigation history found.');
     } else if (name === 'Read') {
-      const header = /^path: (.+)\ncharset: .+\nline_endings: .+\nlines: (?:(\d+)-(\d+)|none) of (\d+)\n/.exec(content);
+      const text = plain ?? content;
+      const header = /^path: (.+)\ncharset: .+\nline_endings: .+\nlines: (?:(\d+)-(\d+)|none) of (\d+)\n/.exec(text);
       if (header) {
-        const start = Number(header[2] ?? 1), end = Number(header[3] ?? 0);
-        const last = content.split('\n').at(-2) ?? '';
+        const requested = JSON.parse(raw.trim() || '{}').first_line;
+        const start = header[2] ? Number(header[2]) : Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
+        const end = Number(header[3] ?? start - 1);
+        const last = text.split('\n').at(-2) ?? '';
         details.hide_after = header[4] === '0';
-        details.response_markdown = link(header[1], start - 1, 0, end, end ? Math.max(0, last.length - 8) : 0) +
+        details.response_markdown = link(header[1], start - 1, 0, end, header[3] ? Math.max(0, last.length - 8) : 0) +
           (ru ? ' прочитано ' : ' read ') + count((end - start + 1) + '/' + header[4]);
       }
-    } else if (name === 'GetMarkers') details.hide_after = !JSON.parse(content).markers.length;
+    } else if (name === 'GetMarkers') {
+      const { markers, total_markers } = JSON.parse(content);
+      details.hide_after = !markers.length;
+      details.response_markdown = (ru ? 'Загружено маркеров ' : 'Markers loaded ') + count(markers.length + '/' + total_markers);
+    } else if (name === 'LocalHistory') details.response_markdown = historySummary(content, raw, ru);
+    else if (name === 'LocalChanges') details.response_markdown = changesSummary(content, ru);
     else if (name === 'ZipExtract') details.hide_after = !JSON.parse(content).files.length;
-    else if (name === 'ZipList') details.hide_after = !JSON.parse(content).entries.length;
+    else if (name === 'ZipList') {
+      const n = JSON.parse(content).entries.length;
+      details.hide_after = !n;
+      details.response_markdown = (ru ? 'Элементов архива получено ' : 'Archive entries listed ') + n;
+    } else if (name === 'ZipRead') {
+      const entry = JSON.parse(content);
+      details.response_markdown = escape(entry.entry_path) + (ru ? ' прочитано ' : ' read ') + count(entry.content.length);
+    }
   }
   return { ...result, role: 'tool', content, durationMs, details,
     ...(plain && { plain_content: plain }),
-    ...((name === 'Read' || name === 'ReadPlanFile') && result.status === 'ok' && content && { plain_content: content }) };
+    ...(!plain && (name === 'Read' || name === 'ReadPlanFile') && result.status === 'ok' && content && { plain_content: content }) };
 }
