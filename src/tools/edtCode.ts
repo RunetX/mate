@@ -1,4 +1,5 @@
 import variant from '@jitl/quickjs-singlefile-cjs-release-sync';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 import { transform } from 'sucrase';
 import type { RegisteredTool, ToolRegistry } from './registry';
@@ -7,7 +8,8 @@ import type { RegisteredTool, ToolRegistry } from './registry';
 // a Node object, a native callback, a file handle or the host's module loader.
 const guest = `
   const tools = Object.create(null), pending = new Map(), queue = [], logs = [];
-  let id = 0, done = false, result, failure;
+  const completed = [];
+  let id = 0, dispatched = 0, done = false, result, failure;
   const log = level => (...args) => {
     const text = args.map(a => {
       if (typeof a === 'string') return a;
@@ -18,29 +20,40 @@ const guest = `
   const console = {log:log('log'), info:log('log'), debug:log('log'), warn:log('warn'), error:log('error')};
   const listTools = () => Object.freeze(Object.keys(catalog));
   const describeTool = name => Object.hasOwn(catalog,name) ? JSON.parse(JSON.stringify(catalog[name])) : null;
-  const callTool = (name, args = {}, raw = false) => new Promise((resolve, reject) => {
-    ++id;
-    if (!Object.hasOwn(catalog,name)) return reject(Object.assign(
-      Error('Tool "' + name + '" is not available in code mode'), {kind:'unknown_tool',call:id}));
-    if (id > 20) return reject(Object.assign(Error('Code mode allows at most 20 tool calls per snippet'),
-      {kind:'limit_tool_calls',call:id}));
-    pending.set(id, {resolve,reject,raw});
-    queue.push({id,name,args});
-  });
+  function callTool(name, args = {}, raw = false) {
+    const call = ++id;
+    const stack = String(new Error().stack || '').split('\\n')
+      .filter(line => line.includes('code-mode.js:')).slice(0,2)
+      .map(line => line.trim().replace(/code-mode\\.js:(\\d+):/g, (_, n) => 'snippet:' + Math.max(1,n-4) + ':'))
+      .join('\\n');
+    let encoded;
+    try { encoded = JSON.stringify(args) }
+    catch (e) { throw Error('Arguments are not JSON-serializable: ' + e); }
+    return new Promise((resolve, reject) => {
+      const fail = (message, kind) => reject(Object.assign(Error(message), {
+        __sandboxKind:kind, __sandboxCall:call, __sandboxTool:name, __sandboxArgs:encoded, __sandboxStack:stack
+      }));
+      if (!Object.hasOwn(catalog,name)) return fail('Tool "' + name + '" is not available in code mode', 'unknown_tool');
+      if (dispatched >= 20) return fail('Code mode allows at most 20 tool calls per snippet', 'limit_tool_calls');
+      ++dispatched;
+      pending.set(call, {resolve,fail,raw,name});
+      queue.push({id:call,name,args:JSON.parse(encoded || '{}')});
+    });
+  }
   for (const name of listTools()) {
     tools[name] = args => callTool(name,args);
     tools[name].raw = args => callTool(name,args,true);
   }
   callTool.raw = (name,args) => callTool(name,args,true);
-  tools.safe = async (tool,args) => {
-    try { return {ok:true,tool,data:await callTool(tool,args)} }
-    catch(e) { return {ok:false,tool,call:e.call,kind:e.kind || 'tool_error',message:String(e.message)} }
-  };
+  tools.safe = (tool,args) => callTool(tool,args).then(
+    data => ({ok:true,tool,data}),
+    e => ({ok:false,tool,call:e.__sandboxCall,kind:e.__sandboxKind || 'tool_error',message:String(e.message)}));
   Object.freeze(tools);
   function answer(id,ok,text,kind) {
     const p=pending.get(id);
     pending.delete(id);
-    if(!ok) return p.reject(Object.assign(Error(text),{kind,call:id}));
+    if(!ok) return p.fail(text, kind);
+    completed.push('#' + id + ' ' + p.name + ' ok');
     let data=text;
     if(!p.raw) try { data=JSON.parse(text) } catch {}
     p.resolve(data);
@@ -49,10 +62,17 @@ const guest = `
     return JSON.stringify({done, result, failure, logs, requests:queue.splice(0)});
   }
   function describeError(e) {
-    const reason=String(e?.message ?? e);
+    const reason=String(e?.message || e);
     const stack=String(e?.stack ?? '').trim();
-    const message='Snippet failed: '+reason+(stack && !stack.includes(reason) ? '\\n'+stack : '');
-    return {kind:e?.kind || 'exception',message};
+    const kind = e?.__sandboxKind || 'exception';
+    let message;
+    if (e?.__sandboxCall) {
+      message='Snippet failed at call #' + e.__sandboxCall + ': tools[' + JSON.stringify(e.__sandboxTool) + ']' +
+        (e.__sandboxStack ? '\\n'+e.__sandboxStack : '') + '\\nargs: ' + (e.__sandboxArgs || '{}') +
+        '\\nkind: ' + kind + '\\nmessage: ' + reason;
+    } else message='Snippet failed: '+reason+(stack && !stack.includes(reason) ? '\\n'+stack : '');
+    if (completed.length) message += '\\nCompleted calls before failure: ' + completed.join(', ');
+    return {kind,message};
   }
 `;
 
@@ -146,9 +166,21 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean,
     vm.runtime.setMaxStackSize(512 * 1024);
     const audit: object[] = [];
     const started = Date.now();
-    let cpuEnd = 0, calls = 0;
+    let cpuEnd = 0, calls = 0, overshoot = 0;
+    let lines: Line[] = [];
     const interrupted = () => signal.aborted || Date.now() >= end || Date.now() >= cpuEnd;
-    vm.runtime.setInterruptHandler(interrupted);
+    const timedOut = (cpuLimit = false) => {
+      // A single CPU-bound evaluation can hit Kent's independent guard earlier.
+      const message = cpuLimit ? 'Code: CPU time limit exceeded (1000 ms)'
+        : 'Code snippet exceeded ' + timeout + ' ms' + (overshoot ? ' (interrupt overshoot ' + overshoot + ' ms)' : '');
+      const result = receipt(language, timeout, Date.now() - started, audit, lines, null, { kind: 'timeout', message });
+      return { ...result, meta: { ...result.meta, codeTimedOut: true } };
+    };
+    vm.runtime.setInterruptHandler(() => {
+      if (!interrupted()) return false;
+      overshoot = Math.max(0, Date.now() - end);
+      return true;
+    });
     const evaluate = (script: string, read = false, file = 'bootstrap.js') => {
       const out = vm.evalCode(script, file, { type: 'global' });
       if (out.error) {
@@ -182,9 +214,15 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean,
           throw Error(interrupted() ? 'Code timeout' : 'Code: ошибка выполнения.');
         }
         const snapshot = JSON.parse(evaluate('snapshot()', true));
-        if (snapshot.done) return receipt(language, timeout, Date.now() - started, audit, snapshot.logs,
+        lines = snapshot.logs;
+        if (snapshot.done) return receipt(language, timeout, Date.now() - started, audit, lines,
           snapshot.result, snapshot.failure);
-        if (!Array.isArray(snapshot.requests) || (!snapshot.requests.length && !jobs.value)) throw Error('Code: unresolved promise.');
+        if (!Array.isArray(snapshot.requests)) throw Error('Invalid Code tool requests.');
+        if (!snapshot.requests.length && !jobs.value) {
+          // No outstanding bridge call or pending QuickJS job can resolve this promise.
+          await sleep(Math.max(0, end - Date.now()), undefined, { signal: ctx.signal });
+          return timedOut();
+        }
         for (const req of snapshot.requests) {
           if (++calls > 20) throw Error('Code: tool call limit.');
           if (!Number.isSafeInteger(req.id) || typeof req.name !== 'string' || !req.args ||
@@ -195,8 +233,9 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean,
           const value = approved
             ? await registry.executeToolCall({ id: 'nested-' + calls, function: {
               name: req.name, arguments: JSON.stringify(req.args),
-            } }, { workspaceRoot: ctx.workspaceRoot, signal })
-            : { status: 'permission_required', content: 'permission_required' };
+            } }, { workspaceRoot: ctx.workspaceRoot, signal }, 20_000)
+            : { status: 'permission_required', content: 'Tool "' + req.name +
+              '" requires confirmation in the current mode; code mode cannot show a prompt. Call it directly instead.' };
           signal.throwIfAborted();
           let content = value.content ?? '';
           if (content.length > 1024 * 1024) throw Error('Code: oversized tool result.');
@@ -212,10 +251,15 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean,
             duration_ms: Date.now() - start, args_preview: preview.length > 500 ? preview.slice(0, 500) + '…' : preview,
             result_chars: ok ? content.length : 0, truncated, ...(!ok && { error: content }) });
           if (truncated) content = content.slice(0, 262144) + '\n…[result truncated]';
-          const params = [req.id, ok, content, approved ? 'tool_error' : 'permission_required'];
+          const kind = !approved ? 'permission_required' : value.status === 'rejected' ? 'permission_denied' : 'tool_error';
+          const params = [req.id, ok, content, kind];
           evaluate('answer(...' + JSON.stringify(params) + ');void 0;');
         }
       }
+    } catch (error) {
+      ctx.signal?.throwIfAborted();
+      if (interrupted()) return timedOut(Date.now() < end && !signal.aborted);
+      throw error;
     } finally { vm.dispose(); }
   };
 }

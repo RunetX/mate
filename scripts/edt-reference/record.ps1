@@ -6,6 +6,7 @@ param(
     [string]$Plugins = 'C:/Program Files/1C/1CE/components/1c-edt-2026.2.2+21-x86_64/plugins',
     [string]$ProfilePlugins = "$env:USERPROFILE/.eclipse/org.eclipse.platform_4.38.0_*/plugins",
     [switch]$Replay,
+    [switch]$HandlersOnly,
     [switch]$WriteReplay,
     [switch]$WriteSkills,
     [switch]$WriteFixtures
@@ -30,16 +31,18 @@ $guava = Get-Item -LiteralPath "$Plugins/com.google.guava_33.5.0.jre.jar"
 $cp = (@($guava.FullName) + $ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
 & $Java -cp $cp "$PSScriptRoot/EdtBridge.java" "$work/bridge.json"
 if ($LASTEXITCODE -ne 0) { throw 'EDT Java probe failed.' }
-if ($Replay -or $WriteReplay) {
+if ($Replay -or $WriteReplay -or $HandlersOnly) {
     $savedJava = $env:EDT_JAVA
     $savedCp = $env:EDT_CP
     $env:EDT_JAVA = $Java
     $env:EDT_CP = $cp
     $arguments = @()
     if ($WriteReplay) { $arguments += '--write' }
+    if ($HandlersOnly) { $arguments += '--handlers-only' }
     try {
         & node --experimental-vm-modules "$PSScriptRoot/replay.cjs" $Bundles @arguments
         if ($LASTEXITCODE -ne 0) { throw 'EDT replay failed.' }
+        if ($HandlersOnly) { return }
         & node --experimental-vm-modules "$PSScriptRoot/subagents.cjs" $Bundles @arguments
         if ($LASTEXITCODE -ne 0) { throw 'EDT subagent replay failed.' }
     } finally {

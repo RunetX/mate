@@ -2,6 +2,7 @@
 // untrusted field names. UUID labels have different offsets in each recorder.
 'use strict';
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const { isDeepStrictEqual, parseArgs } = require('node:util');
 const catalog = require('../../test/fixtures/edt-chat/original-names.json');
 const known = new Set([...catalog,
@@ -44,6 +45,23 @@ const message = q => endpoint(q) === chat + ':chat/messages';
 const user = q => message(q) && q.body?.role === 'user';
 const success = r => r?.status >= 200 && r.status < 300;
 const only = (object, include) => Object.fromEntries(Object.entries(object).filter(([k]) => include(k)));
+
+// A diagnostic in addition to (never instead of) the per-tool and full
+// catalog hashes. Redacted values cannot prove equivalence of a definition.
+function zipExclusionsOnly(x, y) {
+  function normalized(q) {
+    const tools = q.body?.content?.tools;
+    const tool = Array.isArray(tools) && tools.find(t => t.name === 'ZipCreate');
+    if (typeof tool?.description !== 'string') return;
+    const proof = q.toolsProof.items.find(t => t.name === tool.name);
+    if (proof?.sha256 !== createHash('sha256').update(JSON.stringify(tool)).digest('hex')) return;
+    const description = tool.description.replace(/(version-control and build directories \()([^)]+)\)/,
+      (_, prefix, list) => prefix + list.split(', ').sort().join(', ') + ')');
+    return JSON.stringify({ ...tool, description });
+  }
+  const left = normalized(x);
+  return !!left && left === normalized(y);
+}
 // Tool handlers consume parsed arguments. Preserve spelling and key order for
 // the separate comparison of model calls and the original SSE.
 function sameArguments(x, y) {
@@ -150,6 +168,16 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
         for (const [key, value] of Object.entries(q.headers))
           if (!transport.test(key) && q.wire[key] !== value) invalid('wire' + label(key));
       }
+      // Even a long poll cancelled on shutdown has already sent its headers.
+      // Check the session link before any early return for a missing response.
+      const sid = q.headers['session-id'];
+      if (sid) {
+        // CDP only sees the project ID forwarded by Java. The host capture
+        // also includes the separate workspace handshake and its own alias.
+        if (!currentSession && !workspaceSession) currentSession = sid;
+        if (sid !== currentSession) invalid('session-id');
+        else q.projectSession = sid;
+      }
       const cancelled = q.body?.action === 'pending' &&
         (at('fetch-error').some(r => r.aborted) || at('failed').some(r => r.error === 'net::ERR_ABORTED'));
       if (!response && cancelled) { stats.cancelledPolls++; continue; }
@@ -165,14 +193,6 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
         if (success(response) && !present(issued)) missing('session_id');
         if (q.body?.project_parameters) currentSession = issued;
         else workspaceSession = issued;
-      }
-      const sid = q.headers['session-id'];
-      if (sid) {
-        // CDP only sees the project ID forwarded by Java. The host capture
-        // also includes the separate workspace handshake and its own alias.
-        if (!currentSession && !workspaceSession) currentSession = sid;
-        if (sid !== currentSession) invalid('session-id');
-        else q.projectSession = sid;
       }
       if (create(q)) {
         conversation = response?.uuid ?? at('body')[0]?.uuid;
@@ -331,6 +351,8 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
       score[i][j] = Math.max(score[i + 1][j], score[i][j + 1], weight(left[i], right[j]) + score[i+1][j+1]);
 
   const definitionNames = new Set();
+  let zipOrder = 0;
+  const headerDifferences = {};
   const orderPositions = new Set();
   let matched = 0, userTurns = 0;
   const matchedResults = [];
@@ -353,6 +375,11 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
     if (x.wire && y.wire) {
       check('wire', 'wire', app(x.wire, x), app(y.wire, y));
       check('transport', 'wire', only(x.wire, k => transport.test(k)), only(y.wire, k => transport.test(k)));
+      for (const key of new Set([...Object.keys(x.wire), ...Object.keys(y.wire)])) {
+        if (!transport.test(key) || x.wire[key] === y.wire[key]) continue;
+        const name = fields.has(key) ? key : 'other';
+        headerDifferences[name] = (headerDifferences[name] ?? 0) + 1;
+      }
     }
     check('responseStatus', 'status', x.response?.status, y.response?.status);
     if (x.response && y.response)
@@ -382,6 +409,7 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
         const sha = list => list.find(t => t.name === name)?.sha256;
         if (sha(leftTools) !== sha(rightTools)) {
           definitionNames.add(toolName(name));
+          if (name === 'ZipCreate' && zipExclusionsOnly(x, y)) zipOrder++;
           check('catalogDefinitions', 'tools.' + toolName(name), sha(leftTools), sha(rightTools));
         }
       }
@@ -444,7 +472,9 @@ function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
     compared: { requests: matched, userTurns, results: matchedResults.length, matchedResults,
       unmatchedEdtResults: a.pairs.length - matchedResults.length,
       unmatchedKentResults: remaining.length },
-    catalog: { differingDefinitions: [...definitionNames].sort(), differingPositions: [...orderPositions] },
+    catalog: { differingDefinitions: [...definitionNames].sort(), differingPositions: [...orderPositions],
+      exclusionOrderOnly: zipOrder, otherDefinitionChanges: counts.catalogDefinitions - zipOrder },
+    headerDifferences,
     counts, paths, omittedPaths: Object.values(counts).reduce((sum, count) => sum + count, 0) - paths.length,
   };
 }

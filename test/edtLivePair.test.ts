@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import catalog from './fixtures/edt-chat/original-names.json';
 
@@ -151,6 +152,23 @@ describe('обезличенные записи двух работающих к
     expect(cancelled.kent).toMatchObject({ answered: 3, unfinishedPolls: 0, cancelledPolls: 1 });
   });
 
+  it('сверяет сессию отменённого pending и отличает отсутствие ответа от расхождения заголовков', () => {
+    function poll(session: string, cancel: boolean, id = session) {
+      const rows = record();
+      for (const row of rows) if (row.event === 'wire' || row.event === 'request') row.headers['Session-Id'] = session;
+      const headers = { 'Session-Id': id };
+      rows.push({ n: 9, event: 'request', path: '/chat_api/v1/subagents', method: 'POST',
+        body: { action: 'pending', wait_s: 20 }, headers }, { n: 9, event: 'wire', headers },
+        cancel ? { n: 9, event: 'fetch-error', aborted: true } : { n: 9, event: 'response', status: 200 });
+      return rows;
+    }
+    const edt = poll('<session:1>', false);
+    expect(compare(edt, poll('<session:2>', true)).counts).toMatchObject({
+      headers: 0, wire: 0, links: 0, responseStatus: 1,
+    });
+    expect(compare(edt, poll('<session:2>', true, '<session:3>')).counts.links).toBe(1);
+  });
+
   it('отделяет фоновый запрос, query и добавленные транспортом заголовки от полей прикладного запроса', () => {
     const kent = record().filter(r => r.n !== 3);
     kent.find(r => r.n === 2)!.path = base + '?limit=100';
@@ -176,6 +194,30 @@ describe('обезличенные записи двух работающих к
     expect(report.catalog.differingDefinitions).toEqual([catalog[1]]);
     delete q.toolsProof;
     expect(compare(record(), kent).complete).toBe(false);
+  });
+
+  it('подтверждает только перестановку исключений по исходному хешу, сохраняя различия каталога и транспорта', () => {
+    function withZip(list: string, changeSchema = false) {
+      const rows = record();
+      const q = user(rows);
+      const index = catalog.indexOf('ZipCreate');
+      const tool = { name: 'ZipCreate', description: 'Skip version-control and build directories (' + list + ').',
+        parameters: { type: changeSchema ? 'string' : 'object' } };
+      q.body.content.tools[index] = tool;
+      q.toolsProof.items[index].sha256 = createHash('sha256').update(JSON.stringify(tool)).digest('hex');
+      return rows;
+    }
+    const left = withZip('obj, bin'), right = withZip('bin, obj');
+    right.find(r => r.event === 'wire')!.headers[':method'] = 'GET';
+    const report = compare(left, right);
+    expect(report.counts).toMatchObject({ catalogDefinitions: 1, transport: 1 });
+    expect(report.headerDifferences).toEqual({ ':method': 1 });
+    expect(report.catalog).toMatchObject({ exclusionOrderOnly: 1, otherDefinitionChanges: 0 });
+    for (const other of [withZip('bin, dist'), withZip('bin, obj', true)]) {
+      expect(compare(left, other).catalog).toMatchObject({ exclusionOrderOnly: 0, otherDefinitionChanges: 1 });
+    }
+    user(right).toolsProof.items[catalog.indexOf('ZipCreate')].sha256 = 'e'.repeat(64);
+    expect(compare(left, right).catalog.otherDefinitionChanges).toBe(1);
   });
 
   it('не скрывает неверного родителя, подмену ID вызова и ошибки, общие для обеих сторон', () => {

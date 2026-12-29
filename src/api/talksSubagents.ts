@@ -161,14 +161,7 @@ export class TalksSubagents {
   allowChild(parent: string, child: string, owner: RunOwner) {
     if (!this.sessionId || !this.token || this.parent !== parent || this.child || this.signal.aborted || !owner.current()) return;
     this.runs ??= new TalksRuns(parent, this.sessionId, this.lease, (body, signal) =>
-      this.send(body, AbortSignal.any([signal, AbortSignal.timeout(15_000)])), (uuid, signal) => {
-      // ChatClient.hydrateMessageAttachments requests attachment metadata only.
-      const url = this.url.slice(0, -'subagents'.length) + 'attachments/' + encodeURIComponent(uuid);
-      void this.fetchImpl(url, {
-        method: 'GET', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-        headers: { Authorization: this.token, 'Session-Id': this.sessionId, 'Content-Type': 'application/json' },
-      }).then(response => response.body?.cancel()).catch(() => {});
-    }, () => this.markActivity());
+      this.send(body, AbortSignal.any([signal, AbortSignal.timeout(15_000)])), () => this.markActivity());
     this.runs.allow(child, owner);
   }
 

@@ -1,0 +1,409 @@
+[
+  {
+    "id": "refresh",
+    "responses": [
+      [
+        401,
+        "invalid_session",
+        "S:next"
+      ],
+      [
+        403,
+        "session_not_found",
+        "S:last"
+      ],
+      [
+        200
+      ]
+    ],
+    "waits": [
+      10000,
+      10000
+    ],
+    "error": null,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:last"
+        }
+      }
+    ]
+  },
+  {
+    "id": "limited",
+    "responses": [
+      [
+        403,
+        "no_session",
+        "S:next"
+      ],
+      [
+        403,
+        "user_session_conflict",
+        "S:last"
+      ],
+      [
+        401
+      ],
+      [
+        200
+      ]
+    ],
+    "waits": [
+      10000,
+      10000,
+      5000
+    ],
+    "error": null,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:next"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/folders",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:last"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:last"
+        }
+      }
+    ]
+  },
+  {
+    "id": "timeout",
+    "responses": [
+      [
+        403,
+        "invalid_session"
+      ],
+      [
+        200
+      ]
+    ],
+    "waits": [
+      10000,
+      5000
+    ],
+    "error": null,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      }
+    ]
+  },
+  {
+    "id": "denied",
+    "responses": [
+      [
+        403,
+        "access_denied"
+      ],
+      [
+        404
+      ],
+      [
+        408
+      ],
+      [
+        429
+      ],
+      [
+        503
+      ],
+      [
+        200
+      ]
+    ],
+    "waits": [
+      5000,
+      10000,
+      500,
+      1500,
+      20000
+    ],
+    "error": null,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      }
+    ]
+  },
+  {
+    "id": "failed",
+    "responses": [
+      [
+        404
+      ],
+      [
+        404
+      ],
+      [
+        404
+      ],
+      [
+        404
+      ]
+    ],
+    "waits": [
+      5000,
+      10000,
+      20000
+    ],
+    "error": 404,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      }
+    ]
+  }
+]

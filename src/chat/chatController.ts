@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import type { TalksResume } from '../api/talksView';
 import { isActiveSubagent } from '../api/talksSubagents';
+import { historyAttachments } from '../api/talksAttachments';
 import { startedChild, type ChildTurn } from '../api/talksRuns';
 import {
   extractUserMessageText,
@@ -82,6 +83,7 @@ export class ChatController {
   private conversations: ConversationSummary[] = [];
   private archivedConversations: ConversationSummary[] = [];
   private isLoadingConversations = false;
+  private historyError?: string;
   private isLoadingArchived = false;
   private archivedLoaded = false;
   private activeConversationId: string | null = null;
@@ -114,6 +116,8 @@ export class ChatController {
   private pendingApproval: ChatStateSnapshot['pendingApproval'] = null;
 
   private activeAbortController: AbortController | null = null;
+  private historyLoad?: AbortController;
+  private historyRetry?: { uuid: string; message: string; signal: AbortSignal };
   private approvalResolver: PendingApprovalResolver | null = null;
   private hasToken = false;
   private pageReady = false;
@@ -336,7 +340,9 @@ export class ChatController {
         workmateRules: this.workmateRules,
         skills: this.skills,
         supportsFeedback: this.client.native && !this.localConversation && this.activeConversationSource !== 'public_v1',
-        canRetryError: !this.isStreaming && !this.compactOperation && Boolean(this.error) && this.lastUserSubmission !== null,
+        canRetryError: !this.isStreaming && !this.compactOperation && Boolean(this.error) &&
+          (this.historyRetry ? !this.historyRetry.signal.aborted && this.historyRetry.message === this.error
+            : this.lastUserSubmission !== null && this.historyError !== this.error),
         pendingApproval: this.pendingApproval,
       },
     });
@@ -634,7 +640,7 @@ export class ChatController {
     } else if (this.pageReady) {
       this.client.openTalksView({
         filters: this.extras?.historyFilters,
-        refresh: () => { if (!this.isLoadingConversations) void this.refreshConversations(true); },
+        refresh: revalidate => { if (!this.isLoadingConversations) void this.refreshConversations(!revalidate); },
         children: (_, children) => {
           const count = children.filter(isActiveSubagent).length;
           if (count === this.activeSubagents) return;
@@ -660,8 +666,13 @@ export class ChatController {
           ? res.conversations
           : [];
       this.conversations = list;
+      if (view && this.historyError === this.error) this.error = null;
+      this.historyError = undefined;
     } catch (err) {
-      if (!stale() && !quiet) this.error = err instanceof Error ? err.message : String(err);
+      if (!stale() && !quiet) {
+        this.error = err instanceof Error ? err.message : String(err);
+        this.historyError = view ? this.error : undefined;
+      }
     } finally {
       if (!stale() && !quiet) this.isLoadingConversations = false;
     }
@@ -705,9 +716,24 @@ export class ChatController {
     this.error = null;
     const knownSource = this.resolveConversationSource(uuid);
     const page = this.client.talksView;
+    const load = page && knownSource !== 'public_v1' ? new AbortController() : undefined;
+    this.historyLoad = load;
+    if (load) this.lastUserSubmission = null;
+    const signal = load && page ? AbortSignal.any([page.signal, load.signal]) : undefined;
+    const stale = () => selection.aborted || signal?.aborted || page?.signal.aborted;
+    const failed = (err: unknown) => {
+      if (stale()) return;
+      this.error = err instanceof Error ? err.message : String(err);
+      if (signal) this.historyRetry = { uuid, message: this.error, signal };
+      this.emitState();
+    };
     try {
-      const details = await this.client.getConversation(uuid, undefined, knownSource);
-      if (selection.aborted || page?.signal.aborted) return;
+      const details = await this.client.getConversation(uuid, signal, knownSource, load ? failed : undefined);
+      if (stale()) return;
+      if (load) {
+        this.error = null;
+        this.historyRetry = undefined;
+      }
       this.resetCompact();
       this.localConversation = details.local;
       this.lastUserSubmission = null;
@@ -737,9 +763,9 @@ export class ChatController {
       this.emitState();
       if (!this.talks) await this.refreshContextTokens();
     } catch (err) {
-      if (selection.aborted) return;
-      this.error = err instanceof Error ? err.message : String(err);
-      this.emitState();
+      failed(err);
+    } finally {
+      if (this.historyLoad === load) this.historyLoad = undefined;
     }
   }
 
@@ -941,6 +967,7 @@ export class ChatController {
       return;
     }
 
+    this.cancelHistoryLoad();
     this.compactStatus = null;
     this.error = null;
     this.isStreaming = true;
@@ -1011,6 +1038,13 @@ export class ChatController {
   }
 
   public async retryLastMessage(): Promise<void> {
+    // A failed history load owns the retry button. Never resend the last
+    // user turn from the conversation that was open before navigation.
+    if (this.historyRetry) {
+      if (!this.isStreaming && !this.compactOperation && !this.historyRetry.signal.aborted &&
+        this.historyRetry.message === this.error) await this.loadConversation(this.historyRetry.uuid);
+      return;
+    }
     if (!this.lastUserSubmission || this.isStreaming) {
       return;
     }
@@ -1059,6 +1093,7 @@ export class ChatController {
     const id = this.activeConversationId;
     if (!id || this.changing || this.isStreaming || this.compactOperation) return;
 
+    this.cancelHistoryLoad();
     const local = this.localConversation;
     const talks = this.talks && !local;
     const operation = new AbortController();
@@ -1120,7 +1155,13 @@ export class ChatController {
     }
   }
 
+  private cancelHistoryLoad() {
+    this.historyLoad?.abort();
+    this.historyRetry = undefined;
+  }
+
   public cancelGeneration(): void {
+    this.cancelHistoryLoad();
     this.client.talksView?.agents.stopRuns(true);
     this.resetCompact();
     if (this.approvalResolver) {
@@ -1188,6 +1229,7 @@ export class ChatController {
       return;
     }
     if (this.isStreaming || this.changing || this.compactOperation) return;
+    this.cancelHistoryLoad();
     const selection = this.client.signal;
     const ready = await this.tokenManager.hasToken();
     if (selection?.aborted || this.isStreaming || this.changing || this.compactOperation) return;
@@ -1960,11 +2002,21 @@ export class ChatController {
         const cleanedText = rawText
           .replace(/<!-- WORKMATE_RULES -->[\s\S]*?<!-- \/WORKMATE_RULES -->\s*/g, '')
           .trim();
-        result.push({
+        const user: UiMessage = {
           id: m.uuid,
           parentUuid: m.parent_uuid,
           role: 'user',
           content: m.displayText ?? (cleanedText || rawText),
+        };
+        result.push(user);
+        // The attachment lookup must not delay opening or change the prompt.
+        if (this.talks && m.displayText === undefined) void historyAttachments(m)?.then(names => {
+          if (!this.messages.includes(user)) return;
+          const labels = names.filter(name => name && !user.content.includes('[' + name + ']'))
+            .map(name => '[' + name + ']').join(' ');
+          if (!labels) return;
+          user.content = [labels, user.content].filter(Boolean).join('\n\n');
+          this.emitState();
         });
       } else if (m.role === 'assistant') {
         const contentObj =

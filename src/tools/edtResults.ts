@@ -142,13 +142,15 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
   meta?: ToolExecutionMeta): ToolContent {
   if (planTools.has(name)) {
     if (result.status === 'error' && result.content === missingPlanPath(language)) return { ...result, name };
-    if (meta?.planFile && result.status === 'ok') {
+    if (meta?.planFile) {
       // Match the base operation rendered by the IDE before JS returns its receipt.
       name = name.slice(0, -'PlanFile'.length);
       raw = JSON.stringify({ ...JSON.parse(raw.trim() || '{}'), path: meta.planFile });
     }
   }
-  if (name === 'Code' && meta?.codeDetails) return { ...result, name, details: meta.codeDetails };
+  if (name === 'Code' && meta?.codeDetails) {
+    return { ...result, name, status: meta.codeTimedOut ? 'timeout' : result.status, details: meta.codeDetails };
+  }
   if (name === 'NoCall' && result.status === 'ok') {
     return { tool_call_id: result.tool_call_id, name, status: 'accepted', content: null, details: { auto_call: true } };
   }

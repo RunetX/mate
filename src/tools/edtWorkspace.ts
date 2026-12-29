@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { Script } from 'node:vm';
 import * as vscode from 'vscode';
 import { privateFile, safe, slash } from '../project/model';
+import { xmlFields } from '../project/xmlText';
 import { isContainer } from '../unwrapper/engine';
 import type { TalksIdentity } from '../api/talksSession';
 import type { FileModificationTracker } from './fileTracker';
@@ -15,6 +16,35 @@ const binary = /\.(?:bin|bmp|class|com|docx?|exe|gif|jar|jpe?g|odp|odt|p12|pdf|p
 
 function integer(value: unknown, fallback: number, max: number) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? Math.min(max, value) : fallback;
+}
+
+// Gson accepts integral decimal strings for Integer fields. Report invalid
+// input before running the tool, instead of silently widening a read/search.
+function javaInteger(value: unknown, fallback = 0) {
+  if (value == null) return fallback;
+  if (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) value = Number(value);
+  return typeof value === 'number' && Number.isInteger(value) && value >= -2147483648 && value <= 2147483647 ? value : NaN;
+}
+
+function javaBoolean(value: unknown, fallback: boolean) {
+  if (value == null) return fallback;
+  if (typeof value === 'string') return value.toLowerCase() === 'true';
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+// ProjectDescriptionReader resolves XML entities and ignores comments. Read
+// only the same description fields and never follow linked resources or DTDs.
+function projectDescription(text: string) {
+  const build_commands: string[] = [], natures: string[] = [];
+  let comment = '';
+  const valid = xmlFields(text, (key, value) => {
+    switch (key) {
+      case 'projectDescription/comment': comment = value; break;
+      case 'projectDescription/buildSpec/buildCommand/name': build_commands.push(value.trim()); break;
+      case 'projectDescription/natures/nature': natures.push(value.trim()); break;
+    }
+  });
+  if (valid) return { build_commands, natures, comment };
 }
 
 export async function edtPath(root: string, value: unknown, allowRoot = false) {
@@ -48,13 +78,12 @@ export function projectInfo(root: string | undefined, identity?: TalksIdentity) 
 export async function describeProject(root?: string, identity?: TalksIdentity) {
   const project = projectInfo(root, identity);
   if (!project) return [];
-  let xml = '';
+  let description;
   try {
     const file = await edtPath(project.path, '.project');
-    const stat = await fs.stat(file);
-    if (stat.isFile() && stat.size < 256 * 1024) xml = await fs.readFile(file, 'utf8');
+    const stat = await fs.lstat(file);
+    if (stat.isFile() && stat.nlink === 1 && stat.size < 256 * 1024) description = projectDescription(await fs.readFile(file, 'utf8'));
   } catch { /* a VS Code folder need not have an Eclipse project descriptor */ }
-  const values = (pattern: RegExp) => Array.from(xml.matchAll(pattern), m => m[1].trim());
   // The original tool serializes its Project fields in declaration order.
   // Eclipse's ProjectDescriptionReader defaults a missing comment to "".
   return [{
@@ -63,9 +92,7 @@ export async function describeProject(root?: string, identity?: TalksIdentity) {
     // EDT reports configuration protection (EditingSupport), independent of
     // chat permissions. A VS Code folder has no EDT configuration model.
     read_only: false, session_id: project.session_id,
-    build_commands: values(/<buildCommand>\s*<name>([^<]+)<\/name>/g),
-    natures: values(/<nature>([^<]+)<\/nature>/g),
-    comment: /<comment>([^<]*)<\/comment>/.exec(xml)?.[1] ?? '',
+    ...(description ?? { build_commands: [], natures: [], comment: '' }),
     details: project.details ?? {},
   }];
 }
@@ -73,15 +100,23 @@ export async function describeProject(root?: string, identity?: TalksIdentity) {
 export async function source(file: string) {
   if (isContainer(file) || privateFile(file)) throw new Error('Чтение двоичного контейнера запрещено.');
   const doc = documents().find(d => d.uri.scheme === 'file' && !path.relative(d.uri.fsPath, file));
+  const stat = await fs.lstat(file).catch(error => {
+    if (!doc?.isDirty || error.code !== 'ENOENT') throw error;
+  });
+  if (stat && (!stat.isFile() || stat.nlink > 1)) throw Error('Ожидается обычный файл без ссылок.');
   if (doc?.isDirty) return { text: doc.getText(), unsaved: true };
-  const stat = await fs.stat(file);
-  if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error('Ожидается текстовый файл до 8 МБ.');
+  if (!stat || stat.size > 8 * 1024 * 1024) throw new Error('Ожидается текстовый файл до 8 МБ.');
   const text = await fs.readFile(file, 'utf8');
   if (text.includes('\0')) throw new Error('Файл содержит двоичные данные.');
   return { text, unsaved: undefined };
 }
 
 export async function readEdtFile(root: string, args: Args, tracker?: FileModificationTracker) {
+  const first = javaInteger(args.first_line), lines = javaInteger(args.lines_number);
+  if (Number.isNaN(first) || Number.isNaN(lines) || (args.path != null && typeof args.path === 'object')) {
+    throw Error('Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. Use this example: {\n' +
+      '  "path": "C:/Projects/MyProject/src/Catalogs/Nomencaltura/Module.bsl",\n  "first_line": 1,\n  "lines_number": 10\n}');
+  }
   if (typeof args.path !== 'string' || !args.path.trim()) throw Error('`path` is required.');
   const file = await edtPath(root, args.path);
   const { text } = await source(file).catch(error => {
@@ -91,8 +126,8 @@ export async function readEdtFile(root: string, args: Args, tracker?: FileModifi
     throw error;
   });
   await tracker?.recordRead(file, text);
-  const start = integer(args.first_line, 1, Number.MAX_SAFE_INTEGER);
-  const count = integer(args.lines_number, 1000, 2000);
+  const start = integer(first, 1, Number.MAX_SAFE_INTEGER);
+  const count = integer(lines, 1000, 2000);
   return readView(file, text, start, count);
 }
 
@@ -209,7 +244,9 @@ function inClass(value: string, group: string) {
 export function glob(file: string, pattern: string, fold: boolean, classes = false): boolean {
   if (fold) { file = file.toLowerCase(); pattern = pattern.toLowerCase(); }
   const names = pattern.includes('/') ? file.split('/') : [path.basename(file)];
-  const parts = pattern.split('/');
+  // Java String.split("/") drops trailing empty elements. The slash
+  // still anchors the pattern to the search root in PatternMatcher.
+  const parts = pattern.replace(/\/+$/, '').split('/');
   const seen = new Set<string>();
   function match(i: number, j: number): boolean {
     if (i === parts.length) return j === names.length;
@@ -235,25 +272,36 @@ export function glob(file: string, pattern: string, fold: boolean, classes = fal
 }
 
 export async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64,
-  exclude?: (file: string) => boolean, listing = false): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
+  exclude?: (file: string) => boolean, mode?: 'glob' | 'search',
+  expired?: () => boolean): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
   const items = await fs.readdir(dir, { withFileTypes: true });
-  // GlobMcpTool includes dist, build, out and target. Readers, imports
-  // and launchers keep their existing traversal policy.
-  const skip = listing ? /^(?:\.|(?:node_modules|bin|__pycache__)$)/i : ignored;
+  // SearchText excludes build and target in addition to the Glob defaults.
+  // Private paths, dotfiles and links stay off limits in both modes.
+  const skip = mode === 'glob' ? /^(?:\.|(?:node_modules|bin|__pycache__)$)/i
+    : mode === 'search' ? /^(?:\.|(?:node_modules|bin|__pycache__|build|target)$)/i : ignored;
   items.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   for (const item of items) {
     signal?.throwIfAborted();
+    if (expired?.()) return;
     if (item.isSymbolicLink() || (skip.test(item.name) && !(item.isFile() && item.name === '.project')) || privateFile(item.name)) continue;
     const file = path.join(dir, item.name);
     if (exclude?.(file)) continue;
     if (item.isFile() || item.isDirectory()) yield { file, depth, directory: item.isDirectory() };
-    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit, exclude, listing);
+    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit, exclude, mode, expired);
   }
 }
 
 const ignoredCache = (file: string) => /^(?:obj|tmp|temp|cache)$/.test(path.basename(file));
 
 export async function edtGlob(args: Args, ctx: ToolExecutionContext) {
+  const requestedDepth = javaInteger(args.depth, -1), requestedCount = javaInteger(args.max_count);
+  const fold = javaBoolean(args.ignore_case, false);
+  if (Number.isNaN(requestedDepth) || Number.isNaN(requestedCount) || fold === undefined ||
+      [args.path, args.pattern, args.sort].some(value => value != null && typeof value === 'object') ||
+      (args.ignore != null && !Array.isArray(args.ignore))) {
+    throw Error('Cannot deserialize arguments. Use this example: {\n  "path": "C:\\\\workspace\\\\project",\n' +
+      '  "pattern": "src/**/*.bsl",\n  "depth": 3,\n  "max_count": 100\n}');
+  }
   const root = ctx.workspaceRoot;
   const inferred = args.path == null || (typeof args.path === 'string' && !args.path.trim());
   if (!root && inferred) throw Error('The "path" parameter is required and must be a valid directory path.');
@@ -266,18 +314,22 @@ export async function edtGlob(args: Args, ctx: ToolExecutionContext) {
   if (!await fs.stat(base).then(entry => entry.isDirectory(), () => false)) {
     throw Error('The directory "' + args.path + '" does not exist or is not a directory.');
   }
-  const include = patterns(args.pattern ?? '*', true);
+  const include = patterns(String(args.pattern ?? '*'), true);
   const exclude = patterns(args.ignore).map(p => p.replace(/\/+$/, '')).filter(Boolean);
-  const fold = !!args.ignore_case;
-  const skip = (file: string) => ignoredCache(file) || exclude.some(p => glob(slash(path.relative(base, file)), p, fold, true));
-  const max = integer(args.max_count, 100, 3000);
+  // GlobListing.Visitor.isIgnored calls matches(relative, pattern) without
+  // the case folding used for the inclusion pattern.
+  const skip = (file: string) => ignoredCache(file) || exclude.some(p => glob(slash(path.relative(base, file)), p, false, true));
+  const max = integer(requestedCount, 100, 3000);
   const implicit = Math.max(...include.map(p => p === '*' ? 3 : p.includes('**') || !p.includes('/') ? 64 : p.split('/').length - 1));
-  const depth = args.depth === 0 ? 0 : integer(args.depth, Math.min(implicit, 64), 64);
+  const depth = requestedDepth === 0 ? 0 : integer(requestedDepth, Math.min(implicit, 64), 64);
   type Match = { path: string; type: string; modified: number; depth: number };
   const found: Match[] = [];
   const newest = (a: Match, b: Match) => b.modified - a.modified || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   let total = 0;
-  for await (const item of walk(base, ctx.signal, 0, depth, skip, true)) {
+  let incomplete = false;
+  const deadline = Date.now() + 30_000;
+  const expired = () => incomplete ||= Date.now() >= deadline;
+  for await (const item of walk(base, ctx.signal, 0, depth, skip, 'glob', expired)) {
     const rel = slash(path.relative(base, item.file));
     if (!include.some(p => glob(rel, p, fold, true))) continue;
     if (++total > max && sort === 'none') break;
@@ -287,11 +339,13 @@ export async function edtGlob(args: Args, ctx: ToolExecutionContext) {
   }
   // Even the default first-found subset is returned sorted, with ties by path.
   const selected = found.sort(newest).slice(0, max);
-  const truncated = total > max;
-  const stopped = truncated && sort === 'none';
-  const truncate = stopped
-    ? 'Result TRUNCATED: these are the first ' + max + ' matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass "sort": "modified" for the newest matches of the whole tree and their total count.'
-    : 'Result TRUNCATED: these are the newest of ' + total + ' matches. Narrow path or pattern, or raise max_count, to see others.';
+  const truncated = total > max || incomplete;
+  const stopped = total > max && sort === 'none';
+  const truncate = incomplete
+    ? 'Result INCOMPLETE: the listing stopped after 30 s, so matches in the part not walked are missing. Narrow path, pattern or depth.'
+    : stopped
+      ? 'Result TRUNCATED: these are the first ' + max + ' matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass "sort": "modified" for the newest matches of the whole tree and their total count.'
+      : 'Result TRUNCATED: these are the newest of ' + total + ' matches. Narrow path or pattern, or raise max_count, to see others.';
   return { stats: { total_items: selected.length, max_depth_reached: Math.max(0, ...selected.map(item => item.depth)), truncated,
     ...(!stopped && { total_matches: total }) },
     items: selected.map(({ path, type, modified }) => ({ path, type, modified })), ...(truncated && { truncate_desc: truncate }),
@@ -355,14 +409,26 @@ function searchPattern(query: string) {
 
 export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?: TalksIdentity) {
   const project = projectInfo(ctx.workspaceRoot, identity);
-  const query = args.search_query;
-  if (typeof query !== 'string' || !query.trim()) throw new Error("Field 'search_query' is required and cannot be empty.");
-  const pattern = args.regex !== false ? searchPattern(query) : wildcard(query);
-  const flags = args.case_sensitive === false ? 'iu' : 'u';
+  const offset = javaInteger(args.first_index), requestedCount = javaInteger(args.max_count);
+  const regex = javaBoolean(args.regex, true), sensitive = javaBoolean(args.case_sensitive, true);
+  if (Number.isNaN(offset) || Number.isNaN(requestedCount) || regex === undefined || sensitive === undefined ||
+      [args.path, args.search_query, args.output_mode].some(value => value != null && typeof value === 'object') ||
+      (args.file_path_patterns != null && !Array.isArray(args.file_path_patterns))) {
+    throw Error('Cannot deserialize arguments. JSON format is invalid or missing required fields. Use this example: {\n' +
+      '  "search_query": "Test.*Service",\n  "path": "C:\\\\workspace\\\\projects\\\\core-api",\n' +
+      '  "file_path_patterns": ["src/**/*.bsl", "*.mdo", "**/config/Configuration.xml"],\n' +
+      '  "case_sensitive": true,\n  "regex": true,\n  "first_index": 0,\n  "max_count": 100\n}\n\n' +
+      "Required field: 'search_query' (string)\nOptional fields: 'path' (string), 'file_path_patterns' (array), " +
+      "'case_sensitive' (boolean), 'regex' (boolean), 'first_index' (integer), 'max_count' (integer), 'output_mode' (string)");
+  }
+  const query = String(args.search_query ?? '');
+  if (!query.trim()) throw new Error("Field 'search_query' is required and cannot be empty.");
+  const pattern = regex ? searchPattern(query) : wildcard(query);
+  const flags = sensitive ? 'u' : 'iu';
   new RegExp(pattern, flags);
   const filters = patterns(args.file_path_patterns);
-  const first = integer(args.first_index, 0, 3000);
-  const max = integer(args.max_count, 100, 3000);
+  const first = integer(offset, 0, 3000);
+  const max = integer(requestedCount, 100, 3000);
   if (first >= 3000) throw new Error("Parameter 'first_index' cannot be greater than or equal to 3000. Maximum pagination depth is 3000 results.");
   const budget = Math.min(first + max + 1, 3000);
   const mode = String(args.output_mode ?? '').trim().toLowerCase() || 'content';
@@ -381,7 +447,7 @@ export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?
       if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw Error('The path "' + args.path + '" does not exist.');
       throw error;
     })).isFile();
-    const entries = single ? [{ file: base, directory: false }] : walk(base, ctx.signal, 0, 64, ignoredCache);
+    const entries = single ? [{ file: base, directory: false }] : walk(base, ctx.signal, 0, 64, ignoredCache, 'search');
     for await (const { file, directory } of entries) {
       ctx.signal?.throwIfAborted();
       if (directory || binary.test(file) || file.endsWith('~') ||
@@ -413,7 +479,7 @@ export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?
     ...(matches.length >= budget ? {
       truncate_desc: 'Result TRUNCATED: use first_index and max_count to retrieve more results.',
     } : {}), ...(count && { total_matches: total }),
-    ...(args.regex === false && !matches.length && query.includes('|') && {
+    ...(!regex && !matches.length && query.includes('|') && {
       hint: 'No line contains the literal text, `|` included. To find any of the alternatives, call again with "regex": true and the same search_query.',
     }), results: matches.slice(first, Math.min(first + max, 3000)) };
   return { json, lines: lines.slice(first, first + max) };
@@ -423,11 +489,14 @@ async function visualWindow(root: string | undefined, args: Args, chatVisible: b
   // The extension host can see its own window only. Like VisualWindow,
   // omit is_active for an unfocused window and filter windows, not the editor.
   const active = vscode.window.state.focused;
-  if (!active && args.scope === 'focused_window') return [];
+  // The original handler falls back to a fresh Arguments object on any
+  // deserialization error, dropping even the other valid argument.
+  const max = javaInteger(args.max_field_length);
+  const valid = !Number.isNaN(max) && (args.scope == null || typeof args.scope !== 'object');
+  if (valid && !active && args.scope === 'focused_window') return [];
   const groups: { title: string }[] = [];
   const fields: Args[] = [];
-  const max = typeof args.max_field_length === 'string' ? Number(args.max_field_length) : args.max_field_length;
-  const limit = integer(max, 2000, 2000);
+  const limit = valid ? integer(max, 2000, 2000) : 2000;
   const tabs = (selected: string | undefined, options: string[]) => {
     // GetVisualContextMcpTool limits field values, not group titles or options.
     if (selected) groups.push({ title: selected });
@@ -481,19 +550,19 @@ export async function visualContext(root: string | undefined, args: Args, chatVi
 }
 
 export async function navigationHistory(root: string | undefined, args: Args, tracker?: NavigationHistoryTracker) {
-  const value = args.max_entries ?? 20;
-  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
-  if (typeof parsed !== 'number' || !Number.isInteger(parsed) || parsed < -2147483648 || parsed > 2147483647) {
+  const parsed = javaInteger(args.max_entries);
+  if (Number.isNaN(parsed)) {
     throw Error('Cannot deserialize arguments. Use this example: {\n  "max_entries": 20\n}');
   }
   const max = parsed > 0 ? parsed : 20;
   const project = projectInfo(root);
   const entries: Args[] = [];
-  for (const entry of tracker?.getEntries() ?? []) {
+  const history = tracker?.getEntries() ?? [];
+  for (const entry of history) {
     if (!entry.absolutePath || !project) continue;
     const file = await edtPath(project.path, entry.absolutePath).catch(() => undefined);
     if (file) entries.push({ index: entries.length, text: path.basename(file),
-      project_name: project.name, path: file, is_current: !entries.length });
+      project_name: project.name, path: file, is_current: entry === history[0] });
   }
   entries.reverse().forEach((item, index) => { item.index = index; });
   return { has_more: entries.length >= max, entries: entries.slice(-max) };

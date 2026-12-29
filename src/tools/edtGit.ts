@@ -269,9 +269,18 @@ function commandResult(cmd: string, rest: string[], code: number, stdout: string
   return reply(code, cmd === 'status' && !code ? statusText(stdout) : stdout, stderr.trimEnd());
 }
 
+const noProject = 'No working directory specified and no active project found.';
+
 export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: RegisteredTool, policy?: GitWritePolicy) {
   const root = ctx.workspaceRoot;
-  if (!root) throw Error('Нет выбранного проекта.');
+  if (!root) {
+    const cwd = input.working_directory;
+    const command = Array.isArray(input.args) ? input.args[0] : undefined;
+    if ((cwd == null || (typeof cwd === 'string' && !cwd.trim())) && command !== 'clone' && command !== 'init') {
+      throw Error(noProject);
+    }
+    throw Error('Нет выбранного проекта.');
+  }
   const cwd = input.working_directory ? await edtPath(root, input.working_directory, true) : root;
   const args = input.args;
   if (!args || Array.isArray(args) && !args.length) return reply(1, undefined, 'No Git command specified.');
@@ -336,6 +345,11 @@ export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: Regis
 export function edtGitResult(result: ToolContent, raw: string, durationMs: number, ru: boolean): ToolContent {
   const details: Record<string, unknown> = { auto_call: true, duration_ms: durationMs };
   const output: ToolContent = { ...result, role: 'tool', durationMs, details };
+  if (result.status === 'error' && result.content === noProject) {
+    details.hide_after = true;
+    details.response_markdown = ru ? 'Попробуем другой способ ...' : "Let's try another way ...";
+    return output;
+  }
   let data: GitResponse;
   try { data = JSON.parse(result.content ?? ''); } catch { return output; }
   if (!data || typeof data.exit_code !== 'number' || typeof data.std_err !== 'string') return output;

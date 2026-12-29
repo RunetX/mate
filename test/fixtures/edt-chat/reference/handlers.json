@@ -111,6 +111,33 @@
           }
         },
         "coverage": "Original McpTools.callTools, synthetic Eclipse workspace without projects"
+      },
+      {
+        "id": "file-error-git-log-empty",
+        "name": "JGit",
+        "args": {
+          "args": [
+            "log",
+            "--all",
+            "--grep",
+            "NPL-754",
+            "--oneline",
+            "-n50"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "No working directory specified and no active project found.",
+          "durationMs": 3,
+          "tool_call_id": "file-error-git-log-empty",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic Eclipse workspace without projects"
       }
     ],
     "confirmations": [],
@@ -120,7 +147,8 @@
       "ide-visual-short-empty",
       "ide-navigation-empty",
       "file-search-empty",
-      "file-error-glob-empty"
+      "file-error-glob-empty",
+      "file-error-git-log-empty"
     ],
     "post": {
       "method": "POST",
@@ -208,6 +236,19 @@
             "details": {
               "auto_call": true,
               "response_markdown": "The \"path\" parameter is required and must be a valid directory path.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "No working directory specified and no active project found.",
+            "durationMs": 3,
+            "tool_call_id": "file-error-git-log-empty",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
               "duration_ms": 3
             }
           }
@@ -316,6 +357,50 @@
         "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
       },
       {
+        "id": "ide-visual-blurred-invalid-limit",
+        "name": "GetVisualContext",
+        "args": {
+          "max_field_length": "bad",
+          "scope": "focused_window"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-blurred-invalid-limit",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-visual-invalid-scope",
+        "name": "GetVisualContext",
+        "args": {
+          "max_field_length": 1,
+          "scope": [
+            "all"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-invalid-scope",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
         "id": "ide-navigation",
         "name": "NavigationHistory",
         "args": {},
@@ -366,6 +451,45 @@
           "details": {
             "auto_call": true,
             "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>\n"
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-navigation-exact",
+        "name": "NavigationHistory",
+        "args": {
+          "max_entries": "2"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"has_more\": true,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-exact",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>\n"
+          }
+        },
+        "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
+      },
+      {
+        "id": "ide-navigation-hex-invalid",
+        "name": "NavigationHistory",
+        "args": {
+          "max_entries": "0x1"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\n  \"max_entries\": 20\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-navigation-hex-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
           }
         },
         "coverage": "McpTools + NavigationHistoryMcpTool, synthetic workbench and INavigationLocation list"
@@ -954,6 +1078,24 @@
           }
         },
         "coverage": "Original DebugMcpTool and ListBreakpointsCommand with empty IBreakpointManager"
+      },
+      {
+        "id": "ide-projects-description",
+        "name": "GetProjects",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [\n      \"test.builder\"\n    ],\n    \"natures\": [\n      \"test.nature\"\n    ],\n    \"comment\": \"  Demo & Тест <1> + модуль  \",\n    \"details\": {}\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "ide-projects-description",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo** - Demo & Тест <1> \\+ модуль\n"
+          }
+        },
+        "coverage": "McpTools + GetProjectsMcpTool + ProjectDescriptionReader, synthetic workspace, project, session and permissions"
       }
     ],
     "confirmations": [],
@@ -963,9 +1105,13 @@
       "ide-visual-focused",
       "ide-visual-blurred",
       "ide-visual-blurred-focused",
+      "ide-visual-blurred-invalid-limit",
+      "ide-visual-invalid-scope",
       "ide-navigation",
       "ide-navigation-last",
       "ide-navigation-default",
+      "ide-navigation-exact",
+      "ide-navigation-hex-invalid",
       "ide-navigation-invalid",
       "ide-categories",
       "ide-commands",
@@ -993,7 +1139,8 @@
       "ide-manual-miss",
       "ide-manual-scope",
       "ide-manual-invalid",
-      "ide-breakpoints"
+      "ide-breakpoints",
+      "ide-projects-description"
     ],
     "post": {
       "method": "POST",
@@ -1075,6 +1222,32 @@
           },
           {
             "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-blurred-invalid-limit",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-invalid-scope",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
             "content": "{\n  \"has_more\": false,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
             "durationMs": 3,
             "tool_call_id": "ide-navigation",
@@ -1106,6 +1279,31 @@
             "details": {
               "auto_call": true,
               "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"has_more\": true,\n  \"entries\": [\n    {\n      \"index\": 0,\n      \"text\": \".project\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"is_current\": false\n    },\n    {\n      \"index\": 1,\n      \"text\": \"Module.bsl\",\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"is_current\": true\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-exact",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">2</span> записей навигации\n\n**Просмотр истории навигации**\n\n- \\.project <a href=\"edt-file://C%3A/Demo/.project\" title=\"C:\\Demo\\.project\">.project</a>\n- Module\\.bsl <a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\n  \"max_entries\": 20\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-navigation-hex-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
               "duration_ms": 3
             }
           },
@@ -1471,6 +1669,19 @@
               "response_markdown": "Команда отладки listBreakpoints выполнена",
               "duration_ms": 3
             }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [\n      \"test.builder\"\n    ],\n    \"natures\": [\n      \"test.nature\"\n    ],\n    \"comment\": \"  Demo & Тест <1> + модуль  \",\n    \"details\": {}\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "ide-projects-description",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo** - Demo & Тест <1> \\+ модуль\n",
+              "duration_ms": 3
+            }
           }
         ]
       }
@@ -1519,6 +1730,50 @@
             "auto_call": true,
             "hide_after": false,
             "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-read-strings",
+        "name": "Read",
+        "args": {
+          "first_line": "2",
+          "lines_number": "1",
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"charset_name\": \"UTF-8\",\n  \"total_lines\": 3,\n  \"note\": \"There are more lines in the file that were not read. Increase lines_number parameter to read more content.\",\n  \"truncate_desc\": \"Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\",\n  \"content\": \"      2:// NPL-754 TRACE_BSL_2f19\\n\"\n}",
+          "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+          "durationMs": 3,
+          "tool_call_id": "file-read-strings",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-read-lines",
+        "name": "Read",
+        "args": {
+          "lines_number": 1.5,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. Use this example: {\n  \"path\": \"C:/Projects/MyProject/src/Catalogs/Nomencaltura/Module.bsl\",\n  \"first_line\": 1,\n  \"lines_number\": 10\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-error-read-lines",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
           }
         },
         "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
@@ -1781,6 +2036,50 @@
         "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
       },
       {
+        "id": "file-search-strings",
+        "name": "SearchText",
+        "args": {
+          "case_sensitive": "false",
+          "first_index": "1",
+          "max_count": "1",
+          "search_query": "процедур"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_results\": 2,\n  \"results\": [\n    {\n      \"project_name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"offset\": 5,\n      \"length\": 8,\n      \"line_offset\": 5,\n      \"line_length\": 8,\n      \"line_number\": 3,\n      \"line_content\": \"КонецПроцедуры\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-search-strings",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">2/1</span>\n\nЗапрос: `процедур`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:3:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>** - строка 3\n\n"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-search-count",
+        "name": "SearchText",
+        "args": {
+          "max_count": "bad",
+          "search_query": "NPL"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. JSON format is invalid or missing required fields. Use this example: {\n  \"search_query\": \"Test.*Service\",\n  \"path\": \"C:\\\\workspace\\\\projects\\\\core-api\",\n  \"file_path_patterns\": [\"src/**/*.bsl\", \"*.mdo\", \"**/config/Configuration.xml\"],\n  \"case_sensitive\": true,\n  \"regex\": true,\n  \"first_index\": 0,\n  \"max_count\": 100\n}\n\nRequired field: 'search_query' (string)\nOptional fields: 'path' (string), 'file_path_patterns' (array), 'case_sensitive' (boolean), 'regex' (boolean), 'first_index' (integer), 'max_count' (integer), 'output_mode' (string)",
+          "durationMs": 3,
+          "tool_call_id": "file-error-search-count",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
         "id": "file-search-missing",
         "name": "SearchText",
         "args": {
@@ -2024,6 +2323,114 @@
             "auto_call": true,
             "hide_after": true,
             "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> элементов по шаблону: \\*\\.bsl"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-ignore-case",
+        "name": "Glob",
+        "args": {
+          "ignore": [
+            "SRC/"
+          ],
+          "ignore_case": true,
+          "pattern": "*.BSL"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 3,\n    \"truncated\": false,\n    \"total_matches\": 1\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-ignore-case",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\.BSL"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-slash",
+        "name": "Glob",
+        "args": {
+          "pattern": "src/CommonModules/"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 1,\n    \"truncated\": false,\n    \"total_matches\": 1\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\",\n      \"type\": \"directory\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-slash",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: src/CommonModules/"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-glob-strings",
+        "name": "Glob",
+        "args": {
+          "depth": "0",
+          "ignore_case": "false",
+          "max_count": "1"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"stats\": {\n    \"total_items\": 1,\n    \"max_depth_reached\": 0,\n    \"truncated\": true\n  },\n  \"items\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\.project\",\n      \"type\": \"file\",\n      \"modified\": 1767225600000\n    }\n  ],\n  \"truncate_desc\": \"Result TRUNCATED: these are the first 1 matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass \\\"sort\\\": \\\"modified\\\" for the newest matches of the whole tree and their total count.\",\n  \"path_inferred\": \"`path` was not given; listed the root of the only open project: C:\\\\Demo\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-glob-strings",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*"
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-glob-depth",
+        "name": "Glob",
+        "args": {
+          "depth": "bad"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\n  \"path\": \"C:\\\\workspace\\\\project\",\n  \"pattern\": \"src/**/*.bsl\",\n  \"depth\": 3,\n  \"max_count\": 100\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-error-glob-depth",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
+      },
+      {
+        "id": "file-error-glob-pattern",
+        "name": "Glob",
+        "args": {
+          "pattern": [
+            "*.bsl"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\n  \"path\": \"C:\\\\workspace\\\\project\",\n  \"pattern\": \"src/**/*.bsl\",\n  \"depth\": 3,\n  \"max_count\": 100\n}",
+          "durationMs": 3,
+          "tool_call_id": "file-error-glob-pattern",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
           }
         },
         "coverage": "Original McpTools.callTools, one synthetic Eclipse project, UTF-8 documents, no prefilter or dirty editors"
@@ -2365,6 +2772,8 @@
     "executed": [
       "file-read",
       "file-read-part",
+      "file-read-strings",
+      "file-error-read-lines",
       "file-read-end",
       "file-read-project",
       "file-error-read-missing",
@@ -2377,6 +2786,8 @@
       "file-search-count",
       "file-search-files",
       "file-search-part",
+      "file-search-strings",
+      "file-error-search-count",
       "file-search-missing",
       "file-error-search-blank",
       "file-error-search-path",
@@ -2389,6 +2800,11 @@
       "file-glob-modified",
       "file-glob-first",
       "file-glob-ignore",
+      "file-glob-ignore-case",
+      "file-glob-slash",
+      "file-glob-strings",
+      "file-error-glob-depth",
+      "file-error-glob-pattern",
       "file-error-glob-sort",
       "file-error-glob-path",
       "file-history",
@@ -2444,6 +2860,33 @@
               "auto_call": true,
               "hide_after": false,
               "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+            "plain_content": "path: C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\ncharset: UTF-8\nline_endings: LF\nlines: 2-2 of 3\ntruncate_desc: Result TRUNCATED: use first_line and lines_number to retrieve more content. Next unread line: 3.\n---\n      2:// NPL-754 TRACE_BSL_2f19\n",
+            "durationMs": 3,
+            "tool_call_id": "file-read-strings",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:1:0:2:25\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a> прочитано <span style=\"color: green; font-weight: bold\">1/3</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. Use this example: {\n  \"path\": \"C:/Projects/MyProject/src/Catalogs/Nomencaltura/Module.bsl\",\n  \"first_line\": 1,\n  \"lines_number\": 10\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-error-read-lines",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
               "duration_ms": 3
             }
           },
@@ -2606,6 +3049,32 @@
           },
           {
             "role": "tool",
+            "content": "{\"total_results\":2,\"results\":[{\"project_name\":\"Demo\",\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"offset\":5,\"length\":8,\"line_offset\":5,\"line_length\":8,\"line_number\":3,\"line_content\":\"КонецПроцедуры\"}],\"duration_ms\":3}",
+            "durationMs": 3,
+            "tool_call_id": "file-search-strings",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">2/1</span>\n\nЗапрос: `процедур`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:3:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>** - строка 3\n\n",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. JSON format is invalid or missing required fields. Use this example: {\n  \"search_query\": \"Test.*Service\",\n  \"path\": \"C:\\\\workspace\\\\projects\\\\core-api\",\n  \"file_path_patterns\": [\"src/**/*.bsl\", \"*.mdo\", \"**/config/Configuration.xml\"],\n  \"case_sensitive\": true,\n  \"regex\": true,\n  \"first_index\": 0,\n  \"max_count\": 100\n}\n\nRequired field: 'search_query' (string)\nOptional fields: 'path' (string), 'file_path_patterns' (array), 'case_sensitive' (boolean), 'regex' (boolean), 'first_index' (integer), 'max_count' (integer), 'output_mode' (string)",
+            "durationMs": 3,
+            "tool_call_id": "file-error-search-count",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
             "content": "{\"total_results\":0,\"hint\":\"No line contains the literal text, `|` included. To find any of the alternatives, call again with \\\"regex\\\": true and the same search_query.\",\"results\":[],\"duration_ms\":3}",
             "durationMs": 3,
             "tool_call_id": "file-search-missing",
@@ -2757,6 +3226,71 @@
               "auto_call": true,
               "hide_after": true,
               "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">0</span> элементов по шаблону: \\*\\.bsl",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":3,\"truncated\":false,\"total_matches\":1,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\"type\":\"file\",\"modified\":1767225600000}],\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-ignore-case",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*\\.BSL",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":1,\"truncated\":false,\"total_matches\":1,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\src\\\\CommonModules\",\"type\":\"directory\",\"modified\":1767225600000}],\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-slash",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: src/CommonModules/",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\"stats\":{\"total_items\":1,\"max_depth_reached\":0,\"truncated\":true,\"duration_ms\":3},\"items\":[{\"path\":\"C:\\\\Demo\\\\.project\",\"type\":\"file\",\"modified\":1767225600000}],\"truncate_desc\":\"Result TRUNCATED: these are the first 1 matches found - not all of them and not the newest; another call may return others. Narrow path or pattern, or pass \\\"sort\\\": \\\"modified\\\" for the newest matches of the whole tree and their total count.\",\"path_inferred\":\"`path` was not given; listed the root of the only open project: C:\\\\Demo\"}",
+            "durationMs": 3,
+            "tool_call_id": "file-glob-strings",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено <span style=\"color: green; font-weight: bold\">1</span> элементов по шаблону: \\*",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\n  \"path\": \"C:\\\\workspace\\\\project\",\n  \"pattern\": \"src/**/*.bsl\",\n  \"depth\": 3,\n  \"max_count\": 100\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-error-glob-depth",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\n  \"path\": \"C:\\\\workspace\\\\project\",\n  \"pattern\": \"src/**/*.bsl\",\n  \"depth\": 3,\n  \"max_count\": 100\n}",
+            "durationMs": 3,
+            "tool_call_id": "file-error-glob-pattern",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
               "duration_ms": 3
             }
           },
@@ -3292,6 +3826,14 @@
     "group": "git",
     "rows": [
       {
+        "id": "git-status",
+        "name": "JGit",
+        "args": {
+          "args": [
+            "status"
+          ],
+          "working_directory": "C:\\Demo"
+        },
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
@@ -3302,17 +3844,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-status-short",
+        "name": "JGit",
         "args": {
           "args": [
-            "status"
+            "status",
+            "--short"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-status"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"On branch main\\n\\nChanges to be committed:\\n  new file:   src/CommonModules/Trace/Module.bsl\\n\\nUntracked files:\\n  .project\\n\",\n  \"std_err\": \"\"\n}",
@@ -3323,18 +3866,17 @@
             "auto_call": true,
             "response_markdown": "Команда Git status выполнена\n\nВывод:\n```\nOn branch main\n\nChanges to be committed:\n  new file:   src/CommonModules/Trace/Module.bsl\n\nUntracked files:\n  .project\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-ls",
+        "name": "JGit",
         "args": {
           "args": [
-            "status",
-            "--short"
+            "ls-files"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-status-short"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl\\n\",\n  \"std_err\": \"\"\n}",
@@ -3345,17 +3887,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git ls-files выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-grep",
+        "name": "JGit",
         "args": {
           "args": [
-            "ls-files"
+            "grep",
+            "NPL-754"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-ls"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"src/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\\n\",\n  \"std_err\": \"\"\n}",
@@ -3366,18 +3909,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git grep выполнена\n\nВывод:\n```\nsrc/CommonModules/Trace/Module.bsl:2:// NPL-754 TRACE_BSL_2f19\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-miss",
+        "name": "JGit",
         "args": {
           "args": [
             "grep",
-            "NPL-754"
+            "NO_SUCH_ISSUE"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-grep"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"\"\n}",
@@ -3388,18 +3931,17 @@
             "auto_call": true,
             "response_markdown": "Команда Git grep выполнена"
           }
-        },
+        }
+      },
+      {
+        "id": "git-grep-empty",
+        "name": "JGit",
         "args": {
           "args": [
-            "grep",
-            "NO_SUCH_ISSUE"
+            "grep"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-miss"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: missing <pattern>\"\n}",
@@ -3410,17 +3952,19 @@
             "auto_call": true,
             "response_markdown": "Команда Git grep выполнена\n\nОшибки:\n```\nfatal: missing <pattern>\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-log",
+        "name": "JGit",
         "args": {
           "args": [
-            "grep"
+            "log",
+            "--oneline",
+            "--grep=NPL-754"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-grep-empty"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No HEAD exists and no explicit starting revision was specified\"\n}",
@@ -3431,19 +3975,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git log выполнена\n\nОшибки:\n```\nNo HEAD exists and no explicit starting revision was specified\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-inside",
+        "name": "JGit",
         "args": {
           "args": [
-            "log",
-            "--oneline",
-            "--grep=NPL-754"
+            "rev-parse",
+            "--is-inside-work-tree"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-log"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"true\\n\",\n  \"std_err\": \"\"\n}",
@@ -3454,18 +3997,19 @@
             "auto_call": true,
             "response_markdown": "Команда Git rev-parse выполнена\n\nВывод:\n```\ntrue\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-verify",
+        "name": "JGit",
         "args": {
           "args": [
             "rev-parse",
-            "--is-inside-work-tree"
+            "--verify",
+            "HEAD"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-inside"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 128,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: bad revision 'HEAD'\"\n}",
@@ -3476,19 +4020,17 @@
             "auto_call": true,
             "response_markdown": "Команда Git rev-parse выполнена\n\nОшибки:\n```\nfatal: bad revision 'HEAD'\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-unknown",
+        "name": "JGit",
         "args": {
           "args": [
-            "rev-parse",
-            "--verify",
-            "HEAD"
+            "not-a-command"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-verify"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"jgit: 'not-a-command' is not a jgit command. See 'jgit --help'.\"\n}",
@@ -3499,17 +4041,15 @@
             "auto_call": true,
             "response_markdown": "Ошибка: jgit: 'not\\-a\\-command' is not a jgit command\\. See 'jgit \\-\\-help'\\."
           }
-        },
-        "args": {
-          "args": [
-            "not-a-command"
-          ],
-          "working_directory": "C:\\Demo"
-        },
-        "name": "JGit",
-        "id": "git-unknown"
+        }
       },
       {
+        "id": "git-empty",
+        "name": "JGit",
+        "args": {
+          "args": [],
+          "working_directory": "C:\\Demo"
+        },
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_err\": \"No Git command specified.\"\n}",
@@ -3520,15 +4060,18 @@
             "auto_call": true,
             "response_markdown": "Ошибка: No Git command specified\\."
           }
-        },
-        "args": {
-          "args": [],
-          "working_directory": "C:\\Demo"
-        },
-        "name": "JGit",
-        "id": "git-empty"
+        }
       },
       {
+        "id": "git-add-missing",
+        "name": "JGit",
+        "args": {
+          "args": [
+            "add",
+            "nonexistent.txt"
+          ],
+          "working_directory": "C:\\Demo"
+        },
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: pathspec 'nonexistent.txt' did not match any files\\n\"\n}",
@@ -3539,18 +4082,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git add выполнена\n\nОшибки:\n```\nfatal: pathspec 'nonexistent.txt' did not match any files\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-add-file",
+        "name": "JGit",
         "args": {
           "args": [
             "add",
-            "nonexistent.txt"
+            ".project"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-add-missing"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add '.project'\\n\",\n  \"std_err\": \"\"\n}",
@@ -3561,18 +4104,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd '.project'\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-add-all",
+        "name": "JGit",
         "args": {
           "args": [
             "add",
-            ".project"
+            "."
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-add-file"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add 'src/CommonModules/Trace/Module.bsl'\\nadd '.project'\\n\",\n  \"std_err\": \"\"\n}",
@@ -3583,18 +4126,17 @@
             "auto_call": true,
             "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd 'src/CommonModules/Trace/Module.bsl'\nadd '.project'\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-commit-noarg",
+        "name": "JGit",
         "args": {
           "args": [
-            "add",
-            "."
+            "commit"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-add-all"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: no commit message specified\\n\"\n}",
@@ -3605,17 +4147,19 @@
             "auto_call": true,
             "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nfatal: no commit message specified\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-commit-init",
+        "name": "JGit",
         "args": {
           "args": [
-            "commit"
+            "commit",
+            "-m",
+            "NPL-754: trace"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-commit-noarg"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"[main 1111111] NPL-754: trace\\n\",\n  \"std_err\": \"\"\n}",
@@ -3626,19 +4170,19 @@
             "auto_call": true,
             "response_markdown": "Команда Git commit выполнена\n\nВывод:\n```\n[main 1111111] NPL-754: trace\n\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-commit-empty",
+        "name": "JGit",
         "args": {
           "args": [
             "commit",
             "-m",
-            "NPL-754: trace"
+            "Empty"
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-commit-init"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No changes\"\n}",
@@ -3649,19 +4193,18 @@
             "auto_call": true,
             "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nNo changes\n```"
           }
-        },
+        }
+      },
+      {
+        "id": "git-add-clean",
+        "name": "JGit",
         "args": {
           "args": [
-            "commit",
-            "-m",
-            "Empty"
+            "add",
+            "."
           ],
           "working_directory": "C:\\Demo"
         },
-        "name": "JGit",
-        "id": "git-commit-empty"
-      },
-      {
         "result": {
           "role": "tool",
           "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"nothing to stage\\n\",\n  \"std_err\": \"\"\n}",
@@ -3672,16 +4215,7 @@
             "auto_call": true,
             "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nnothing to stage\n\n```"
           }
-        },
-        "args": {
-          "args": [
-            "add",
-            "."
-          ],
-          "working_directory": "C:\\Demo"
-        },
-        "name": "JGit",
-        "id": "git-add-clean"
+        }
       }
     ],
     "confirmations": [

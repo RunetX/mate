@@ -261,10 +261,10 @@ public class IdeProbe {
             log);
     }
 
-    private static McpTools tools(Services services, Path root, jdk.jshell.JShell shell) throws Exception {
+    private static McpTools tools(Services services, Path root, jdk.jshell.JShell shell, Path descriptor) throws Exception {
         var description = root == null ? null : new ProjectDescriptionReader((IWorkspace)null)
-            .read(IPath.fromOSString(root.resolve(".project").toString()));
-        var project = root == null ? null : values(IProject.class, Map.of("getName", description.getName(), "isOpen", true, "exists", true,
+            .read(IPath.fromOSString(descriptor.toString()));
+        var project = root == null ? null : values(IProject.class, Map.of("getName", description.getName(), "isNatureEnabled", true, "isOpen", true, "exists", true,
             "isAccessible", true, "getDescription", description, "getLocation", IPath.fromOSString(root.toString())));
         var log = fixture(ILog.class, (name, args) -> null);
         var editing = editingSupport(log, true);
@@ -533,8 +533,39 @@ public class IdeProbe {
         });
     }
 
+    // Run the installed configuration provider on synthetic V8 model data
+    // equivalent to the Configurator export in edtChatParity.test.ts.
+    private static void verifyConfigurationParameters() {
+        var project = values(IProject.class, Map.of("getName", "Demo", "isAccessible", true, "hasNature", true,
+            "getFile", values(IFile.class, Map.of("exists", false))));
+        var info = new org.eclipse.emf.common.util.BasicEMap<String, String>();
+        info.put("ru", "Стенд");
+        var config = values(com._1c.g5.v8.dt.metadata.mdclass.Configuration.class, Map.of(
+            "getCompatibilityMode", com._1c.g5.v8.dt.metadata.mdclass.CompatibilityMode.getByName("Version8_3_27"),
+            "getVersion", "1.2", "getVendor", "A & B", "getComment", "Demo <1>", "getBriefInformation", info));
+        var v8 = values(com._1c.g5.v8.dt.core.platform.IConfigurationProject.class, Map.of("getConfiguration", config,
+            "getDtProject", values(com._1c.g5.v8.dt.core.platform.IDtProject.class, Map.of("getName", "Demo")),
+            "getScriptVariant", com._1c.g5.v8.dt.metadata.mdclass.ScriptVariant.RUSSIAN));
+        var provider = new com.e1c.edt.ai.context.ConfigurationParametersProvider(
+            values(com._1c.g5.v8.dt.core.platform.IV8ProjectManager.class, Map.of("getProject", v8)),
+            values(com._1c.g5.v8.dt.core.platform.IWorkspaceOrchestrator.class, Map.of("isStarted", true)),
+            values(com._1c.g5.v8.dt.platform.version.IRuntimeVersionSupport.class, Map.of("getSupportedVersions", List.of())),
+            fixture(ILog.class, (name, args) -> null));
+        var details = new HashMap<String, Object>();
+        provider.fill(project, details);
+        var session = provider.getProjectParameters(project).orElseThrow();
+        var fields = provider.getParameters(project).orElseThrow();
+        if (!"8.3.27".equals(session.compatibilityMode) || !"8.3.27".equals(fields.compatibility) ||
+            !"Russian".equals(fields.scriptLanguage) || !"A & B".equals(fields.vendor) ||
+            !"Demo <1>".equals(fields.comment) || !"Стенд".equals(fields.briefInformation.get("ru")) ||
+            !JSON.serialize(fields).equals(JSON.serialize(details.get("1C project details")))) {
+            throw new AssertionError(JSON.serialize(details));
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.forLanguageTag("ru-RU"));
+        verifyConfigurationParameters();
         var root = Path.of(args[0]).toRealPath();
         if (!root.getFileName().toString().equals("Demo") ||
             !Files.readString(root.resolve(".project")).equals("<projectDescription><name>Demo</name></projectDescription>") ||
@@ -543,17 +574,21 @@ public class IdeProbe {
         }
         var cases = new ArrayList<Sample>();
         try (var services = new Services(); var shell = jdk.jshell.JShell.builder().executionEngine("local").build()) {
-            var tools = tools(services, root, shell);
+            var tools = tools(services, root, shell, root.resolve(".project"));
             cases.add(run(tools, "projects", "GetProjects", Map.of()));
             cases.add(run(tools, "visual", "GetVisualContext", Map.of()));
             cases.add(run(tools, "visual-focused", "GetVisualContext", Map.of("scope", "focused_window", "max_field_length", 3)));
             windowFocused = false;
             cases.add(run(tools, "visual-blurred", "GetVisualContext", Map.of("scope", "all")));
             cases.add(run(tools, "visual-blurred-focused", "GetVisualContext", Map.of("scope", "focused_window")));
+            cases.add(run(tools, "visual-blurred-invalid-limit", "GetVisualContext", Map.of("scope", "focused_window", "max_field_length", "bad")));
+            cases.add(run(tools, "visual-invalid-scope", "GetVisualContext", Map.of("scope", List.of("all"), "max_field_length", 1)));
             windowFocused = true;
             cases.add(run(tools, "navigation", "NavigationHistory", Map.of()));
             cases.add(run(tools, "navigation-last", "NavigationHistory", Map.of("max_entries", 1)));
             cases.add(run(tools, "navigation-default", "NavigationHistory", Map.of("max_entries", 0)));
+            cases.add(run(tools, "navigation-exact", "NavigationHistory", Map.of("max_entries", "2")));
+            cases.add(run(tools, "navigation-hex-invalid", "NavigationHistory", Map.of("max_entries", "0x1")));
             cases.add(run(tools, "navigation-invalid", "NavigationHistory", Map.of("max_entries", "invalid")));
             cases.add(run(tools, "categories", "GetCommandCategories", Map.of()));
             cases.add(run(tools, "commands", "GetCommands", Map.of("category_id", "editor")));
@@ -602,7 +637,9 @@ public class IdeProbe {
                 expression.put(entry.getKey(), entry.getValue());
             }
             cases.add(run(tools, "shell", "JShell", expression));
-            var empty = tools(services, null, shell);
+            var descriptor = Path.of("test/fixtures/edt-chat/description.xml").toRealPath();
+            cases.add(run(tools(services, root, shell, descriptor), "projects-description", "GetProjects", Map.of()));
+            var empty = tools(services, null, shell, null);
             cases.add(run(empty, "projects-empty", "GetProjects", Map.of()));
             cases.add(run(empty, "visual-empty", "GetVisualContext", Map.of()));
             cases.add(run(empty, "visual-short-empty", "GetVisualContext", Map.of("max_field_length", 2)));

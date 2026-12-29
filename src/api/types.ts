@@ -117,6 +117,7 @@ export interface ChatApiCodeAttachment {
 }
 
 export interface ChatApiUserMessageContent {
+  attachments?: { uuid: string }[];
   source_run_uuid?: string;
   content?: {
     instruction?: string;

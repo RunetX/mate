@@ -50,7 +50,7 @@ export function dialogTools(dialog: DialogContext, registry: ToolRegistry, proje
   const { state, mode, permitExternal, permitNested } = dialog;
   const interactive = typeof vscode.window?.showWarningMessage === 'function';
   for (const name of planTools) actions.set(name, {
-    execute: state.plan.action(name, mode, dialog.planPath, dialog.language), readOnly: name === 'ReadPlanFile',
+    execute: state.plan.action(name, mode, dialog.planPath, dialog.language, dialog.instruction), readOnly: name === 'ReadPlanFile',
   });
   // NoCall has no IDE action. The web client acknowledges this specific test
   // tool as accepted after the Java bridge returns it in unknownCalls.

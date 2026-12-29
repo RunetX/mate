@@ -180,6 +180,10 @@ public class MutationProbe {
     }
 
     private static void run(String id, String name, Map<String, Object> args) throws Exception {
+        run(id, name, args, id.startsWith("error-") ? "error" : "ok");
+    }
+
+    private static void run(String id, String name, Map<String, Object> args, String status) throws Exception {
         args = new TreeMap<>(args);
         var call = new McpToolCall();
         call.id = callPrefix + id;
@@ -194,7 +198,7 @@ public class MutationProbe {
         var batch = new McpToolCalls();
         batch.add(call);
         var result = tools.callTools(batch, () -> false).join().messages.getFirst();
-        if (!(id.startsWith("error-") ? "error" : "ok").equals(result.status)) throw new AssertionError(json.serialize(result));
+        if (!status.equals(result.status)) throw new AssertionError(json.serialize(result));
         result.durationMs = 0;
         boolean exists = Files.exists(checked());
         var disk = new Disk(target.getFileName().toString(), exists, exists ? Files.readString(checked()) : null);
@@ -218,7 +222,9 @@ public class MutationProbe {
         tools = mutationTools();
         if (plan) planCalls(target.toString());
         else mutationCalls(target.toString());
-        if (Files.exists(target)) throw new AssertionError("Expected deleted file");
+        if (plan) {
+            if (!Files.readString(checked()).equals("Шаг один\r\nШаг два\r\nГотово\r\n")) throw new AssertionError("Plan changed");
+        } else if (Files.exists(target)) throw new AssertionError("Expected deleted file");
         Files.writeString(Path.of(argv[1]), json.serialize(cases));
     }
 
@@ -227,6 +233,17 @@ public class MutationProbe {
         run("2", "Read", Map.of("path", path));
         run("3", "Edit", Map.of("path", path, "old_content", "один", "new_content", "два"));
         run("4", "Delete", Map.of("path", path));
+        run("5", "Read", Map.of("path", path), "error");
+        run("6", "Edit", Map.of("path", path, "old_content", "x", "new_content", "y"), "error");
+        run("7", "Write", Map.of("path", path, "content", "      1:План"), "error");
+        run("8", "Write", Map.of("path", path, "content", "Шаг один\r\nШаг два\r\nКонец\r\n"));
+        run("9", "Edit", Map.of("path", path, "old_content", "Шаг", "new_content", "Пункт"), "error");
+        run("10", "Edit", Map.of("path", path, "old_content", "три", "new_content", "Пункт"), "error");
+        run("11", "Edit", Map.of("path", path, "old_content", "Шаг один\nШаг два\nКонец", "new_content", "Готово"), "error");
+        run("12", "Edit", Map.of("path", path, "old_content", "      3:Конец", "new_content", "      3:Готово"));
+        run("13", "Write", Map.of("path", path, "content", "Замена"), "error");
+        run("14", "Delete", Map.of("path", path), "error");
+        run("15", "Read", Map.of("path", path));
     }
 
     private static void mutationCalls(String path) throws Exception {

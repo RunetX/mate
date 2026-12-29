@@ -297,6 +297,501 @@
     },
     "observations": []
   },
+  "toolcheck-empty": {
+    "complete": true,
+    "projectLinksRebased": false,
+    "edt": {
+      "http": 19,
+      "otherResources": 9,
+      "wire": 19,
+      "startup": 9,
+      "users": 3,
+      "streams": 6,
+      "events": 106,
+      "sseBytes": 51947,
+      "abortedAfterFinal": 6,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 11,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 6,
+      "resultsByTurn": [
+        [
+          "GetProjects ok",
+          "SearchText ok"
+        ],
+        [
+          "GetVisualContext ok",
+          "NavigationHistory ok"
+        ],
+        [
+          "GetProjects ok",
+          "GetVisualContext ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 22,
+      "otherResources": 0,
+      "wire": 22,
+      "startup": 10,
+      "users": 3,
+      "streams": 8,
+      "events": 87,
+      "sseBytes": 51884,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 5,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": 8,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 8,
+      "resultsByTurn": [
+        [
+          "GetProjects ok",
+          "JGit error"
+        ],
+        [
+          "GetVisualContext ok",
+          "NavigationHistory ok",
+          "Glob error",
+          "Glob error"
+        ],
+        [
+          "GetProjects ok",
+          "GetVisualContext ok"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 19,
+      "kent": 12,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 4,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 30
+      },
+      "promptTokens": {
+        "edt": 67030,
+        "kent": 67030
+      }
+    },
+    "session": {
+      "edt": 1,
+      "kent": 1,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 19,
+      "userTurns": 3,
+      "results": 3,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 21,
+          "kent": 14
+        },
+        {
+          "turn": 2,
+          "name": "NavigationHistory",
+          "edt": 24,
+          "kent": 16
+        },
+        {
+          "turn": 3,
+          "name": "GetProjects",
+          "edt": 28,
+          "kent": 21
+        }
+      ],
+      "unmatchedEdtResults": 3,
+      "unmatchedKentResults": 5
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        10,
+        11,
+        27,
+        28
+      ],
+      "exclusionOrderOnly": 3,
+      "otherDefinitionChanges": 0
+    },
+    "headerDifferences": {
+      ":authority": 19,
+      ":method": 19,
+      ":path": 19,
+      ":scheme": 19,
+      "accept-encoding": 19,
+      "accept-language": 19,
+      "priority": 19,
+      "referer": 19,
+      "sec-ch-ua": 19,
+      "sec-ch-ua-mobile": 19,
+      "sec-ch-ua-platform": 19,
+      "sec-fetch-dest": 19,
+      "sec-fetch-site": 19,
+      "user-agent": 19,
+      "host": 19,
+      "connection": 19,
+      "content-length": 9,
+      "origin": 9
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 2,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 322,
+      "bodyBytes": 3,
+      "responseStatus": 0,
+      "responseHeaders": 35,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 12,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 7,
+      "toolResults": 0,
+      "timings": 2,
+      "modelCalls": 6,
+      "sse": 188,
+      "sseBytes": 6
+    },
+    "observations": [
+      ["sequence","tools",null,17,"kent-only"],
+      ["sequence","tools",null,22,"kent-only"]
+    ]
+  },
+  "toolcheck-project": {
+    "complete": true,
+    "projectLinksRebased": true,
+    "edt": {
+      "http": 31,
+      "otherResources": 13,
+      "wire": 31,
+      "startup": 10,
+      "users": 3,
+      "streams": 10,
+      "events": 218,
+      "sseBytes": 138570,
+      "abortedAfterFinal": 10,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 12,
+          "status": 401
+        }
+      ],
+      "markerStreams": 5,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 2,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 12,
+      "resultsByTurn": [
+        [
+          "GrepResources accepted",
+          "SearchText ok",
+          "ReadResource accepted",
+          "ReadResource accepted",
+          "GetProjects ok",
+          "Glob ok",
+          "Read ok",
+          "JGit ok"
+        ],
+        [
+          "Read ok",
+          "LocalHistory ok"
+        ],
+        [
+          "Glob ok",
+          "GetProjects ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 31,
+      "otherResources": 0,
+      "wire": 31,
+      "startup": 12,
+      "users": 3,
+      "streams": 11,
+      "events": 146,
+      "sseBytes": 128780,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 1,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 6,
+          "status": 401
+        }
+      ],
+      "markerStreams": 5,
+      "executed": 14,
+      "answered": 3,
+      "markerPosts": 3,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 14,
+      "resultsByTurn": [
+        [
+          "SearchText ok",
+          "GetProjects ok",
+          "Read ok",
+          "JGit ok",
+          "ReadResource accepted",
+          "LocalHistory ok",
+          "GrepResources accepted",
+          "ReadResource accepted",
+          "ReadResource accepted"
+        ],
+        [
+          "GetProjects ok",
+          "Glob ok",
+          "Read ok"
+        ],
+        [
+          "Glob ok",
+          "SearchText ok"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 21,
+      "kent": 15,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 2,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 28
+      },
+      "promptTokens": {
+        "edt": 72798,
+        "kent": 72798
+      }
+    },
+    "session": {
+      "edt": 2,
+      "kent": 2,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name",
+        "session[1].headers.authorization",
+        "session[1].headers.unique-id",
+        "session[1].body.project_parameters.uuid",
+        "session[1].body.workspace_parameters.uuid",
+        "session[1].body.workspace_parameters.path",
+        "session[1].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 25,
+      "userTurns": 3,
+      "results": 4,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GrepResources",
+          "edt": 24,
+          "kent": 21
+        },
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 27,
+          "kent": 18
+        },
+        {
+          "turn": 1,
+          "name": "Read",
+          "edt": 28,
+          "kent": 19
+        },
+        {
+          "turn": 2,
+          "name": "Read",
+          "edt": 37,
+          "kent": 28
+        }
+      ],
+      "unmatchedEdtResults": 8,
+      "unmatchedKentResults": 10
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        22,
+        23
+      ],
+      "exclusionOrderOnly": 3,
+      "otherDefinitionChanges": 0
+    },
+    "headerDifferences": {
+      ":authority": 25,
+      ":method": 25,
+      ":path": 25,
+      ":scheme": 25,
+      "accept-encoding": 25,
+      "accept-language": 25,
+      "priority": 25,
+      "referer": 25,
+      "sec-ch-ua": 25,
+      "sec-ch-ua-mobile": 25,
+      "sec-ch-ua-platform": 25,
+      "sec-fetch-dest": 25,
+      "sec-fetch-site": 25,
+      "user-agent": 25,
+      "host": 25,
+      "connection": 25,
+      "content-length": 14,
+      "origin": 14
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 10,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 428,
+      "bodyBytes": 7,
+      "responseStatus": 1,
+      "responseHeaders": 45,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 6,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 64,
+      "toolResults": 0,
+      "timings": 6,
+      "modelCalls": 25,
+      "sse": 535,
+      "sseBytes": 10
+    },
+    "observations": [
+      ["sequence","pending",26,null,"edt-only"],
+      ["sequence","children",29,null,"edt-only"],
+      ["sequence","info",31,null,"edt-only"],
+      ["sequence","pending",null,23,"kent-only"],
+      ["sequence","children",null,24,"kent-only"],
+      ["sequence","pending",36,null,"edt-only"],
+      ["sequence","info",null,26,"kent-only"],
+      ["sequence","children",39,null,"edt-only"],
+      ["sequence","tools",null,28,"kent-only"],
+      ["sequence","info",44,null,"edt-only"],
+      ["responseStatus","background.status",42,30,"edt-only"]
+    ]
+  },
   "recheck-empty": {
     "complete": true,
     "projectLinksRebased": false,

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<projectDescription>
+  <name>Demo</name>
+  <!-- <comment>removed</comment><nature>disabled</nature> -->
+  <comment>  Demo &amp; &#x422;ест &lt;1&gt; <![CDATA[+ модуль]]>  </comment>
+  <projects/>
+  <buildSpec>
+    <buildCommand>
+      <!-- builder -->
+      <name>test.builder</name>
+      <arguments/>
+    </buildCommand>
+  </buildSpec>
+  <natures>
+    <nature>test.nature</nature>
+  </natures>
+</projectDescription>

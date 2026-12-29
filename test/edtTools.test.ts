@@ -92,17 +92,28 @@ async function json(name: string, args: Record<string, unknown> = {}) {
 
 it('lists empty ui-tests/dist as in EDT, while keeping private files, links and cache directories out', async () => {
   const dir = path.join(host.root, 'ui-tests');
-  for (const child of ['dist', 'build', 'out', 'target', 'bin', 'obj', 'cache', '.kent', '.git', 'node_modules']) {
+  const names = ['dist', 'build', 'out', 'target', 'bin', 'obj', 'cache', '.kent', '.git', 'node_modules'];
+  for (const child of names) {
     await fs.mkdir(path.join(dir, child), { recursive: true });
   }
   const args = { path: dir, depth: 1, ignore: [] };
   const result = await json('Glob', args);
   expect(result.items.map((item: {path: string}) => path.basename(item.path)).sort()).toEqual(['build', 'dist', 'out', 'target']);
   expect(result.stats).toMatchObject({ total_items: 4, truncated: false });
-  await fs.writeFile(path.join(dir, 'dist', '1Cv8.1CD'), '1CDBMSV8');
+  await fs.writeFile(path.join(dir, 'dist', '1Cv8.1CD'), 'STAND_XML');
   expect((await json('Glob', { ...args, pattern: '**/*' })).stats.total_items).toBe(4);
   expect((await json('Glob', { ...args, ignore: ['dist/'] })).stats.total_items).toBe(3);
   expect((await run('Read', { path: path.join(dir, 'dist', '1Cv8.1CD') })).status).toBe('error');
+  for (const child of names) {
+    await fs.writeFile(path.join(dir, child, 'Configuration.xml'), '<Name>STAND_XML</Name>');
+  }
+  const linked = path.join(dir, 'dist', 'linked.xml');
+  await fs.writeFile(path.join(temp, 'outside.xml'), 'STAND_XML');
+  await fs.link(path.join(temp, 'outside.xml'), linked);
+  expect((await run('Read', { path: linked })).status).toBe('error');
+  const results = await json('SearchText', { search_query: 'STAND_XML' });
+  expect(results.results.map((row: {path: string}) => row.path)).toEqual(
+    ['dist', 'out'].map(name => path.join(dir, name, 'Configuration.xml')));
 });
 
 it('keeps the EDT order and never advertises commands lacking a local implementation', async () => {
@@ -250,6 +261,18 @@ it('rejects traversal, private files, symlinks and mismatched projects', async (
   host.active = true;
   host.doc = path.join(temp, 'secret.bsl');
   expect(await json('GetVisualContext')).not.toHaveProperty('active_editor');
+});
+
+it('does not mark a stale history entry current when the latest file is outside the project', async () => {
+  const entries = [path.join(temp, 'external.bsl'), file].map(absolutePath => ({
+    path: path.basename(absolutePath), absolutePath, line: 1, column: 1, timestamp: 0,
+  }));
+  const tracker = vi.spyOn(NavigationHistoryTracker.prototype, 'getEntries').mockReturnValueOnce(entries);
+  try {
+    expect(await json('NavigationHistory')).toEqual({ has_more: false, entries: [
+      { index: 0, text: 'Example.bsl', project_name: 'Demo', path: file, is_current: false },
+    ] });
+  } finally { tracker.mockRestore(); }
 });
 
 it('only includes tabs under the selected root and preserves the active tab beyond the first 100 options', async () => {
@@ -469,12 +492,36 @@ it('matches the Java search pagination, count, literal hint and 500-character ex
   expect((await run('SearchText', { ...query, first_index: 3000 })).status).toBe('error');
 });
 
-it('applies Glob ignore_case to directory and file exclusions', async () => {
+it('matches the Glob inclusion case-insensitively but keeps exclusions case-sensitive', async () => {
   for (const ignore of [['SRC/'], ['SRC/[e]XAMPLE.BSL']]) {
-    const args = { pattern: '*.bsl', ignore };
-    expect((await json('Glob', args)).items).toMatchObject([{ path: file }]);
-    expect((await json('Glob', { ...args, ignore_case: true })).items).toEqual([]);
+    const args = { pattern: '*.BSL', ignore };
+    expect((await json('Glob', args)).items).toEqual([]);
+    expect((await json('Glob', { ...args, ignore_case: true })).items).toMatchObject([{ path: file }]);
   }
+});
+
+it('reports incomplete Glob scans rather than implying that missing files do not exist', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(30000);
+  try {
+    expect(await json('Glob', { pattern: '**/*.bsl' })).toMatchObject({
+      stats: { total_items: 0, total_matches: 0, truncated: true },
+      truncate_desc: expect.stringContaining('INCOMPLETE: the listing stopped after 30 s'),
+    });
+  } finally { clock.mockRestore(); }
+});
+
+it('does not read a linked, malformed, or entity-declaring .project as a project description', async () => {
+  const descriptor = path.join(host.root, '.project');
+  const other = path.join(temp, 'private.xml');
+  const content = '<projectDescription><comment>SECRET</comment></projectDescription>';
+  for (const sample of ['<!DOCTYPE projectDescription>' + content, content.slice(0, -1)]) {
+    await fs.writeFile(descriptor, sample);
+    expect(await json('GetProjects')).toMatchObject([{ comment: '', build_commands: [], natures: [] }]);
+  }
+  await fs.writeFile(other, content);
+  await fs.unlink(descriptor);
+  await fs.link(other, descriptor);
+  expect(await json('GetProjects')).toMatchObject([{ comment: '' }]);
 });
 
 it('searches both ends of long lines and bounds excerpts without truncating offsets or counts', async () => {

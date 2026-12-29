@@ -15,6 +15,7 @@ import type { DiffPreviewManager } from '../src/editor/diffPreview';
 import { ToolRegistry } from '../src/tools/registry';
 import { createIdeTools, NavigationHistoryTracker } from '../src/tools/ideTools';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
+import { describeProject } from '../src/tools/edtWorkspace';
 import branch from './fixtures/edt-chat/branch.json';
 import branchEmpty from './fixtures/edt-chat/reference/branch-empty.json';
 import empty from './fixtures/edt-chat/empty.json';
@@ -178,8 +179,12 @@ it.each([true, false])('executes the NPL-754 tool round on real files, project=%
 it.each(['.', 'src/cf', 'cf', 'src'])('creates an independent workspace session before the XML project in %s', async dir => {
   await fs.mkdir(path.join(temp, dir), { recursive: true });
   await fs.writeFile(path.join(temp, dir, 'Configuration.xml'),
-    '<MetaDataObject><Configuration><Properties><Name>Test</Name><Version>1.2</Version>' +
-    '<CompatibilityMode>Version8_3_27</CompatibilityMode></Properties></Configuration></MetaDataObject>');
+    '<MetaDataObject xmlns:v8="http://v8.1c.ru/8.1/data/core"><Configuration>' +
+    '<InternalInfo><Vendor>PRIVATE</Vendor></InternalInfo><Properties><Name>Test</Name><Version>1.2</Version>' +
+    '<Comment>Demo &lt;1&gt;</Comment><ScriptVariant>Russian</ScriptVariant><Vendor>A &amp; B</Vendor>' +
+    '<BriefInformation><v8:item><v8:lang>ru</v8:lang><v8:content>Стенд</v8:content></v8:item></BriefInformation>' +
+    '<CompatibilityMode>Version8_3_27</CompatibilityMode></Properties>' +
+    '<ChildObjects><Comment>PRIVATE</Comment></ChildObjects></Configuration></MetaDataObject>');
   const requests: Wire[] = [];
   const workspace = { name: 'Sandbox', path: temp + '.code-workspace' };
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
@@ -203,11 +208,15 @@ it.each(['.', 'src/cf', 'cf', 'src'])('creates an independent workspace session 
     expect(requests[1].url).toBe('https://example.test/api/v1/info');
     const expected = structuredClone(sessions[1]);
     const b = expected.body as { user_parameters: { configuration_parameters?: unknown }; project_parameters?: unknown };
-    expect(b.user_parameters.configuration_parameters).toEqual({
-      name: 'Demo', type: 'Configuration', version: '1.2', compatibility: 'Version8_3_27',
-    });
+    const parameters = {
+      name: 'Demo', type: 'Configuration', script_language: 'Russian', version: '1.2', vendor: 'A & B',
+      compatibility: '8.3.27', comment: 'Demo <1>', brief_information: { ru: 'Стенд' },
+    };
+    expect(b.user_parameters.configuration_parameters).toEqual(parameters);
+    const [project] = await describeProject(temp, provider.talksIdentity);
+    expect(JSON.stringify(project.details)).toBe(JSON.stringify({ '1C project details': parameters }));
     expect(b.project_parameters).toEqual({ uuid: expect.any(String), configuration_name: 'Demo',
-      configuration_version: '1.2', compatibilityMode: 'Version8_3_27' });
+      configuration_version: '1.2', compatibilityMode: '8.3.27' });
     delete b.project_parameters;
     delete b.user_parameters.configuration_parameters;
     expect(sessions[0]).toEqual(expected);
@@ -361,6 +370,7 @@ it('compares startup, reopening a branch, plan, attachments, regenerate and a co
     getToken: async () => 'TEST-ONLY', getApiMode: () => 'auto',
     fetchImpl: async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/attachments')) return Response.json({ uuid: 'note', status: 'ready' });
       requests.push({ url, method: init!.method!, headers: init!.headers as Record<string, string>,
         ...(init?.body && { body: JSON.parse(String(init.body)) }) });
       if (url.endsWith('/messages')) {
@@ -391,6 +401,9 @@ it('compares startup, reopening a branch, plan, attachments, regenerate and a co
   await chat.initialize();
   await chat.loadConversation('chat');
   chat.setWorkMode('plan');
+  // Like the original UI, resolve the upload before sending the same file twice.
+  await provider.uploadTalksAttachment('note.txt', new Blob(['Note']));
+  expect(requests.pop()?.url).toBe('https://example.test/chat_api/v1/attachments/note');
   const note = { id: 'att', label: 'note', kind: 'file' as const, content: '', uuid: 'note' };
   await chat.handleWebviewMessage({ type: 'sendMessage', text: '  План  ', attachments: [
     { id: 'code', label: 'code', kind: 'selection', code: { path: 'Demo/m.bsl', content: 'A = 1;' }, content: 'other' },
@@ -519,4 +532,95 @@ it('tears down page requests on detach, token change and project switch, and sco
   expect(last.signal.aborted).toBe(true);
   expect(router.talksView).toBeUndefined();
   router.stop();
+});
+
+it('shows delayed attachment names on the current branch only, and keeps feedback and token usage on reopen', async () => {
+  const requests: Wire[] = [];
+  let resolveAttachment!: (value: Response) => void;
+  const waiting = new Promise<Response>(resolve => { resolveAttachment = resolve; });
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    fetchImpl: async (url, init) => {
+      const r = serialized(url, init);
+      requests.push(r);
+      if (r.url.endsWith('/chat')) return Response.json({
+        uuid: 'chat', title: 'Тест', context_tokens: { token_count: 7, max_context_length: 100 },
+        messages: [{ role: 'user', uuid: 'first', parent_uuid: null,
+          content: { content: { instruction: 'Что в отчёте?' }, attachments: [{ uuid: 'note' }, { uuid: '../secret' }] } }],
+      });
+      if (r.url.endsWith('/attachments/note')) return waiting;
+      if (r.url.endsWith('/messages')) return new Response([
+        { role: 'user', uuid: 'second', parent_uuid: 'first', finished: true },
+        { role: 'assistant', uuid: 'answer', parent_uuid: 'second', finished: true,
+          content: { content: 'Готово' }, usage: { total_tokens: 45 } },
+      ].map(p => 'data: ' + JSON.stringify(p) + '\n\n').join(''));
+      return Response.json({ conversations: [], folders: [] });
+    },
+  });
+  const store = new ThreadStore();
+  const router = new ModelRouter(provider, store);
+  const chat = new ChatController(router,
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager,
+    new ToolRegistry(), {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  try {
+    await chat.initialize();
+    await chat.loadConversation('chat');
+    expect(state.messages[0].content).toBe('Что в отчёте?');
+    chat.startNewConversation();
+    resolveAttachment(Response.json({ filename: 'report.txt', status: 'ready', details: { preview: 'PRIVATE' } }));
+    await new Promise(resolve => setImmediate(resolve));
+    expect(state.messages).toEqual([]);
+    await chat.loadConversation('chat');
+    expect(state.messages[0].content).toBe('[report.txt]\n\nЧто в отчёте?');
+    await chat.handleWebviewMessage({ type: 'sendMessage', text: 'Продолжи', attachments: [] });
+    await chat.likeMessage('answer', 1);
+    chat.startNewConversation();
+    await chat.loadConversation('chat');
+    expect(state.messages.at(-1)).toMatchObject({ content: 'Готово', like: true });
+    expect((await store.get('chat'))?.context_tokens?.token_count).toBe(45);
+    expect(requests.filter(r => r.url.endsWith('/chat'))).toHaveLength(1);
+    expect(requests.filter(r => r.url.includes('/attachments/'))).toHaveLength(1);
+    expect(JSON.stringify(requests)).not.toMatch(/secret|report\.txt|PRIVATE/);
+  } finally { chat.detachWebview(); router.stop(); }
+});
+
+it('retries a failed history GET manually and cancels the scheduled retry without sending a user message', async () => {
+  const requests: Wire[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    fetchImpl: async (url, init) => {
+      const r = serialized(url, init);
+      if (r.url.endsWith('/chat') || r.url.endsWith('/messages')) {
+        requests.push(r);
+        if (requests.length === 1) return Response.json({ error_type: 'access_denied' }, { status: 403 });
+        return Response.json({ uuid: 'chat', messages: [] });
+      }
+      return Response.json({ conversations: [], folders: [] });
+    },
+  });
+  const router = new ModelRouter(provider, new ThreadStore());
+  const chat = new ChatController(router,
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager,
+    new ToolRegistry(), {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  vi.useFakeTimers();
+  try {
+    await chat.initialize();
+    const original = chat.loadConversation('chat');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.canRetryError).toBe(true);
+    await chat.handleWebviewMessage({ type: 'retryLastMessage' });
+    await original;
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(state.error).toBeNull();
+    expect(state.canRetryError).toBe(false);
+    expect(requests.map(r => r.method)).toEqual(['GET', 'GET']);
+  } finally {
+    chat.detachWebview();
+    router.stop();
+    vi.useRealTimers();
+  }
 });

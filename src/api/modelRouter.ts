@@ -169,12 +169,22 @@ export class ModelRouter {
     return archived.filter(a => !local.some(t => t.remote?.id === a.uuid));
   }
 
-  async getConversation(uuid: string, cancel?: AbortSignal, source?: ConversationSource): Promise<Thread> {
+  async getConversation(uuid: string, cancel?: AbortSignal, source?: ConversationSource,
+    onFailure?: (error: unknown) => void): Promise<Thread> {
     const signal = this.scoped(cancel);
     const existing = await this.store.get(uuid);
     signal.throwIfAborted();
     if (existing?.local) return existing;
-    const data = await this.server.getConversation(uuid, signal, source ?? existing?.remote?.source);
+    const target = source ?? existing?.remote?.source;
+    const page = onFailure && (target ?? this.defaultSource) === 'chat_api' ? this.view : undefined;
+    if (page && existing?.source === 'chat_api' && await page.freshSnapshot(existing)) {
+      signal.throwIfAborted();
+      return existing;
+    }
+    const load = () => this.server.getConversation(uuid, signal, target);
+    const data = page && onFailure
+      ? await page.loadConversation(load, signal, onFailure)
+      : await load();
     signal.throwIfAborted();
     if (this.parent && source === 'chat_api' && (data.source !== source || data.uuid !== uuid))
       throw Error('Сервис вернул другой диалог.');
@@ -185,12 +195,14 @@ export class ModelRouter {
     }));
     const t: Thread = {
       uuid, messages, title: data.title, create_time: data.create_time, last_activity: now(),
+      ...(data.is_subagent && { is_subagent: true, parent_uuid: data.parent_uuid }),
       local: false, source: data.source, details: data.details, context_tokens: data.context_tokens,
       remote: { id: uuid, baseUrl: this.profile.baseUrl, source: data.source!,
         tip: messages.at(-1)?.uuid ?? null, synced: messages.length },
     };
     await this.store.save(t);
-    return data.is_subagent ? { ...t, is_subagent: true, parent_uuid: data.parent_uuid } : t;
+    if (!signal.aborted && data.source === 'chat_api') page?.rememberSnapshot(t);
+    return t;
   }
 
   async deleteConversation(id: string, cancel?: AbortSignal, source?: ConversationSource, serverOnly = false) {
@@ -237,8 +249,17 @@ export class ModelRouter {
     return result;
   }
 
-  likeMessage(id: string, messageId: string, score: 1 | -1 | 0) {
-    return this.server.likeMessage(id, messageId, score, this.scoped());
+  async likeMessage(id: string, messageId: string, score: 1 | -1 | 0) {
+    const signal = this.scoped();
+    await this.server.likeMessage(id, messageId, score, signal);
+    if (!this.view || signal.aborted) return;
+    const t = await this.store.get(id);
+    if (signal.aborted || t?.local || t?.source !== 'chat_api') return;
+    const message = t.messages.find(m => m.uuid === messageId && m.role === 'assistant');
+    if (message) {
+      message.feedbacks = (message.feedbacks ?? []).filter(f => f.type !== 'like');
+      if (score) message.feedbacks.push({ type: 'like', content: { score } });
+    }
   }
 
   async getConversationToolNames(id: string, cancel: AbortSignal) {
@@ -257,7 +278,10 @@ export class ModelRouter {
     const signal = this.scoped(cancel);
     const t = await this.store.get(id);
     signal.throwIfAborted();
-    if (!t?.local) return this.server.compactConversation(id, req, signal, source);
+    if (!t?.local) {
+      if (t) this.view?.forgetSnapshot(t);
+      return this.server.compactConversation(id, req, signal, source);
+    }
     const count = t.messages.length;
     let text = req.instruction?.trim();
     if (this.native && !text) throw new Error('Введите краткую сводку вручную.');
@@ -382,6 +406,13 @@ export class ModelRouter {
         }
         append(event.type === 'echo' ? event.uuid : undefined);
         if (event.type === 'assistant_final') {
+          if (remote?.source === 'chat_api' && !t.local) {
+            const count = event.usage?.total_tokens ?? event.usage?.prompt_tokens;
+            const limit = event.details?.max_context_length ?? t.context_tokens?.max_context_length;
+            if (count !== undefined && limit) t.context_tokens = { token_count: count, max_context_length: limit };
+            if (req.plan_file_path) t.details = { ...t.details, plan_file_path: req.plan_file_path,
+              plan_file_exists: req.plan_file_exists };
+          }
           if (req.regenerate) {
             const index = t.messages.findIndex(m => m.uuid === req.parent_uuid);
             if (index >= 0) t.messages.splice(index + 1);

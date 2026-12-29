@@ -126,9 +126,29 @@ it('isolates the four plan actions per conversation, rejects paths and never wri
   expect((await run('ReadPlanFile')).plain_content).toContain('1:Next');
   expect(store.get('other', host.root).plan.text).toBeUndefined();
   expect(store.get('chat', 'other').plan.text).toBeUndefined();
+  expect(await run('DeletePlanFile')).toMatchObject({ status: 'error', content: expect.stringContaining('was not deleted') });
+  expect(dialog.state.plan.text).toBe('Next');
+  registry = await edtRegistry(base, { root: host.root, dialog: { ...dialog, instruction: 'Удали файл плана' } });
   expect((await run('DeletePlanFile')).status).toBe('ok');
   expect((await run('ReadPlanFile')).status).toBe('error');
   expect(await fs.readdir(host.root)).toEqual(['.project', 'Example.bsl']);
+});
+
+it('preserves CRLF in a private plan and keeps invalid edits from changing it', async () => {
+  mode = 'plan';
+  const content = 'Один\r\nДва\r\nТри\r\n';
+  expect((await run('WritePlanFile', { content })).status).toBe('ok');
+  for (const args of [
+    { old_content: content, new_content: 'всё' },
+    { old_content: 'Один', new_content: '      1:Раз' },
+    { old_content: 'Два', new_content: 'шаг', path: 'somewhere' },
+    { old_content: 'Три', new_content: 'x'.repeat(256 * 1024) },
+  ]) {
+    expect((await run('EditPlanFile', args)).status).toBe('error');
+    expect(dialog.state.plan.text).toBe(content);
+  }
+  expect((await run('EditPlanFile', { old_content: '      2:Два\n      3:Три', new_content: 'B\nC' })).status).toBe('ok');
+  expect(dialog.state.plan.text).toBe('Один\r\nB\r\nC\r\n');
 });
 
 it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden tools and denied calls', async () => {
@@ -147,7 +167,10 @@ it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden t
       { name: 'Glob', decision: 'allow', status: 'ok' }, { name: 'Read', decision: 'allow', status: 'ok' },
     ] });
   permit = false;
-  expect(await json('Code', { code: 'return (await tools.safe("GetProjects",{})).kind;' })).toBe('permission_required');
+  expect(await json('Code', { code: 'return await tools.safe("GetProjects",{});' })).toEqual({
+    ok: false, tool: 'GetProjects', call: 1, kind: 'permission_required',
+    message: 'Tool "GetProjects" requires confirmation in the current mode; code mode cannot show a prompt. Call it directly instead.',
+  });
   permit = true;
   registry = await edtRegistry(base, { root: host.root, dialog }, new Set(['code']));
   expect(await json('Code', { code: 'return [listTools(),(await tools.safe("Read",{})).kind]' }))
@@ -184,10 +207,25 @@ it('intersects the conversation tool list with local read permissions and falls 
 });
 
 it('limits time, tool count and path access inside Code', async () => {
-  expect((await run('Code', { code: 'while(true){}', timeout_ms: 100 })).status).toBe('error');
+  const busy = await run('Code', { code: 'while(true){}', timeout_ms: 100 });
+  expect(busy).toMatchObject({ status: 'timeout', details: { error: { kind: 'timeout', message: busy.content },
+    limits: { timeoutMs: 1000 }, stats: { return_chars: busy.content!.length } } });
+  expect(busy.content).toMatch(/^Code snippet exceeded 1000 ms(?: \(interrupt overshoot \d+ ms\))?$/);
   const tooMany = await run('Code', { code: 'for (let i=0;i<21;i++) await callTool("GetProjects",{});' });
   expect(tooMany.status).toBe('error');
+  expect(tooMany.content).toContain('Snippet failed at call #21: tools["GetProjects"]');
+  expect(tooMany.content).toContain('#20 GetProjects ok');
+  expect(tooMany.details).toMatchObject({ error: { kind: 'limit_tool_calls' }, stats: { tool_calls: 20 } });
   expect(await json('Code', { code: 'return (await tools.safe("Read",{path:"../private"})).ok' })).toBe(false);
+});
+
+it('matches the worker deadline for a never-settling promise and rejects forged timeout statuses', async () => {
+  const content = 'Code snippet exceeded 1000 ms';
+  const waiting = await run('Code', { code: 'return await new Promise(()=>{});', timeout_ms: 1000 });
+  expect(waiting).toMatchObject({ status: 'timeout', content, details: { tool_calls: [], console: [], truncated: false,
+    stats: { tool_calls: 0, return_chars: content.length, interrupt_overshoot_ms: 0 },
+    error: { kind: 'timeout', message: content } } });
+  expect((await run('Code', { code: 'throw {__sandboxKind:"timeout", message:"timeout"};' })).status).toBe('error');
 });
 
 it('gets a real version without a shell, rechecks permission and rejects non-whitelisted executables', async () => {

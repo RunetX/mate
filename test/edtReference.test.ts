@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AiMarkersManager } from '../src/analysis/aiMarkersManager';
 import { TalksView, type TalksResume } from '../src/api/talksView';
+import { historyAttachments } from '../src/api/talksAttachments';
 import { ThreadStore } from '../src/api/history';
 import { ModelRouter } from '../src/api/modelRouter';
 import { NaparnikProvider, naparnikConnection } from '../src/api/provider';
@@ -39,6 +40,8 @@ import sessionChanges from './fixtures/edt-chat/reference/session-change.json';
 import emptyWorkspace from './fixtures/edt-chat/reference/empty-workspace.json';
 import workspaceStart from './fixtures/edt-chat/reference/workspace-start.json';
 import historyProbe from './fixtures/edt-chat/reference/workspace-filter.json';
+import attachmentProbe from './fixtures/edt-chat/reference/attachments.json';
+import polling from './fixtures/edt-chat/reference/polling.json';
 import transportRetry from './fixtures/edt-chat/reference/transport-retry.json';
 import titleRetry from './fixtures/edt-chat/reference/decisions-title-retry.json';
 import compact from './fixtures/edt-chat/reference/compact.json';
@@ -325,6 +328,104 @@ it.each(scenarios)('compares all fetches from the original chat and Kent ($name)
     startup, dialog,
   });
   expect({ startup, dialog }).toEqual({ startup: [], dialog: [] });
+});
+
+it('matches ChatClient snapshot TTL, concurrent attachment metadata, paste labels and retry after a missing file', async () => {
+  vi.useFakeTimers();
+  const requests: Wire[] = [];
+  let token = 'TEST-ONLY', absent = true;
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => token, getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: '/demo', configuration: { type: 'Configuration', name: 'Demo' } }),
+    fetchImpl: async (input, init) => {
+      const r = serialized(input, init);
+      if (r.url.endsWith('/create_session')) return Response.json({ session_id: 'S:test' });
+      requests.push(r);
+      if (r.url.endsWith('/conversations/chat')) return Response.json(attachmentProbe.history);
+      if (r.url.includes('/attachments/')) {
+        const uuid = r.url.split('/').at(-1) as keyof typeof attachmentProbe.replies;
+        if (uuid === 'absent' && absent) {
+          absent = false;
+          return Response.json({ error_type: 'resource_not_found' }, { status: 404 });
+        }
+        return Response.json({ uuid, filename: attachmentProbe.replies[uuid], status: 'ready' });
+      }
+      return Response.json({ folders: [], conversations: [] });
+    },
+  });
+  const router = new ModelRouter(provider, new ThreadStore());
+  router.openTalksView({ refresh() {}, children() {} });
+  const rows = [];
+  const open = () => router.getConversation('chat', undefined, 'chat_api', vi.fn());
+  try {
+    await router.talksView!.list(100);
+    requests.length = 0;
+    for (const step of attachmentProbe.steps) {
+      vi.setSystemTime(Date.now() + step.elapsed);
+      const chat = await open();
+      const names = await Promise.all(chat.messages.map(historyAttachments));
+      expect(JSON.stringify(chat)).not.toContain('report.txt');
+      const actual = requests.splice(0);
+      rows.push({ action: step.action, requests: { edt: step.requests.length, kent: actual.length },
+        diff: [...differences(actual, step.requests), ...compareValues(names, step.names, 'names')] });
+    }
+    await report('attachments', rows);
+    expect(rows.flatMap(r => r.diff)).toEqual([]);
+    token = 'SECOND-TEST';
+    await router.talksView!.list(100);
+    requests.length = 0;
+    const next = await open();
+    await Promise.all(next.messages.map(historyAttachments));
+    expect(requests).toHaveLength(5);
+    expect(requests.every(r => r.headers.authorization === token)).toBe(true);
+  } finally { router.stop(); }
+});
+
+it('matches the page, info and subagent timers on the same clock and at both observed closing times', async () => {
+  vi.useFakeTimers();
+  const rows = [];
+  for (const { input, project, times, requests } of polling) {
+    const sent: Wire[] = [], elapsed: number[] = [];
+    const start = Date.now();
+    const advance = (at: number) => vi.advanceTimersByTimeAsync(start + at - Date.now());
+    const view = new TalksView('https://example.test', async (url, init) => {
+      const r = serialized(url, init);
+      if (Date.now() > start && /\/(info|subagents)$/.test(r.url)) {
+        sent.push(r);
+        elapsed.push(Date.now() - start);
+      }
+      if (r.url.endsWith('/subagents')) {
+        const held = (r.body as { action: string }).action === 'pending';
+        await new Promise(resolve => setTimeout(resolve, held ? 20060 : 52));
+        return Response.json({ ok: true, data: { pending: [], children: [] } });
+      }
+      return Response.json({ conversations: [], folders: [] });
+    }, async () => 'TEST-ONLY', () => 'russian', async () => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      return project ? 'S:test' : '';
+    }, { refresh() {}, children() {} });
+    try {
+      const ready = view.list(100);
+      await advance(input.open);
+      await ready;
+      view.info();
+      view.agents.open();
+      await advance(input.created);
+      view.agents.created('chat');
+      for (const at of input.activity) {
+        await advance(at);
+        view.agents.nudge();
+      }
+      await advance(input.ends.at(-1)!);
+      const checkpoints = input.ends.map(end => ({
+        end, edt: times.filter(t => t <= end).length, kent: elapsed.filter(t => t <= end).length,
+      }));
+      rows.push({ project, checkpoints, requests: { edt: requests.length, kent: sent.length },
+        diff: [...differences(sent, requests), ...compareValues(elapsed, times, 'ms')] });
+    } finally { view.close(); }
+  }
+  await report('polling', rows);
+  expect(rows.flatMap(r => r.diff)).toEqual([]);
 });
 
 it('matches setSessionId on the initialized client, including no HTTP on reset and repeat', async () => {
@@ -1110,7 +1211,10 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   });
   const execute = ToolRegistry.prototype.executeToolCallWithMeta;
   const spy = vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
-    host.focused = !call.id.startsWith('ide-visual-blurred');
+    host.focused = !call.id.startsWith('ide-visual-blurred') && call.id !== 'ide-visual-invalid-scope';
+    if (call.id === 'ide-projects-description') {
+      await fs.copyFile('test/fixtures/edt-chat/description.xml', path.join(host.root, '.project'));
+    }
     if (call.id === 'metadata-object-module') {
       // The synthetic project's only BM object in MetadataProbe.
       await fs.mkdir(path.join(host.root, 'src/Configuration'), { recursive: true });
@@ -1477,7 +1581,8 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
       if (post?.role !== 'tool') continue;
       const receipt = post.content[0];
       if (scenario.key === 'code-worker') {
-        if (receipt.status === 'ok') {
+        // Only the preflight import/require rejection has no worker timer.
+        if (!JSON.parse(calls[index].function.arguments).code.includes('require(')) {
           const details = receipt.details!;
           for (const item of [details, ...(details.tool_calls as { duration_ms: number }[])]) {
             expect(item.duration_ms).toBeGreaterThanOrEqual(0);

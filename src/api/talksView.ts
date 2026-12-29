@@ -23,13 +23,28 @@ export type TalksResume = (token: string) => {
 
 export interface TalksViewEvents {
   filters?: Pick<Memento, 'get' | 'update'>;
-  refresh(): void;
+  refresh(revalidate?: boolean): void;
   children(parent: string, children: SubagentChild[]): void;
 }
 
 const api = '/chat_api/v1/';
 const chats = api + 'conversations/';
 const transient = new Set([0, 408, 429, 500, 502, 503, 504]);
+const sessionErrors = new Set(['no_session', 'session_not_found', 'invalid_session', 'user_session_conflict']);
+
+function waitForLoad(ms: number, signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    const timer = setTimeout(done, ms);
+    timer.unref();
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+    if (signal.aborted) done();
+    else signal.addEventListener('abort', done, { once: true });
+  });
+}
 
 // One interactive web client. A headless completion, token check or background
 // task must never start the page, its refresh timers or a subagent poll.
@@ -44,6 +59,8 @@ export class TalksView {
   get hasMore() { return this.more; }
   private token?: string;
   private sessionId = '';
+  private credentialsChanged = new AbortController();
+  private snapshots = new WeakMap<object, number>();
   private language = 'russian';
   private started = false;
   private loading?: Promise<void>;
@@ -54,6 +71,8 @@ export class TalksView {
   private appliedVersion = 0;
   private lastInfo = -Infinity;
   private listTimer?: ReturnType<typeof setInterval>;
+  private workspaceRetry?: ReturnType<typeof setTimeout>;
+  private workspaceAttempts = 0;
   visible = true;
 
   constructor(
@@ -79,6 +98,7 @@ export class TalksView {
 
   close() {
     this.setListAttached(false);
+    clearTimeout(this.workspaceRetry);
     this.lifetime.abort();
     this.token = undefined;
     this.resume = undefined;
@@ -99,6 +119,65 @@ export class TalksView {
   private headers(token: string | undefined) {
     // Before wink the Chromium Headers constructor stringifies undefined.
     return { Authorization: String(token), 'Content-Type': 'application/json', 'Session-Id': this.sessionId };
+  }
+
+  // ChatClient reuses the loaded branch for five minutes. Key the timestamp
+  // by the in-memory thread, so a replacement cannot inherit its freshness.
+  async freshSnapshot(thread: object) {
+    const loaded = this.snapshots.get(thread);
+    if (loaded === undefined || !this.token || this.signal.aborted) return false;
+    const token = await this.getToken();
+    return !this.signal.aborted && token === this.token && this.snapshots.get(thread) === loaded &&
+      Date.now() - loaded < 300_000;
+  }
+
+  rememberSnapshot(thread: object) {
+    if (!this.signal.aborted && this.token) this.snapshots.set(thread, Date.now());
+  }
+
+  forgetSnapshot(thread: object) {
+    this.snapshots.delete(thread);
+  }
+
+  // ChatPage._loadChatWithRetry applies to opening a conversation only.
+  // A failed load waits for the IDE to supply credentials, without replaying
+  // a message or asking for a new session on every 401.
+  async loadConversation<T>(request: () => Promise<T>, cancel: AbortSignal, onFailure: (error: unknown) => void) {
+    const signal = AbortSignal.any([cancel, this.signal]);
+    const background = [5000, 10000, 20000];
+    for (let round = 0; ; round++) {
+      let waits = 0;
+      for (let attempt = 0; ; attempt++) {
+        signal.throwIfAborted();
+        const changed = this.credentialsChanged.signal;
+        const session = this.sessionId;
+        try {
+          const data = await request();
+          signal.throwIfAborted();
+          return data;
+        } catch (error) {
+          signal.throwIfAborted();
+          const status = error instanceof NaparnikApiError ? error.statusCode : 0;
+          const type = error instanceof NaparnikApiError ? error.errorType : '';
+          if (status === 401 || (status === 403 && sessionErrors.has(type))) {
+            const alreadyChanged = changed.aborted || session !== this.sessionId;
+            if (++waits <= 2 && !alreadyChanged) await waitForLoad(10000, AbortSignal.any([signal, changed]));
+            signal.throwIfAborted();
+            if (alreadyChanged || changed.aborted) {
+              attempt = -1;
+              continue;
+            }
+          } else if (attempt < 2 && (status === 0 || status === 408 || status === 429 || status >= 500)) {
+            await waitForLoad(attempt ? 1500 : 500, signal);
+            continue;
+          }
+          if (round >= background.length) throw error;
+          onFailure(error);
+          await waitForLoad(background[round], signal);
+          break;
+        }
+      }
+    }
   }
 
   private async retry<T>(request: () => Promise<T>, delays: number[], onlyTransient = false) {
@@ -211,6 +290,20 @@ export class TalksView {
     this.signal.addEventListener('abort', () => clearInterval(info), { once: true });
   }
 
+  // PluginStatusService gates warmUp on workspace validation. After the
+  // initial attempts it switches to PeriodicRetryMs while the view is open.
+  private retryWorkspace(error: unknown) {
+    if (this.signal.aborted || !(error instanceof NaparnikApiError || error instanceof TypeError ||
+      error instanceof SyntaxError || (error instanceof Error && error.name === 'TimeoutError'))) return;
+    if (error instanceof NaparnikApiError && (error.statusCode === 403 ||
+      (error.statusCode === 401 && error.errorType === 'token_not_found'))) return;
+    const base = [5000, 15000, 60000][this.workspaceAttempts++] ?? 300_000;
+    this.workspaceRetry = setTimeout(() => {
+      if (!this.signal.aborted && !this.started) this.events.refresh(true);
+    }, base / 2 + Math.floor(Math.random() * base));
+    this.workspaceRetry.unref();
+  }
+
   private async refresh(limit: number, quiet: boolean, more: boolean) {
     const token = await this.getToken();
     this.signal.throwIfAborted();
@@ -219,10 +312,14 @@ export class TalksView {
     const cold = !this.token && !previous;
     let warmup: Promise<void> | undefined;
     if (!this.started) {
+      clearTimeout(this.workspaceRetry);
       this.workspaces.restore(this.base, token, previous?.filter);
       const status = cold && this.startWorkspace?.(token, this.signal);
       if (status) {
-        await status;
+        try { await status; } catch (error) {
+          this.retryWorkspace(error);
+          throw error;
+        }
         this.signal.throwIfAborted();
       }
       this.started = true;
@@ -238,6 +335,12 @@ export class TalksView {
     this.signal.throwIfAborted();
     this.resume = undefined;
     this.language = this.getLanguage();
+    if (token !== this.token || session !== this.sessionId) this.snapshots = new WeakMap();
+    if (token !== this.token || (session && session !== this.sessionId)) {
+      const previousCredentials = this.credentialsChanged;
+      this.credentialsChanged = new AbortController();
+      previousCredentials.abort();
+    }
     if (cold) {
       // wink: language, then token, then session. Requests for the same token
       // share an in-flight list, but folders have independent listeners.

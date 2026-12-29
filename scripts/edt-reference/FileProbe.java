@@ -285,7 +285,19 @@ public class FileProbe {
             for (String name : List.of("dist", "out", "target", "build")) {
                 if (!result.contains(json.serialize(dir.resolve(name).toString()))) throw new AssertionError(result);
             }
+            // The two tools do not share the same exclusions. Check actual
+            // SearchText over identical XML markers, including ignored paths.
+            for (String name : names) Files.writeString(dir.resolve(name).resolve("Configuration.xml"), "<Name>STAND_XML</Name>");
+            Files.writeString(dir.resolve("dist/1Cv8.1CD"), "STAND_XML");
+            run("search-stand", "SearchText", Map.of("search_query", "STAND_XML"));
+            var search = cases.removeLast().result().content;
+            if (!search.contains("\"total_results\": 2,")) throw new AssertionError(search);
+            for (String name : List.of("dist", "out")) {
+                if (!search.contains(json.serialize(dir.resolve(name).resolve("Configuration.xml").toString()))) throw new AssertionError(search);
+            }
         } finally {
+            Files.deleteIfExists(dir.resolve("dist/1Cv8.1CD"));
+            for (String name : names) Files.deleteIfExists(dir.resolve(name).resolve("Configuration.xml"));
             for (String name : names) Files.deleteIfExists(dir.resolve(name));
             Files.delete(dir);
         }
@@ -309,6 +321,8 @@ public class FileProbe {
         String path = module.toString();
         run("read", "Read", Map.of("path", path));
         run("read-part", "Read", Map.of("path", path, "first_line", 2, "lines_number", 1));
+        run("read-strings", "Read", Map.of("path", path, "first_line", "2", "lines_number", "1"));
+        run("error-read-lines", "Read", Map.of("path", path, "lines_number", 1.5));
         run("read-end", "Read", Map.of("path", path, "first_line", 5));
         run("read-project", "Read", Map.of("path", root.resolve(".project").toString()));
         run("error-read-missing", "Read", Map.of("path", root.resolve("missing.bsl").toString()));
@@ -322,6 +336,8 @@ public class FileProbe {
         run("search-count", "SearchText", Map.of("search_query", "Процедур", "output_mode", "count"));
         run("search-files", "SearchText", Map.of("search_query", "NPL-754", "output_mode", "files_with_matches"));
         run("search-part", "SearchText", Map.of("search_query", ".", "max_count", 1, "first_index", 1));
+        run("search-strings", "SearchText", Map.of("search_query", "процедур", "case_sensitive", "false", "max_count", "1", "first_index", "1"));
+        run("error-search-count", "SearchText", Map.of("search_query", "NPL", "max_count", "bad"));
         run("search-missing", "SearchText", Map.of("search_query", "A|B", "regex", false));
         run("error-search-blank", "SearchText", Map.of());
         run("error-search-path", "SearchText", Map.of("search_query", "NPL", "path", root.resolve("missing.bsl").toString()));
@@ -334,6 +350,11 @@ public class FileProbe {
         run("glob-modified", "Glob", Map.of("sort", "modified", "max_count", 2));
         run("glob-first", "Glob", Map.of("depth", 0, "max_count", 1));
         run("glob-ignore", "Glob", Map.of("pattern", "*.bsl", "ignore", List.of("src/")));
+        run("glob-ignore-case", "Glob", Map.of("pattern", "*.BSL", "ignore_case", true, "ignore", List.of("SRC/")));
+        run("glob-slash", "Glob", Map.of("pattern", "src/CommonModules/"));
+        run("glob-strings", "Glob", Map.of("depth", "0", "max_count", "1", "ignore_case", "false"));
+        run("error-glob-depth", "Glob", Map.of("depth", "bad"));
+        run("error-glob-pattern", "Glob", Map.of("pattern", List.of("*.bsl")));
         run("error-glob-sort", "Glob", Map.of("sort", "random"));
         run("error-glob-path", "Glob", Map.of("path", path));
         String rel = "src/CommonModules/Trace/Module.bsl";
@@ -361,6 +382,9 @@ public class FileProbe {
         project = null;
         run("search-empty", "SearchText", Map.of("search_query", "NPL-754"));
         run("error-glob-empty", "Glob", Map.of());
+        // Exact arguments observed in the empty-workspace NPL-754 run.
+        // JGitMcpTool checks the workspace before dispatching to a command.
+        run("error-git-log-empty", "JGit", Map.of("args", List.of("log", "--all", "--grep", "NPL-754", "--oneline", "-n50")));
         Files.writeString(Path.of(argv[1]), json.serialize(cases));
     }
 }

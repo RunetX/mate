@@ -121,7 +121,7 @@ export class TalksRuns {
   private delivering = false;
 
   constructor(private readonly parent: string, private readonly session: string, private readonly lease: string,
-    private readonly post: RunAction, private readonly attach: (uuid: string, signal: AbortSignal) => void,
+    private readonly post: RunAction,
     private readonly onActivity: () => void) {}
 
   // SubagentService.processing ends when the initial send returns, even if
@@ -238,7 +238,6 @@ export class TalksRuns {
         throw Error('Invalid child');
       if (delivered(chat, uuid)) return;
       const request = childRequest(run, chat);
-      for (const file of request.attachments ?? []) this.attach(file.uuid, signal);
       turn = { request, denied: deniedTools(run.profile), steer, signal, enterTools() {
         job.handlingTools = true;
         release();

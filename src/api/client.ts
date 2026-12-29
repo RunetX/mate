@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createTalksBody, talksLanguage, talksMessage } from './talks';
 import { TalksView, type TalksFolders, type TalksResume, type TalksViewEvents } from './talksView';
 import { streamTalks } from './talksStream';
+import { TalksAttachments, validAttachmentId } from './talksAttachments';
 import { TalksProject, TalksSession } from './talksSession';
 import type { TalksIds } from './talksIds';
 import { interpretMessageStream, parseSseJsonStream, StreamEvent } from './sse';
@@ -50,6 +51,7 @@ export class NaparnikClient {
   private readonly getUiLanguage: () => UiLanguage;
   private readonly fetchImpl: typeof fetch;
   private readonly session: TalksSession;
+  private attachments?: TalksAttachments;
   get talksIdentity() { return this.session.current; }
   get defaultSource() { return this.resolvePrimarySource(); }
 
@@ -154,7 +156,8 @@ export class NaparnikClient {
     // even though Java has already obtained the project session at this point.
     if (source === 'chat_api' && options?.onTalksToken) headers['Session-Id'] = '';
     options?.signal?.throwIfAborted();
-    const response = await this.fetchImpl(this.buildUrl(path, options?.query), {
+    const url = this.buildUrl(path, options?.query);
+    const response = await this.fetchImpl(url, {
       method,
       redirect: 'error',
       headers,
@@ -177,11 +180,17 @@ export class NaparnikClient {
     const data = JSON.parse(text) as T;
 
     // The web client requests the session parameters after createChat and loadChat only.
-    if (source === 'chat_api' && options?.userParameters && headers['Session-Id'] && !options.signal?.aborted) {
-      void this.fetchImpl(this.buildUrl('/chat_api/v1/conversations/user_parameters'), {
-        method: 'GET', redirect: 'error', signal: options?.signal,
-        headers: { Authorization: headers.Authorization, 'Session-Id': headers['Session-Id'] },
-      }).then(r => r.json()).catch(() => undefined);
+    if (source === 'chat_api' && options?.userParameters && !options.signal?.aborted && url === this.buildUrl(path, options.query)) {
+      if (headers['Session-Id']) {
+        void this.fetchImpl(this.buildUrl('/chat_api/v1/conversations/user_parameters'), {
+          method: 'GET', redirect: 'error', signal: options.signal,
+          headers: { Authorization: headers.Authorization, 'Session-Id': headers['Session-Id'] },
+        }).then(r => r.json()).catch(() => undefined);
+      }
+      if (method === 'GET') {
+        const chat = data as ConversationDetails;
+        if (Array.isArray(chat?.messages)) this.talksAttachments(headers).hydrate(chat.messages, options.signal);
+      }
     }
     return data;
   }
@@ -516,30 +525,32 @@ export class NaparnikClient {
     );
   }
 
+  private talksAttachments(headers: Record<string, string>) {
+    const endpoint = this.buildUrl('/chat_api/v1/attachments');
+    const token = headers.Authorization, session = headers['Session-Id'];
+    if (!this.attachments?.matches(endpoint, token, session)) {
+      this.attachments = new TalksAttachments(endpoint, token, session, this.fetchImpl, r => this.throwResponseError(r));
+    }
+    return this.attachments;
+  }
+
   public async uploadTalksAttachment(name: string, file: Blob, signal?: AbortSignal): Promise<string> {
     const headers = await this.getAuthHeaders('chat_api', undefined, signal);
     const body = new FormData();
     body.append('file', file, name);
-    const endpoint = this.buildUrl('/chat_api/v1/attachments');
+    const files = this.talksAttachments(headers);
     signal?.throwIfAborted();
-    const response = await this.fetchImpl(endpoint, { method: 'POST', redirect: 'error', signal, headers, body });
+    const response = await this.fetchImpl(files.url, { method: 'POST', redirect: 'error', signal, headers, body });
     if (!response.ok) await this.throwResponseError(response);
     const uploaded = await response.json() as { uuid?: string; status?: string };
-    if (!uploaded.uuid || !/^[a-zA-Z0-9_-]+$/.test(uploaded.uuid)) throw new Error('Сервис не вернул UUID вложения.');
+    if (!validAttachmentId(uploaded.uuid)) throw new Error('Сервис не вернул UUID вложения.');
     const uuid = uploaded.uuid;
-    const info = async () => {
-      signal?.throwIfAborted();
-      const res = await this.fetchImpl(endpoint + '/' + uuid, { method: 'GET', redirect: 'error', signal,
-        headers: { ...headers, 'Content-Type': 'application/json' } });
-      if (!res.ok) await this.throwResponseError(res);
-      return await res.json() as { status: string };
-    };
-    await info().catch(() => undefined);
+    await files.info(uuid, signal).catch(() => undefined);
     signal?.throwIfAborted();
     if (uploaded.status === 'ready') return uuid;
     const end = Date.now() + 120000;
     for (;;) {
-      const { status } = await info();
+      const { status } = await files.info(uuid, signal, true);
       if (status === 'ready') return uuid;
       if (status === 'error') throw new NaparnikApiError(409, 'attachment_processing_error', 'Ошибка обработки вложения.');
       if (Date.now() > end) throw new NaparnikApiError(408, 'attachment_timeout', 'Время обработки вложения истекло.');
@@ -597,6 +608,10 @@ export class NaparnikClient {
 
     signal?.throwIfAborted();
     if (target === 'chat_api') {
+      if (!request.regenerate && request.role !== 'tool' && request.attachments?.length) {
+        const files = this.talksAttachments(headers);
+        for (const file of request.attachments) void files.info(file.uuid, signal).catch(() => {});
+      }
       yield* streamTalks({
         url: this.buildUrl(`${prefix}/conversations/${encodeURIComponent(conversationUuid)}/messages`),
         headers, signal, fetchImpl: this.fetchImpl, payload: talksMessage(request),

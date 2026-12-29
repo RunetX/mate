@@ -2,7 +2,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ChatWorkMode, UiLanguage } from '../api/types';
 import { numberedContent } from './edtWorkspace';
-import { mutationLocation } from './edtMutations';
+import { editDraftText, refusedOverwrite, WriteRefusals, writeText } from './edtMutations';
 import type { RegisteredTool, ToolExecutionMeta } from './registry';
 
 export const planTools = new Set(['ReadPlanFile', 'WritePlanFile', 'EditPlanFile', 'DeletePlanFile']);
@@ -33,11 +33,12 @@ export function missingPlanPath(language: UiLanguage) {
 // file capability. Plan mode cannot mutate the workspace, even through a wrapper.
 export class PlanDraft {
   private content?: string;
+  private readonly refusals = new WriteRefusals();
 
   get text() { return this.content; }
 
   action(name: string, mode: () => ChatWorkMode, currentPath?: () => string | undefined,
-    language: UiLanguage = 'ru'): RegisteredTool['execute'] {
+    language: UiLanguage = 'ru', instruction = ''): RegisteredTool['execute'] {
     return async (args, ctx) => {
       ctx.signal?.throwIfAborted();
       // Only the display path enters the receipt. Never open it on disk.
@@ -47,31 +48,43 @@ export class PlanDraft {
       const meta: ToolExecutionMeta = { planFile: file };
       if (mode() !== 'plan') throw Error('План доступен только в режиме планирования.');
       const keys = name === 'EditPlanFile' ? ['old_content', 'new_content'] : name === 'WritePlanFile' ? ['content'] : [];
-      if (Object.keys(args).some(k => !keys.includes(k)) || keys.some(k => typeof args[k] !== 'string')) {
+      if (Object.keys(args).some(k => !keys.includes(k))) {
         throw Error('Недопустимые параметры файла плана.');
       }
-      if (name !== 'WritePlanFile' && this.content === undefined) throw Error('Plan file does not exist.');
-      let next: string | undefined;
-      if (name === 'ReadPlanFile') return { status: 'ok', content: numberedContent(file, this.content!), meta };
-      if (name === 'WritePlanFile') {
-        if (this.content) throw Error('File already exists and is not empty.');
-        next = args.content as string;
-      } else if (name === 'EditPlanFile') {
-        const before = args.old_content as string;
-        const offset = this.content!.indexOf(before);
-        if (!before || offset === -1 || offset !== this.content!.lastIndexOf(before)) {
-          throw Error('Нужно одно точное вхождение old_content.');
-        }
-        meta.mutation = mutationLocation(this.content!, offset, before.length);
-        next = this.content!.slice(0, offset) + args.new_content + this.content!.slice(offset + before.length);
-      } else if (name === 'DeletePlanFile') {
-        meta.mutation = { removedLines: this.content ? this.content.split(/\r\n?|\n/).length : 0 };
-      } else throw Error('Неизвестная операция с планом.');
-      if (next && next.length > 256 * 1024) throw Error('Превышен размер плана.');
-      this.content = next;
-      const content = name === 'WritePlanFile' ? 'File written: "' + file + '".\n'
-        : (next === undefined ? 'File deleted: "' : 'File updated: "') + path.basename(file) + '".';
-      return { status: 'ok', content, meta };
+      // Preserve the base operation's receipt on errors as well as successes.
+      const protection = this.refusals.forDialog('draft', file);
+      try {
+        let next: string | undefined;
+        if (name === 'WritePlanFile') {
+          next = writeText(args);
+          if (this.content) {
+            protection.refused();
+            throw refusedOverwrite(file);
+          }
+        } else if (this.content === undefined) {
+          if (name === 'ReadPlanFile') throw Error('The file "' + file + '" does not exist within the IDE project context.');
+          if (name === 'EditPlanFile') throw Error('The file "' + path.basename(file) +
+            '" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope. Use the `Write` tool to create a new file.');
+          throw Error('The file "' + file + '" does not exist.');
+        } else if (name === 'ReadPlanFile') {
+          return { status: 'ok', content: numberedContent(file, this.content), meta };
+        } else if (name === 'EditPlanFile') {
+          const change = editDraftText({ ...args, path: file }, this.content);
+          meta.mutation = change.position;
+          next = change.content;
+        } else if (name === 'DeletePlanFile') {
+          protection.checkDelete(instruction, file);
+          meta.mutation = { removedLines: this.content ? this.content.split(/\r\n?|\n/).length : 0 };
+        } else throw Error('Неизвестная операция с планом.');
+        if (next && next.length > 256 * 1024) throw Error('Превышен размер плана.');
+        if (name !== 'EditPlanFile') protection.clear();
+        this.content = next;
+        const content = name === 'WritePlanFile' ? 'File written: "' + file + '".\n'
+          : (next === undefined ? 'File deleted: "' : 'File updated: "') + path.basename(file) + '".';
+        return { status: 'ok', content, meta };
+      } catch (error) {
+        return { status: 'error', content: error instanceof Error ? error.message : String(error), meta };
+      }
     };
   }
 }

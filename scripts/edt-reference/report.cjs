@@ -12,7 +12,7 @@ const base = path.resolve('builds/edt111/harness');
 fs.mkdirSync(base, { recursive: true });
 const dir = fs.mkdtempSync(path.join(base, 'report-'));
 const run = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run',
-  'test/edtReference.test.ts', 'test/talksRuns.test.ts', 'test/talksSubagents.test.ts'], {
+  'test/edtReference.test.ts', 'test/talksRuns.test.ts', 'test/talksSubagents.test.ts', 'test/talksSession.test.ts'], {
   stdio: 'inherit', env: { ...process.env, KENT_EDT_DIFF: '1', KENT_EDT_REPORT_DIR: dir },
 });
 if (run.error) throw run.error;
@@ -30,6 +30,9 @@ const sessionChanges = read('session-change');
 const workspace = read('empty-workspace');
 const starts = ['empty', 'project'].map(key => read('workspace-start-' + key));
 const history = read('workspace-filter');
+const recovery = read('session-recovery');
+const attachments = read('attachments');
+const polling = read('polling');
 const compact = read('compact');
 const runLabels = {
   requests: 'Дочерний диалог и результат',
@@ -118,6 +121,23 @@ if (workspace && history) {
   ]);
 }
 
+if (recovery && attachments) {
+  add('### Открытие диалога, повторы и вложения', '',
+    'Исходный JS и Кент получают одинаковые HTTP-ошибки и смену сессии от тестового моста. Проверяются адреса, заголовки, задержки повторов и итоговый статус. Для вложений сверены также имена файлов, повтор после 404 и граница пяти минут с загрузки диалога.');
+  const names = { refresh: 'Смена сессии', limited: 'Лимит ожиданий', timeout: 'Сессия не сменилась',
+    denied: 'Отказ и временные ошибки', failed: 'Повторы исчерпаны', load: 'Вложения, дубликат и 404',
+    cached: 'Открытие через 299 999 мс', expired: 'Открытие через 300 000 мс', retry: 'Следующие пять минут' };
+  table(['Проверка', 'Запросы', 'Различия'], [...recovery, ...attachments].map(row =>
+    [names[row.action] ?? row.action, pair(row.requests), row.diff.length]));
+}
+
+if (polling) {
+  add('### Фоновые запросы по общим часам', '',
+    'Воспроизведены таймеры страницы, а также запросы info, pending и list_children. Обе стороны получили одинаковые моменты открытия страницы, создания диалога и активности. Очередь пуста. Ответ pending задержан на 20 060 мс, list_children на 52 мс. Число запросов показано на двух отметках времени из записей recheck и EDT. Счёт ведётся после первого info. Время и содержимое сверяются для всей записи.');
+  table(['Условия', 'Отметка, мс', 'Запросы к отметке', 'Различия за весь интервал'], polling.flatMap(row =>
+    row.checkpoints.map((point, i) => [row.project ? 'Demo' : 'Без проекта', point.end, pair(point), i ? row.diff.length : '—'])));
+}
+
 if (compact) {
   add('### Сжатие контекста', '',
     'На одинаковых ответах user_compact сверены исходящие запросы и число токенов после команды. ' +
@@ -158,7 +178,7 @@ add('В shell второй пакет использует идентифика�
   '', 'В git обе стороны создают первый коммит. Перед сравнением короткий хеш в ответе сверяется с HEAD своего репозитория. Также проверяются автор, сообщение, число коммитов и список файлов.',
   '', 'В столбце подтверждений сверяются решения чата. Дополнительные диалоги безопасности Кента перед вычислением JShell и включением ранее подготовленного модуля в коммит проверяются отдельно и не входят в счётчик подтверждений чата.');
 add('### Решения веб-клиента', '',
-  'Оригинальные сборки и Кент получают одинаковые синтетические события и действия пользователя. В plan-write проверяются данные проекта до и после одобрения плана, создание и правка файла. В plan-file четыре вызова обёрток передаются в оригинальные Write, Read, Edit и Delete. Эти четыре результата проверяются в составе HTTP и не входят в таблицу Java. Сравниваются запуск инструментов, подтверждения, последнее сообщение и состояние клиента, а также все HTTP-запросы от создания диалога. Отладка проверена в двух состояниях. Здесь показан запрет, в группе ide выше доступ включён.');
+  'Оригинальные сборки и Кент получают одинаковые синтетические события и действия пользователя. В plan-write проверяются данные проекта до и после одобрения плана, создание и правка файла. В plan-file 15 вызовов обёрток передаются в оригинальные Write, Read, Edit и Delete. Эти результаты проверяются в составе HTTP и не входят в таблицу Java. Сравниваются запуск инструментов, подтверждения, последнее сообщение и состояние клиента, а также все HTTP-запросы от создания диалога. Отладка проверена в двух состояниях. Здесь показан запрет, в группе ide выше доступ включён.');
 table(['Сценарий', 'Инструменты', 'Вызовы в SSE', 'HTTP', 'Различия решений', 'Различия HTTP'],
   Object.entries(web).map(([key, s]) => [key, s && [...new Set(s.names)].join(', '), s?.names.length, s?.requests, s?.decisions.length, s?.http.length]));
 if (Object.values(web).every(Boolean)) {
@@ -182,7 +202,9 @@ const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t
 const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0) +
   (workspace?.diff.length ?? 0) + starts.flatMap(step => step?.diff ?? []).length + (history?.flatMap(step => step.diff).length ?? 0) +
   (compact?.flatMap(row => row.http).length ?? 0), compactCounter: compact?.flatMap(row => row.counter).length ?? 0, handlers: handlerDiff.length,
-  disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length, subagents: runs.flatMap(t => t?.diff ?? []).length };
+  recovery: recovery?.flatMap(step => step.diff).length, attachments: attachments?.flatMap(step => step.diff).length,
+  polling: polling?.flatMap(step => step.diff).length, disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length,
+  subagents: runs.flatMap(t => t?.diff ?? []).length };
 add('## Запуск установленных клиентов после исправления', '',
   'Отдельные записи открытия чата без отправки вопросов. Сравнены запросы Chromium с соответствующими запросами Кента. Создание сессий Java сопоставлено отдельно. Скрытые поля не проверены.');
 const openings = ['start-empty', 'start-project'].map(key => pairs[key]);
@@ -195,7 +217,7 @@ table(['Сценарий', 'Сопоставлено HTTP', 'Сессии EDT / 
   }));
 add('## NPL-754 в установленных клиентах', '',
   'Строки взяты из [результатов последних парных сравнений](edt-live-results.json). Запросы Кента сопоставлены с сохранёнными записями Chromium и Java. В строгую проверку синтетических сценариев эти независимые ответы не входят. [Условия и ограничения](edt-live-pair.md).');
-const latest = ['recheck-empty', 'recheck-project'].map(key => pairs[key]);
+const latest = ['toolcheck-empty', 'toolcheck-project'].map(key => pairs[key]);
 table(['Сценарий', 'Токены EDT / Кент', 'Различия сессий', 'Последовательность', 'Заголовки приложения', 'Статусы', 'Транспорт',
   'Обычные поля JSON', 'Каталог по имени / позиции за один ход', 'Поля результатов', 'Время инструментов', 'Поля SSE'],
   latest.map(({ counts: c, first: f, catalog: t, session }, i) => {
@@ -207,7 +229,13 @@ table(['Сценарий', 'HTTP с созданием сессий', 'Отве�
   latest.map(({ edt, kent, session }, i) => [i ? 'Demo' : 'Без папки', pair({ edt: edt.http + session.edt, kent: kent.http }),
     ...['answered', 'callCount', 'markerPosts',
     'markerAnswers', 'streams', 'events'].map(field => pair({ edt: edt[field], kent: kent[field] }))]));
-add('Кент прошёл полные диалоги повторно после исправления запуска. В серии без папки два запроса названия получили HTTP 424, третий вернул 200. На тех же отказах в title-retry оригинальный JS повторяет запросы в том же порядке.');
+add('В Demo последний pending в Кенте отменён при закрытии после третьего ответа, в EDT сопоставленный запрос получил 200. Для отменённого запроса заголовки и принадлежность сессии проверяются до учёта отмены.');
+table(['Сценарий', 'Определений по имени', 'Изменений порядка исключений ZipCreate', 'Других изменений определений', 'Сопоставлено результатов', 'Только EDT', 'Только Кент'],
+  latest.map(({ catalog, compared, edt, kent }, i) => [i ? 'Demo' : 'Без папки',
+    pair({ edt: edt.catalogSizes.reduce((sum, n) => sum + n, 0), kent: kent.catalogSizes.reduce((sum, n) => sum + n, 0) }),
+    catalog.exclusionOrderOnly, catalog.otherDefinitionChanges, compared.results,
+    compared.unmatchedEdtResults, compared.unmatchedKentResults]));
+add('Изменение порядка исключений подтверждается только при совпадении хешей обоих определений с записями до обезличивания и равенстве всего остального текста и схемы. Исходные счётчики различий сохранены. Имена изменившихся заголовков транспорта перечислены в headerDifferences файла edt-live-results.json.');
 add('## Ранние диалоги NPL-754 от ' + live.date, '',
   'Это наблюдения до последних исправлений запуска чата и обработчиков. При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
 const sessions = [['Кент без папки', live.kent.empty], ['Кент Demo', live.kent.project],
@@ -235,7 +263,8 @@ table(['Завершённые пары', 'Ходы с разными вызов
   Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
 add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
   sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
-const summary = { measured, missing, counts, http, sessionChanges, workspace, starts, history, compact, groups, streams, web, runs, unchecked, onlyErrors, observations, live, openings, latest };
+const summary = { measured, missing, counts, http, sessionChanges, workspace, starts, history, recovery, attachments, polling,
+  compact, groups, streams, web, runs, unchecked, onlyErrors, observations, live, openings, latest };
 const output = lines.join('\n');
 for (const folder of [dir, base]) {
   fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');

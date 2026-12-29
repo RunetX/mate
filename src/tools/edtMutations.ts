@@ -60,7 +60,7 @@ function prefixed(text: string) {
 const unprefix = (text: string) => prefixed(text) ? text.replace(/^[ \d]{7}:/gm, '') : text;
 const normalize = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
-function writeText(args: Args) {
+export function writeText(args: Args) {
   if (typeof args.content !== 'string') throw Error('`content` is required.');
   if (prefixed(args.content)) throw Error('`content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it from every line and call `Write` again.');
   const endings = String(args.line_endings ?? '').trim().toUpperCase();
@@ -115,8 +115,7 @@ function prepareEdit(args: Args, original: string, before: string, after: string
 }
 
 // Only translate replacement errors. Preserve messages from the workspace guard, preview or rollback.
-function editFailure(message: string, original: string, before: string, after: string) {
-  const { error, matches, notFound } = replaceContent(original, before, after);
+function editFailure(message: string, original: string, { error, matches, notFound }: ReturnType<typeof replaceContent>) {
   if (error !== message) return message;
   if (notFound) return noMatch;
   if (!matches?.length) return message;
@@ -130,6 +129,20 @@ function editFailure(message: string, original: string, before: string, after: s
   if (matches.length > 20) lines.push('- ... and ' + (matches.length - 20) + ' more');
   lines.push('Retry with `occurrence` set to the numbered exact match you want, or change `old_content` to a unique fragment with more surrounding lines (minimum 3).');
   return lines.join('\n');
+}
+
+// Share the text and location checks with the private plan. No path lookup or file I/O.
+export function editDraftText(args: Args, original: string) {
+  const { before, after } = editText(args);
+  const { position } = prepareEdit(args, original, before, after);
+  if (!position) throw Error(noMatch);
+  const change = replaceContent(original, before, after);
+  if (!change.ok) throw Error(editFailure(change.error!, original, change));
+  return { content: change.newContent, position };
+}
+
+export function refusedOverwrite(file: string) {
+  return Error('The file "' + file + '" already exists and is not empty. Only if the user explicitly asked to replace this existing file\'s whole content, call `Write` again with "overwrite": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`.');
 }
 
 // All writes go through the same self-confirming tools, including their read-only checks and rollback stack.
@@ -151,7 +164,7 @@ export async function edtMutation(name: string, args: Args, ctx: ToolExecutionCo
   if (content !== undefined) {
     if (stat?.size && args.overwrite !== true) {
       protection?.refused();
-      throw Error('The file "' + args.path + '" already exists and is not empty. Only if the user explicitly asked to replace this existing file\'s whole content, call `Write` again with "overwrite": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`.');
+      throw refusedOverwrite(args.path);
     }
     const result = await tool.execute({ path: relative, content }, {
       ...ctx, validateWrite: async (target, expected) => {
@@ -174,7 +187,9 @@ export async function edtMutation(name: string, args: Args, ctx: ToolExecutionCo
     },
   });
   if (result.status !== 'ok') {
-    if (parts && result.status === 'error') result.content = editFailure(result.content, original, parts.before, parts.after);
+    if (parts && result.status === 'error') {
+      result.content = editFailure(result.content, original, replaceContent(original, parts.before, parts.after));
+    }
     return result;
   }
   if (name === 'Delete') protection?.clear();

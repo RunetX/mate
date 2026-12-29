@@ -1,0 +1,171 @@
+[
+  {
+    "project": false,
+    "input": {
+      "open": 5203,
+      "created": 10584,
+      "activity": [
+        10803,
+        24835,
+        39243
+      ],
+      "ends": [
+        33264,
+        45783
+      ]
+    },
+    "times": [
+      5203,
+      35203,
+      40000
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/api/v1/info",
+        "headers": {}
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": ""
+        },
+        "body": {
+          "action": "list_children",
+          "parent_uuid": "chat"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/api/v1/info",
+        "headers": {}
+      }
+    ]
+  },
+  {
+    "project": true,
+    "input": {
+      "open": 5120,
+      "created": 10360,
+      "activity": [
+        10633,
+        18580,
+        50114,
+        69160
+      ],
+      "ends": [
+        42670,
+        91502
+      ]
+    },
+    "times": [
+      5120,
+      10633,
+      30943,
+      35120,
+      40000,
+      51253,
+      65172,
+      71563,
+      80000
+    ],
+    "requests": [
+      {
+        "method": "GET",
+        "url": "https://example.test/api/v1/info",
+        "headers": {}
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "pending",
+          "wait_s": 20
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "pending",
+          "wait_s": 20
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "list_children",
+          "parent_uuid": "chat"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/api/v1/info",
+        "headers": {}
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "pending",
+          "wait_s": 20
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "list_children",
+          "parent_uuid": "chat"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/subagents",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "action": "pending",
+          "wait_s": 20
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/api/v1/info",
+        "headers": {}
+      }
+    ]
+  }
+]

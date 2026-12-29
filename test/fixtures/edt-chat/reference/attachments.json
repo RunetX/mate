@@ -1,0 +1,203 @@
+{
+  "history": {
+    "uuid": "chat",
+    "title": "Files",
+    "skill_name": "custom",
+    "create_time": "2026-01-01T00:00:00Z",
+    "messages": [
+      {
+        "role": "user",
+        "uuid": "first",
+        "parent_uuid": null,
+        "content": {
+          "content": {
+            "instruction": "Проверить"
+          },
+          "attachments": [
+            {
+              "uuid": "note"
+            },
+            {
+              "uuid": "absent"
+            }
+          ]
+        }
+      },
+      {
+        "role": "user",
+        "uuid": "second",
+        "parent_uuid": "first",
+        "content": {
+          "content": {
+            "instruction": "[Pasted block #2.txt] [Вставлено ~10 строк #3]"
+          },
+          "attachments": [
+            {
+              "uuid": "note"
+            },
+            {
+              "uuid": "block"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "replies": {
+    "note": "report.txt",
+    "block": "file.txt",
+    "absent": "retry.txt"
+  },
+  "steps": [
+    {
+      "action": "load",
+      "elapsed": 0,
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/chat",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/attachments/note",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/attachments/absent",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/attachments/block",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ],
+      "names": [
+        [
+          "report.txt",
+          "absent"
+        ],
+        [
+          "Pasted block #2.txt",
+          "Вставлено ~10 строк #3.txt"
+        ]
+      ]
+    },
+    {
+      "action": "cached",
+      "elapsed": 299999,
+      "requests": [],
+      "names": [
+        [
+          "report.txt",
+          "absent"
+        ],
+        [
+          "Pasted block #2.txt",
+          "Вставлено ~10 строк #3.txt"
+        ]
+      ]
+    },
+    {
+      "action": "expired",
+      "elapsed": 1,
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/chat",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/attachments/absent",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ],
+      "names": [
+        [
+          "report.txt",
+          "retry.txt"
+        ],
+        [
+          "Pasted block #2.txt",
+          "Вставлено ~10 строк #3.txt"
+        ]
+      ]
+    },
+    {
+      "action": "retry",
+      "elapsed": 300000,
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/chat",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "session-id": "S:test"
+          }
+        }
+      ],
+      "names": [
+        [
+          "report.txt",
+          "retry.txt"
+        ],
+        [
+          "Pasted block #2.txt",
+          "Вставлено ~10 строк #3.txt"
+        ]
+      ]
+    }
+  ]
+}

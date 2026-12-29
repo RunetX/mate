@@ -40,6 +40,12 @@ const cases = [
     ['Code', { code: 'return null;' }],
     ['Code', { code: 'return (await tools.Read({path:"src/CommonModules/Trace/Module.bsl"})).content;' }],
     ['Code', { code: 'return require("fs");' }],
+    ['Code', { code: 'return await callTool("Execute", {x:1});' }],
+    ['Code', { code: 'await tools.Read({path:"src/CommonModules/Trace/Module.bsl"});\nreturn await callTool.raw("NoCall");' }],
+    ['Code', { code: 'await tools.Read.raw({path:"src/CommonModules/Trace/Module.bsl"});\nthrow Error("Demo");' }],
+    ['Code', { code: 'for(let n = 0; n < 20; n++) await tools.safe("NoCall");\nreturn Boolean(await tools.Read({path:"src/CommonModules/Trace/Module.bsl"}));' }],
+    ['Code', { code: 'const a = {}; a.self = a; try { await tools.Read(a) } catch(e) { return e.message; }' }],
+    ['Code', { code: 'try { await callTool("NoCall", {n:2}); } catch(e) { return [e.__sandboxKind,e.__sandboxCall,e.__sandboxTool,e.__sandboxArgs]; }' }],
   ]],
   ['unknown-skill', [['Skill', { name: 'missing' }]]],
 ];
@@ -87,8 +93,8 @@ async function scenario(key, inputs, receipts = []) {
   const posts = trace.requests.filter(r => r.body?.role === 'tool');
   if (key === 'code-worker') for (const [i, post] of posts.entries()) {
     const [receipt] = post.body.content;
-    assert.equal(receipt.status, i < 4 ? 'ok' : 'error', receipt.content);
-    if (receipt.status === 'ok') {
+    assert.equal(receipt.status, i >= 4 && i <= 7 ? 'error' : 'ok', receipt.content);
+    if (i !== 4) { // require() is rejected before the worker starts.
       for (const item of [receipt.details, ...receipt.details.tool_calls]) {
         assert.ok(Number.isFinite(item.duration_ms) && item.duration_ms >= 0);
         item.duration_ms = 3;
@@ -112,7 +118,7 @@ async function scenario(key, inputs, receipts = []) {
   const ide = new Set(['1c_debug', 'Execute', 'Delete']);
   const executed = posts.flatMap(post => post.body.content.filter(r => !ide.has(r.name) ||
     trace.calls.some(c => c.id === r.tool_call_id)).map(r => r.tool_call_id));
-  if (nestedRead) assert.equal(trace.calls.length, 1);
+  if (nestedRead) assert.equal(trace.calls.length, 4);
   return { key, sse, choices, executed, ...((receipts.length || nestedRead) && { bridge: trace.calls }),
     requests: trace.requests, confirmations: trace.confirmations, outcome: trace.outcomes[0] };
 }

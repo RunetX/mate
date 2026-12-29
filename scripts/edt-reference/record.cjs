@@ -410,7 +410,10 @@ async function main() {
     'workspace-start': { empty: await capture(false, { earlyList: true, warmup: true }),
       project: await capture(true, { earlyList: true, warmup: true }) },
     'session-change': await capture(true, { switchSessions: true }),
+    'session-recovery': await require('./session.cjs').record(capture),
     'workspace-filter': await require('./history.cjs').record(capture),
+    'attachments': await require('./attachments.cjs').record(capture),
+    'polling': await require('./polling.cjs').record(capture),
     'transport-retry': await require('./transport.cjs').record(capture),
   };
   const dir = path.join(fixtures, 'reference');
