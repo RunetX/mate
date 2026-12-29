@@ -7,6 +7,7 @@ import type { ReadOnlyPathGuard } from '../tools/fileTracker';
 import type { ToolRegistry } from '../tools/registry';
 import type { Unwrapper } from '../unwrapper/engine';
 import { selectRoot, selectedWorkspace } from './active';
+import { installedRuntimes, projectInfobases } from './infobases';
 import { Component, message, owner, persist, Project, safe, slash, titleOf } from './model';
 import { Panel, approve } from './panel';
 import { Declined, Operation, ProjectStateService } from './service';
@@ -80,6 +81,23 @@ export function registerProjects(
   function checkIdle() {
     if (service?.busy) throw new Error('Сначала дождитесь завершения операции с базой');
   }
+  const infobases = projectInfobases(home(ctx), r => {
+    assertTrusted();
+    if (r !== selectedWorkspace(folders())) throw new Error('Выбран другой проект');
+    return settings(r).bindings;
+  }, async (r, binding, project) => {
+    checkIdle();
+    const config = settings(r);
+    await ctx.globalState.update(keys(r), {
+      ...config, bindings: [binding], active: binding.id, layout: project && layout(project),
+    });
+    if (project && root === r) await activate(r);
+    void vscode.window.showInformationMessage(
+      'Кент · Создана тестовая база «' + binding.label + '» в ' + binding.address, 'Скопировать путь',
+    ).then(choice => {
+      if (choice) void vscode.env.clipboard.writeText(binding.address);
+    });
+  });
   async function pickRoot() {
     const items = folders();
     if (!items.length) {
@@ -380,6 +398,28 @@ export function registerProjects(
     await switchTo(r);
   }
   const commands: Record<string, (...a: any[]) => Promise<unknown>> = {
+    projectCreateInfobase: async () => {
+      const r = selectedWorkspace(folders());
+      if (!r) throw new Error('Сначала выберите проект Кента');
+      checkIdle();
+      if (infobases.bindings(r).length) throw new Error('К проекту уже привязана база.');
+      const runtimes = await installedRuntimes();
+      if (!runtimes.length) throw new Error('В Program Files не найден установленный Конфигуратор 1С.');
+      const platformVersion = await choose<string>('Платформа для новой базы',
+        runtimes.map(t => [t.version, t.version, t.exe]));
+      const loadConfiguration = await choose('Тестовая база', [
+        ['Загрузить основную конфигурацию из XML проекта', true],
+        ['Создать пустую базу', false],
+      ]);
+      const infobaseName = await vscode.window.showInputBox({
+        title: 'Название тестовой базы', value: path.basename(r), ignoreFocusOut: true,
+      });
+      if (!infobaseName) return;
+      await progress('Создание тестовой базы', signal =>
+        infobases.create(r, { platformVersion, loadConfiguration, infobaseName: infobaseName.trim() },
+          async detail => await vscode.window.showWarningMessage('Создать файловую базу 1С для тестирования?',
+            { modal: true, detail }, 'Создать') === 'Создать', signal));
+    },
     projectSetup: async () => openOrSetup(root ?? (await pickRoot()), 'setup'),
     projectSelect: async () => openOrSetup(await pickRoot(), 'select'),
     projectBinding: async () => {
@@ -491,5 +531,5 @@ export function registerProjects(
     },
   );
   initial();
-  return current;
+  return { current, infobases };
 }

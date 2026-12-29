@@ -32,6 +32,8 @@ export class EdtDialogs {
 
 export interface DialogContext {
   state: EdtDialog;
+  infobases?: import('../project/infobases').Infobases;
+  platformVersion?: string;
   instruction?: string;
   planPath?: () => string | undefined;
   language?: UiLanguage;
@@ -68,8 +70,8 @@ export function dialogTools(dialog: DialogContext, registry: ToolRegistry, proje
     ...external, isReadOnlyArgs: args => args.operation === 'scan' && !args.delete_contents,
     execute: (args, ctx) => importProjects(args, ctx, permitExternal),
   });
-  if (vscode.debug) actions.set('1c_debug', { ...external, isReadOnlyArgs: readDebug,
-    execute: (args, ctx) => debug1C(args, ctx, permitExternal) });
+  if (vscode.debug) actions.set('1c_debug', { ...external, timeoutMs: 1_260_000, isReadOnlyArgs: readDebug,
+    execute: (args, ctx) => debug1C(args, ctx, permitExternal, dialog.infobases, project, dialog.platformVersion) });
   if (typeof vscode.commands?.getCommands === 'function') {
     for (const name of ['JShellManual', 'JShellSession', 'JShell']) actions.set(name, {
       ...(name === 'JShell' ? external : { readOnly: true }),

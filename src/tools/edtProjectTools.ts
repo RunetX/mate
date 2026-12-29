@@ -1,7 +1,8 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { slash } from '../project/model';
+import { installedRuntimes, type Infobases } from '../project/infobases';
+import { message, slash } from '../project/model';
 import { confirmAction, declined } from './edtExternal';
 import { edtPath, projectInfo, source, walk } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
@@ -112,12 +113,80 @@ export function debugDenied(raw: string) {
     'Do not retry this call. Ask the user to enable "Debugging" in Settings → Advanced if debugging is really required.';
 }
 
-const debugReads = ['status', 'listBreakpoints', 'listConfigurations', 'getState'];
-export const readDebug = (args: Args) => debugReads.includes(String(args.command));
-export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: () => boolean) {
-  const root = rootOf(ctx);
-  const p = args.params as Args;
+const debugReads = ['status', 'listBreakpoints', 'listConfigurations', 'getState', 'listApplications', 'listRuntimes'];
+export const readDebug = (args: Args) => typeof args.command === 'string' && debugReads.includes(args.command);
+
+// The EDT bridge accepts JSON strings and up to two nested params wrappers.
+function debugParams(value: unknown): Args {
+  for (let depth = 0; depth <= 2; depth++) {
+    if (typeof value === 'string') {
+      try { value = JSON.parse(value); } catch { break; }
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) break;
+    const args = value as Args;
+    if (Object.keys(args).length !== 1 || !('params' in args)) return args;
+    value = args.params;
+  }
+  return {};
+}
+
+export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: () => boolean,
+  bases?: Infobases, project?: string, declaredVersion?: string) {
   const command = args.command;
+  if (command === 'listRuntimes') {
+    const runtimes = (await installedRuntimes()).map(({ version, arch, location }) =>
+      ({ name: '1C:Enterprise ' + version, version, arch, location }));
+    return ok({ success: true, action: command, runtimes, count: runtimes.length,
+      hint: runtimes.length ? 'Use an installed version as platformVersion in createInfobase.'
+        : 'No 1C:Enterprise installation with 1cv8.exe was found under Program Files.' });
+  }
+  const root = rootOf(ctx);
+  const projectName = project ?? projectInfo(root)?.name;
+  if (command === 'listApplications' || command === 'createInfobase') {
+    const p = debugParams(args.params);
+    if (!bases || !projectName) throw Error('Недоступны привязки текущего проекта Кента.');
+    const filter = typeof p.projectName === 'string' ? p.projectName.trim() : '';
+    const bindings = !filter || filter === projectName ? bases.bindings(root) : [];
+    if (command === 'listApplications') {
+      const applications = bindings.map(b => ({
+        applicationId: b.id, name: b.label, project: projectName, updateState: 'UNKNOWN',
+      }));
+      return ok({ success: true, action: command, applications, count: applications.length,
+        ...(filter && { projectFilter: filter }), hint: applications.length
+          ? 'These infobases are bound to the current project.'
+          : 'No applications: the project has no infobase yet - create one with command=createInfobase projectName=<project>.' });
+    }
+    if (!filter || filter !== projectName) return ok({ success: false, error: 'Project not found or not open: ' + filter });
+    if (bindings.length) return ok({ success: false, error: "Project '" + projectName + "' already has an infobase.",
+      applicationId: bindings[0].id });
+    if ((p.infobaseName != null && typeof p.infobaseName !== 'string') ||
+        (p.platformVersion != null && typeof p.platformVersion !== 'string') ||
+        (p.loadConfiguration != null && typeof p.loadConfiguration !== 'boolean')) {
+      return ok({ success: false, error: 'Expected infobaseName and platformVersion strings and a loadConfiguration boolean.' });
+    }
+    const platformVersion = p.platformVersion?.trim() || declaredVersion;
+    if (!platformVersion) return ok({ success: false,
+      error: 'Cannot tell which platform version to create the infobase with - pass platformVersion (see command=listRuntimes).' });
+    const infobaseName = p.infobaseName?.trim() || projectName;
+    const loadConfiguration = p.loadConfiguration ?? true;
+    if (!permitted()) return declined;
+    try {
+      const b = await bases.create(root, { infobaseName, platformVersion, loadConfiguration },
+        detail => confirmAction('Создать файловую базу 1С для тестирования?',
+          detail + '\nПуть новой базы получит модель.', ctx, permitted),
+        ctx.signal, permitted);
+      if (!b) return declined;
+      return ok({ success: true, action: command, projectName, infobaseName, platformVersion,
+        infobaseLocation: b.address, applicationId: b.id, ...(loadConfiguration && { updateState: 'UPDATED' }),
+        hint: 'The new file infobase is bound to the project in Kent.' });
+    } catch (error) {
+      ctx.signal?.throwIfAborted();
+      return ok({ success: false, error: message(error) });
+    }
+  }
+  if (command === 'updateInfobase') return ok({ success: false,
+    error: 'Обновление существующей базы через 1c_debug недоступно. При создании базы createInfobase загружает конфигурацию по умолчанию.' });
+  const p = args.params as Args;
   if (!p || typeof p !== 'object' || Array.isArray(p) || typeof command !== 'string' ||
       (p.projectName && p.projectName !== projectInfo(root)?.name) || p.sessionIndex && p.sessionIndex !== 0) {
     throw Error('Нужны параметры текущего проекта и активной сессии.');

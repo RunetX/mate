@@ -20,6 +20,7 @@ import { Designer, Native, pendingFromReport, Provider } from '../src/project/pr
 import { Declined, ProjectStateService, Session } from '../src/project/service';
 import { createProjectTools } from '../src/project/tools';
 import { locked, publish } from '../src/project/storage';
+import { projectInfobases } from '../src/project/infobases';
 
 const c: Component = { folder: 'src/cf', format: '2.21' };
 const project: Project = { version: 1, name: 'KentFixture', components: [c], git: false };
@@ -338,6 +339,34 @@ describe('Проекты Кента', () => {
 });
 
 const live = process.env.KENT_TEST_FIXTURE;
+  it.skipIf(!live)('интеграция создания новой базы с загрузкой XML и проверкой через Конфигуратор', async () => {
+    if (!live || !/^test-[a-f0-9]{32}$/.test(live)) throw new Error('Используйте test/verify-infobase.ps1');
+    const lab = path.resolve('builds/lab', live);
+    const platformVersion = (await fs.readFile(path.join(lab, 'fixture.txt'), 'utf8')).trim();
+    const home = path.join(temp, 'Тест Кента');
+    const empty = await projectInfobases(home, () => [], async () => {}).create(root, {
+      infobaseName: 'Пустая', platformVersion, loadConfiguration: false,
+    }, async () => true);
+    const blank = new Designer(empty!, temp, async () => undefined);
+    const blankDump = path.join(temp, 'blank');
+    await blank.export(c, blankDump, await blank.probe(c));
+    expect(await read(blankDump, 'Configuration.xml')).not.toContain('KentModule1');
+    await fs.cp(path.join(lab, 'xml'), local, { recursive: true });
+    const saved: Binding[] = [];
+    const bases = projectInfobases(home, () => saved, async (_, b) => { saved.push(b); });
+    const options = { infobaseName: 'Проверка', platformVersion, loadConfiguration: true };
+    const created = await bases.create(root, options, approve);
+    expect(saved).toEqual([created]);
+    expect(created).toMatchObject({ type: 'file', role: 'test', mode: 'strict' });
+    const designer = new Designer(created!, temp, async () => undefined);
+    const probe = await designer.probe(c);
+    expect(probe.pending).toBe(false);
+    const dump = path.join(temp, 'verified');
+    await designer.export(c, dump, probe);
+    for (const file of [moduleFile, other]) expect(await read(dump, file)).toBe(await read(local, file));
+    await expect(bases.create(root, options, approve)).rejects.toThrow('уже привязана');
+    expect(approve).toHaveBeenCalledOnce();
+  }, 180_000);
 it.skipIf(!live)(
   'интеграция с одноразовой ИБ из builds/lab',
   async () => {

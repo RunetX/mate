@@ -88,6 +88,11 @@
         "category": "Кент"
       },
       {
+        "command": "mate1c.projectCreateInfobase",
+        "title": "Создать тестовую базу 1С",
+        "category": "Кент"
+      },
+      {
         "command": "mate1c.projectBinding",
         "title": "Управлять привязками к базам",
         "category": "Кент"

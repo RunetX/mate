@@ -204,6 +204,32 @@ it('scans and imports real Eclipse descriptors under the selected root without t
   expect(await fs.readFile(path.join(child, '.project'), 'utf8')).toContain('Child');
 });
 
+it('limits infobase creation to the current project and never exposes existing connection details', async () => {
+  const create = vi.fn();
+  const bindings: import('../src/project/model').Binding[] = [];
+  dialog.infobases = { bindings: () => bindings, create };
+  registry = await edtRegistry(base, { root: host.root, dialog });
+  const command = 'createInfobase';
+  const projectName = 'Demo';
+  expect(await json('1c_debug', { command, params: { projectName: 'Other' } })).toEqual({
+    success: false, error: 'Project not found or not open: Other',
+  });
+  expect(await json('1c_debug', { command, params: { projectName } })).toMatchObject({
+    success: false, error: expect.stringContaining('listRuntimes'),
+  });
+  bindings.push({ id: 'id', label: 'Занято', type: 'server', mode: 'read', provider: 'designer',
+    role: 'production', address: 'secret-address', user: 'secret-user' });
+  expect(await json('1c_debug', { command, params: JSON.stringify({ params: { projectName } }) }))
+    .toMatchObject({ success: false, applicationId: 'id' });
+  expect((await json('1c_debug', { command: 'listApplications' })).applications).toEqual([
+    { applicationId: 'id', name: 'Занято', project: projectName, updateState: 'UNKNOWN' },
+  ]);
+  expect((await json('1c_debug', { command: 'listApplications', params: { projectName: 'Other' } })).count).toBe(0);
+  expect(create).not.toHaveBeenCalled();
+  expect(host.approve).not.toHaveBeenCalled();
+  expect(host.requests).not.toHaveBeenCalled();
+});
+
 it('uses VS Code breakpoints and filters out stack frames outside the project', async () => {
   const params = { modulePath: 'Example.bsl', lineNumber: 2 };
   expect(await json('1c_debug', { command: 'status', params: {} })).toMatchObject({ sessions: [] });

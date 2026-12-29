@@ -132,6 +132,7 @@ export class ChatController {
       skillRegistry?: SkillRegistry;
       navTracker?: NavigationHistoryTracker;
       aiMarkers?: import('../analysis/aiMarkersManager').AiMarkersManager;
+      infobases?: import('../project/infobases').Infobases;
     },
   ) {
     this.toolApprovalMode = getConfig().toolApprovalMode;
@@ -1248,6 +1249,8 @@ export class ChatController {
       ...this.extras, root, identity: this.client.talksIdentity,
       dialog: this.extras && {
         state: this.edtDialogs.get(conversationUuid, root), mode: () => this.workMode,
+        infobases: this.extras.infobases,
+        platformVersion: this.client.talksIdentity?.configuration?.platform_version,
         planPath: () => this.planFields.plan_file_path, language: cfg.uiLanguage,
         instruction: typeof initial.content === 'string' ? initial.content : undefined,
         permitExternal: () => active() && this.getEffectiveToolMode() !== 'readonly',

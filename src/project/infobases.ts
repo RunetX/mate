@@ -1,0 +1,117 @@
+import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { identifyXmlRoot } from '../unwrapper/engine';
+import { createFileInfobase } from './fileInfobase';
+import { Binding, inspectTree, message, Project, safe } from './model';
+import { temporary } from './providers';
+import { locked, materialize, openProject } from './storage';
+
+export const configurationFolders = ['.', 'src/cf', 'cf', 'src'];
+
+export async function installedRuntimes() {
+  const result: { version: string; exe: string; arch: string; location: string }[] = [];
+  for (const parent of new Set([
+    process.env.ProgramW6432, process.env.ProgramFiles, process.env['ProgramFiles(x86)'],
+  ])) {
+    if (!parent || !path.isAbsolute(parent)) continue;
+    const base = path.join(parent, '1cv8');
+    const versions = await fs.readdir(base).catch(() => [] as string[]);
+    for (const version of versions.sort((a, b) => b.localeCompare(a, 'ru', { numeric: true }))) {
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(version)) continue;
+      const location = path.join(base, version);
+      const exe = path.join(location, 'bin', '1cv8.exe');
+      if (!(await fs.stat(exe).catch(() => undefined))?.isFile()) continue;
+      if (result.some(r => !path.relative(r.exe, exe))) continue;
+      const arch = parent === process.env['ProgramFiles(x86)'] ? 'x86' : 'x86_64';
+      result.push({ version, exe, location, arch });
+    }
+  }
+  return result;
+}
+
+interface CreateOptions {
+  infobaseName: string;
+  platformVersion: string;
+  loadConfiguration: boolean;
+}
+export interface Infobases {
+  bindings(root: string): Binding[];
+  create(root: string, options: CreateOptions, confirm: (detail: string) => Promise<boolean>,
+    signal?: AbortSignal, permitted?: () => boolean): Promise<Binding | undefined>;
+}
+
+async function mainConfiguration(root: string, project?: Project) {
+  const folders = project ? project.components.filter(c => !c.extension).map(c => c.folder) : configurationFolders;
+  for (const folder of folders) {
+    const dir = await safe(root, folder);
+    const file = await safe(dir, 'Configuration.xml');
+    const stat = await fs.lstat(file).catch(e => { if (e.code !== 'ENOENT') throw e; });
+    if (stat?.isFile() && (await identifyXmlRoot(file)).extension === '.cf') return dir;
+  }
+  throw Error('Не найдена основная конфигурация в XML. Укажите её в проекте Кента или передайте loadConfiguration=false для пустой базы.');
+}
+
+// Only the extension supplies the destination, executable and binding storage.
+export function projectInfobases(
+  home: string,
+  bindings: Infobases['bindings'],
+  save: (root: string, binding: Binding, project?: Project) => Promise<void>,
+): Infobases {
+  return {
+    bindings,
+    create: (root, options, confirm, signal, permitted) => locked(home, 'create:' + root, async () => {
+      const { infobaseName, platformVersion, loadConfiguration } = options;
+      const check = () => {
+        signal?.throwIfAborted();
+        if (permitted && !permitted()) throw Error('Рабочая область или разрешения изменились.');
+        if (bindings(root).length) throw Error('К проекту уже привязана база.');
+      };
+      check();
+      if (!infobaseName.trim() || infobaseName.length > 128 || /[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(infobaseName))
+        throw Error('Укажите имя базы без пути и специальных символов.');
+      if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(platformVersion))
+        throw Error('Укажите версию платформы из listRuntimes, например 8.3.27 или 8.3.27.2342.');
+      const runtime = (await installedRuntimes()).find(r =>
+        r.version === platformVersion || r.version.startsWith(platformVersion + '.'));
+      if (!runtime) throw Error('Платформа ' + platformVersion + ' не найдена. Проверьте listRuntimes.');
+      const project = await openProject(root);
+      const source = loadConfiguration ? await mainConfiguration(root, project) : undefined;
+      const id = randomUUID();
+      const address = path.join(home, 'infobases', id);
+      const binding: Binding = {
+        id, label: infobaseName, address, exe: runtime.exe, type: 'file', role: 'test', mode: 'strict', provider: 'designer',
+      };
+      const detail = [
+        'Проект · ' + root, 'База · ' + infobaseName, 'Каталог · ' + address, 'Платформа · ' + runtime.exe,
+        source ? 'Загрузить основную конфигурацию с диска и обновить новую базу · ' + source : 'Создать пустую базу',
+        'Сохранить привязку в Кенте с подтверждением изменений.',
+      ].join('\n');
+      if (!await confirm(detail)) return;
+      const create = async (xml?: string) => {
+        check();
+        if (JSON.stringify(project) !== JSON.stringify(await openProject(root)))
+          throw Error('Описание проекта изменилось. Повторите создание базы.');
+        await fs.mkdir(path.dirname(address), { recursive: true, mode: 0o700 });
+        check();
+        await createFileInfobase(runtime.exe, address, xml, signal);
+        try {
+          check();
+          await save(root, binding, project);
+        } catch (err) {
+          throw Error('База создана в ' + address + '. Проверьте привязку вручную. ' + message(err));
+        }
+        return binding;
+      };
+      if (!source) return create();
+      return temporary(path.join(home, 'tmp'), async xml => {
+        check();
+        if (source !== await mainConfiguration(root, project)) throw Error('Изменился каталог конфигурации.');
+        const manifest = await inspectTree(source, signal);
+        await materialize(xml, manifest, () => source, signal);
+        if ((await identifyXmlRoot(xml)).extension !== '.cf') throw Error('Требуется основная конфигурация.');
+        return create(xml);
+      });
+    }),
+  };
+}

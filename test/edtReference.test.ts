@@ -14,6 +14,8 @@ import type { TokenManager } from '../src/auth/tokenManager';
 import { ChatController } from '../src/chat/chatController';
 import type { ChatStateSnapshot } from '../src/chat/protocol';
 import type { DiffPreviewManager } from '../src/editor/diffPreview';
+import * as projectInfobases from '../src/project/infobases';
+import type { Binding } from '../src/project/model';
 import { SkillRegistry } from '../src/skills/skillRegistry';
 import { createEditTools } from '../src/tools/editTools';
 import { EditRollbackStack, ReadOnlyPathGuard, FileModificationTracker } from '../src/tools/fileTracker';
@@ -446,7 +448,7 @@ type MessagePost =
 
 async function toolDialog(mode: ToolApprovalMode,
   next: (post: MessagePost, chat: ChatController, state: ChatStateSnapshot) => ToolCall[],
-  options: { plan?: boolean; approval?: 'once' | 'chat' } = {}) {
+  options: { plan?: boolean; approval?: 'once' | 'chat'; infobases?: projectInfobases.Infobases } = {}) {
   const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills')));
   const preview = vi.fn(async () => true);
   extras.diffPreview.previewAndConfirm = preview;
@@ -473,7 +475,7 @@ async function toolDialog(mode: ToolApprovalMode,
   });
   const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
     { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
-    extras.diffPreview, undefined, extras);
+    extras.diffPreview, undefined, { ...extras, infobases: options.infobases });
   let state!: ChatStateSnapshot;
   chat.attachWebview(msg => {
     if (msg.type === 'toast') notices.push(msg.message);
@@ -500,6 +502,68 @@ async function toolDialog(mode: ToolApprovalMode,
 function planCall(id: string, name: string, args: Record<string, unknown> = {}): ToolCall {
   return { id, function: { name, arguments: JSON.stringify(args) } };
 }
+
+it.each(['default', 'empty', 'declined', 'readonly'])('posts 1c_debug infobase results with debugging off (%s)', async scenario => {
+  host.root = path.join(temp, 'Demo');
+  await fs.mkdir(host.root);
+  const version = '8.3.27.2342';
+  const location = path.join(temp, '1cv8', version);
+  const exe = path.join(location, 'bin', '1cv8.exe');
+  vi.spyOn(projectInfobases, 'installedRuntimes').mockResolvedValue([{ version, location, exe, arch: 'x86_64' }]);
+  const binding: Binding = { id: 'test-id', label: 'Demo Test', role: 'test', mode: 'strict',
+    provider: 'designer', type: 'file', address: path.join(temp, 'bases', 'test-id'), exe };
+  const bindings: Binding[] = [];
+  const create = vi.fn<projectInfobases.Infobases['create']>(async (_root, _options, confirm) => {
+    if (!await confirm(binding.address)) return;
+    bindings.push(binding);
+    return binding;
+  });
+  const approved = scenario === 'default' || scenario === 'empty';
+  const mode = scenario === 'readonly' ? 'readonly' : 'auto';
+  host.approve.mockResolvedValueOnce(approved ? 'Разрешить' : undefined);
+  const projectName = 'Demo';
+  const options = { infobaseName: binding.label, platformVersion: version,
+    ...(scenario === 'empty' && { loadConfiguration: false }) };
+  const list = (id: string) => planCall(id, '1c_debug', { command: 'listApplications', params: { projectName } });
+  const batches = [
+    [planCall('platforms', '1c_debug', { command: 'listRuntimes', params: {} }), list('before')],
+    [planCall('create', '1c_debug', { command: 'createInfobase', params: { projectName, ...options } })],
+    [list('after')],
+  ];
+  const { results, state } = await toolDialog(mode, () => batches.shift() ?? [],
+    { infobases: { bindings: () => bindings, create } });
+  expect(state).toMatchObject({ workMode: 'build', toolApprovalMode: mode });
+  expect(results).toMatchObject([
+    { parent_uuid: 'a1', content: [{ tool_call_id: 'platforms', status: 'ok' }, { tool_call_id: 'before', status: 'ok' }] },
+    { parent_uuid: 'a2', content: [{ tool_call_id: 'create', status: approved ? 'ok' : 'rejected' }] },
+    { parent_uuid: 'a3', content: [{ tool_call_id: 'after', status: 'ok' }] },
+  ]);
+  const [platforms, before] = results[0].content;
+  expect(JSON.parse(platforms.content!)).toEqual({ success: true, action: 'listRuntimes', count: 1,
+    runtimes: [{ version, arch: 'x86_64', location, name: expect.any(String) }], hint: expect.any(String) });
+  const emptyList = { success: true, action: 'listApplications', projectFilter: projectName, count: 0,
+    applications: [], hint: expect.any(String) };
+  expect(JSON.parse(before.content!)).toEqual(emptyList);
+  expect(create).toHaveBeenCalledTimes(mode === 'readonly' ? 0 : 1);
+  expect(host.approve).toHaveBeenCalledTimes(mode === 'readonly' ? 0 : 1);
+  if (mode === 'auto') {
+    expect(create.mock.calls[0].slice(0, 2)).toEqual([host.root, { loadConfiguration: true, ...options }]);
+    expect(host.approve).toHaveBeenCalledWith(expect.any(String), {
+      modal: true, detail: binding.address + '\nПуть новой базы получит модель.',
+    }, 'Разрешить');
+  }
+  const receipt = results[1].content[0];
+  if (approved) {
+    expect(receipt.details?.response_markdown).toBe('Команда отладки createInfobase выполнена');
+    expect(JSON.parse(receipt.content!)).toEqual({ success: true, action: 'createInfobase', projectName,
+      infobaseName: binding.label, platformVersion: version, infobaseLocation: binding.address,
+      applicationId: binding.id, ...(scenario === 'default' && { updateState: 'UPDATED' }), hint: expect.any(String) });
+  } else expect(receipt.name).toBe('1c_debug');
+  expect(JSON.parse(results[2].content[0].content!)).toEqual(approved ? {
+    ...emptyList, count: 1, applications: [{ applicationId: binding.id, name: binding.label,
+      project: projectName, updateState: expect.any(String) }],
+  } : emptyList);
+});
 
 it.each(['auto', 'changes', 'confirm', 'readonly'] as const)('restores write approval after plan (%s)', async mode => {
   host.root = path.join(temp, 'Demo');

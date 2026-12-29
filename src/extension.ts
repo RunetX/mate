@@ -90,8 +90,8 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   let projectChanged: (() => void) | undefined;
-  const currentProject = registerProjects(context, unwrapper, readOnlyGuard, toolRegistry, () => projectChanged?.());
-  for (const tool of createGitTools(currentProject)) toolRegistry.register(tool);
+  const { current, infobases } = registerProjects(context, unwrapper, readOnlyGuard, toolRegistry, () => projectChanged?.());
+  for (const tool of createGitTools(current)) toolRegistry.register(tool);
 
   const root = () => selectedWorkspace(vscode.workspace.workspaceFolders);
   let historyRoot = root();
@@ -125,6 +125,7 @@ export function activate(context: vscode.ExtensionContext): void {
       navTracker,
       aiMarkers,
       skillRegistry,
+      infobases,
     },
   );
   const chatViewProvider = new ChatViewProvider(context.extensionUri, chatController);

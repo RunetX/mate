@@ -6,16 +6,20 @@ import type * as vscode from 'vscode';
 import { persist, planPath } from '../src/project/model';
 import { ProjectStateService } from '../src/project/service';
 import { registerProjects } from '../src/project/ui';
+import { createFileInfobase } from '../src/project/fileInfobase';
 import { ReadOnlyPathGuard } from '../src/tools/fileTracker';
 import { ToolRegistry } from '../src/tools/registry';
 import { Unwrapper } from '../src/unwrapper/engine';
 
-const { commands, folders, pick, error } = vi.hoisted(() => ({
+const { commands, folders, pick, error, confirm, notify } = vi.hoisted(() => ({
   commands: new Map<string, () => Promise<void>>(),
   folders: [] as { name: string; uri: { scheme: string; fsPath: string } }[],
   pick: vi.fn(),
   error: vi.fn(),
+  confirm: vi.fn(),
+  notify: vi.fn(async () => undefined),
 }));
+vi.mock('../src/project/fileInfobase', () => ({ createFileInfobase: vi.fn() }));
 vi.mock('../src/project/panel', () => ({ Panel: class { update() {} }, approve: vi.fn() }));
 vi.mock('vscode', () => {
   const subscribe = () => ({ dispose() {} });
@@ -25,7 +29,10 @@ vi.mock('vscode', () => {
       return subscribe();
     } },
     RelativePattern: class {},
+    ProgressLocation: { Notification: 15 },
     window: {
+      withProgress: (_options: unknown, run: Function) => run({}, { onCancellationRequested: subscribe }),
+      showWarningMessage: confirm, showInformationMessage: notify,
       showQuickPick: pick,
       showInputBox: async ({ value }: { value: string }) => value,
       showErrorMessage: error,
@@ -47,10 +54,11 @@ let temp: string;
 const subscriptions: vscode.Disposable[] = [];
 function start(...names: string[]) {
   for (const name of names) folders.push({ name, uri: { scheme: 'file', fsPath: path.join(temp, name) } });
+  const state = new Map<string, unknown>();
   const ctx = {
     subscriptions,
     workspaceState: { get: (key: string) => key.startsWith('kent.offered.') || undefined, update: vi.fn() },
-    globalState: { get: vi.fn(), update: vi.fn() },
+    globalState: { get: (key: string) => state.get(key), update: (key: string, value: unknown) => state.set(key, value) },
     globalStorageUri: { fsPath: temp },
   } as unknown as vscode.ExtensionContext;
   return registerProjects(ctx, new Unwrapper(() => ''), new ReadOnlyPathGuard([]), new ToolRegistry(), vi.fn());
@@ -68,6 +76,7 @@ afterEach(async () => {
   folders.length = 0;
   commands.clear();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
   await fs.rm(temp, { recursive: true, force: true, maxRetries: 3 });
 });
@@ -90,7 +99,7 @@ it('открывает мастер только для выбранной па�
     version: 1, name: 'Готовый', git: false, components: [{ folder: 'src/cf', format: '2.21' }],
   });
   await fs.mkdir(path.join(temp, 'Новый'));
-  const current = start('Готовый', 'Новый');
+  const { current } = start('Готовый', 'Новый');
   pick.mockImplementationOnce(items => items[0]);
   await select();
   expect(current(existing)?.session.project.name).toBe('Готовый');
@@ -106,7 +115,7 @@ it('открывает мастер только для выбранной па�
 it('после первой настройки выбирает проект без повторного запуска мастера', async () => {
   const root = path.join(temp, 'Один');
   await fs.mkdir(root);
-  const current = start('Один');
+  const { current } = start('Один');
   pick.mockResolvedValueOnce({ value: 'empty' }).mockResolvedValueOnce({ value: 'none' });
   await select();
   expect(error).not.toHaveBeenCalled();
@@ -118,4 +127,75 @@ it('после первой настройки выбирает проект б�
   await commands.get('mate1c.projectSetup')!();
   expect(pick).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ title: 'Базы проекта «Один»' }));
   expect(error).not.toHaveBeenCalled();
+});
+
+async function platform() {
+  const parent = path.join(temp, 'Program Files');
+  vi.stubEnv('ProgramW6432', parent);
+  vi.stubEnv('ProgramFiles', parent);
+  vi.stubEnv('ProgramFiles(x86)', undefined);
+  const exe = path.join(parent, '1cv8', '8.3.27.2342', 'bin', '1cv8.exe');
+  await fs.mkdir(path.dirname(exe), { recursive: true });
+  await fs.writeFile(exe, '');
+  return exe;
+}
+
+it('создаёт тестовую базу из палитры и привязывает её к открытому проекту', async () => {
+  const exe = await platform();
+  const root = path.join(temp, 'Проект');
+  await persist(path.join(root, planPath), {
+    version: 1, name: 'Проект', git: false, components: [{ folder: 'src/cf', format: '2.21' }],
+  });
+  const { current, infobases } = start('Проект');
+  pick.mockImplementationOnce(items => items[0]).mockImplementationOnce(items => items[1]);
+  confirm.mockResolvedValueOnce('Создать');
+  await commands.get('mate1c.projectCreateInfobase')!();
+  expect(error).not.toHaveBeenCalled();
+  const [b] = infobases.bindings(root);
+  expect(b).toMatchObject({ label: 'Проект', type: 'file', mode: 'strict', role: 'test', exe });
+  expect(current(root)?.session.binding).toEqual(b);
+  expect(confirm).toHaveBeenCalledWith(expect.any(String), {
+    modal: true, detail: expect.stringContaining(b.address),
+  }, 'Создать');
+  expect(notify).toHaveBeenCalledWith(expect.stringContaining(b.address), 'Скопировать путь');
+  expect(createFileInfobase).toHaveBeenCalledWith(exe, b.address, undefined, expect.any(AbortSignal));
+  await commands.get('mate1c.projectCreateInfobase')!();
+  expect(error).toHaveBeenCalledWith(expect.stringContaining('уже привязана'));
+  expect(createFileInfobase).toHaveBeenCalledOnce();
+});
+
+it('разрешает пустую базу для папки без .kent и не теряет её при начальной настройке', async () => {
+  await platform();
+  const root = path.join(temp, 'Один');
+  await fs.mkdir(root);
+  const { infobases } = start('Один');
+  const options = { infobaseName: 'Стенд', platformVersion: '8.3.27', loadConfiguration: false };
+  const b = await infobases.create(root, options, async () => true);
+  expect(b?.address).toBe(path.join(temp, 'projects', 'infobases', b!.id));
+  expect(await fs.readdir(root)).toEqual([]);
+  pick.mockResolvedValueOnce({ value: 'empty' }).mockResolvedValueOnce({ value: 'none' });
+  await select();
+  expect(error).not.toHaveBeenCalled();
+  expect(infobases.bindings(root)).toEqual([b]);
+});
+
+it('останавливается до запуска Конфигуратора при ошибке параметров, отказе или смене прав', async () => {
+  await platform();
+  const root = path.join(temp, 'Один');
+  await fs.mkdir(root);
+  const { infobases } = start('Один');
+  const options = { infobaseName: 'Стенд', platformVersion: '8.3.27', loadConfiguration: false };
+  const ask = vi.fn(async () => false);
+  await expect(infobases.create(root, { ...options, platformVersion: '../exe' }, ask)).rejects.toThrow('версию');
+  await expect(infobases.create(root, { ...options, infobaseName: '../prod' }, ask)).rejects.toThrow('имя');
+  await expect(infobases.create(root, { ...options, loadConfiguration: true }, ask)).rejects.toThrow('XML');
+  expect(ask).not.toHaveBeenCalled();
+  expect(await infobases.create(root, options, ask)).toBeUndefined();
+  let allowed = true;
+  await expect(infobases.create(root, options, async () => {
+    allowed = false;
+    return true;
+  }, undefined, () => allowed)).rejects.toThrow('разрешения');
+  expect(createFileInfobase).not.toHaveBeenCalled();
+  expect(infobases.bindings(root)).toEqual([]);
 });

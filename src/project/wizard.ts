@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { identifyXmlRoot, Unwrapper, xmlFormats } from '../unwrapper/engine';
+import { configurationFolders, installedRuntimes } from './infobases';
 import {
   Binding,
   Component,
@@ -57,19 +58,7 @@ const exists = async (p: string) => !!(await fs.stat(p).catch(() => undefined));
 export async function platform(allowNone: boolean) {
   const choices: [string, string, string?][] = [];
   if (allowNone) choices.push(['Без Конфигуратора', '', 'Сверка и обмен через Развертку']);
-  for (const parent of new Set([
-    process.env.ProgramW6432,
-    process.env.ProgramFiles,
-    process.env['ProgramFiles(x86)'],
-  ])) {
-    if (!parent) continue;
-    const base = path.join(parent, '1cv8');
-    const versions = await fs.readdir(base).catch(() => [] as string[]);
-    for (const ver of versions.sort((a, b) => b.localeCompare(a, 'ru', { numeric: true }))) {
-      const file = path.join(base, ver, 'bin', '1cv8.exe');
-      if (/^\d+\.\d+\.\d+\.\d+$/.test(ver) && (await exists(file))) choices.push([ver, file, file]);
-    }
-  }
+  for (const { version, exe } of await installedRuntimes()) choices.push([version, exe, exe]);
   choices.push(['Выбрать 1cv8.exe…', 'browse']);
   const file = await choose('Выберите версию платформы, совместимую с базой', choices);
   return file === 'browse' ? browse('Конфигуратор', ['exe']) : file || undefined;
@@ -279,7 +268,7 @@ export async function detectComponent(root: string, folder: string): Promise<Com
 }
 export async function detectAll(root: string) {
   const list: Component[] = [];
-  for (const folder of ['.', 'src/cf', 'cf', 'src']) {
+  for (const folder of configurationFolders) {
     const c = await detectComponent(root, folder);
     if (c) {
       list.push(c);
@@ -441,8 +430,11 @@ export async function wizard(ctx: vscode.ExtensionContext, root: string, cli: Un
   const file = await projectFile(root);
   if (await exists(file)) throw new Error('Проект уже существует');
   await persist(file, project);
+  // A test infobase can be created before the workspace has a .kent/project.json.
+  const previous = ctx.globalState.get<Settings>(keys(root))?.bindings ?? [];
   const settings: Settings = {
-    bindings: binding ? [binding] : [],
+    bindings: binding ? [binding, ...previous.filter(b => b.type !== binding.type ||
+      b.address.toLowerCase() !== binding.address.toLowerCase())] : previous,
     active: binding?.id,
     layout: layout(project),
   };
