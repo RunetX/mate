@@ -496,21 +496,12 @@ export class NaparnikClient {
   ): Promise<CompactResponse> {
     const target = this.resolvePrimarySource(explicitSource);
     if (target === 'chat_api') {
-      const res = await this.requestJson<Record<string, unknown>>(
+      return this.requestJson<CompactResponse>(
         'chat_api',
         'POST',
         `/chat_api/v1/conversations/${encodeURIComponent(conversationUuid)}/user_compact`,
         { body: { param: request.instruction ?? '' }, signal },
       );
-      const rawStatus =
-        (res?.result as { status?: string } | undefined)?.status ??
-        (typeof res?.status === 'string' ? res.status : 'compact_finished');
-      return {
-        success: res?.success !== false,
-        result: {
-          status: rawStatus === 'compact_limited' ? 'compact_limited' : 'compact_finished',
-        },
-      };
     }
 
     return this.requestJson<CompactResponse>(

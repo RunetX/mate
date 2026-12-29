@@ -1,0 +1,213 @@
+{
+  "initial": {
+    "token_count": 9000,
+    "max_context_length": 100000
+  },
+  "cases": [
+    {
+      "name": "manual",
+      "instruction": "  сохранить примеры  ",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 3456
+        }
+      },
+      "tokenCount": 3456,
+      "note": null
+    },
+    {
+      "name": "manual-limited",
+      "instruction": "",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_LIMITED"
+        }
+      },
+      "tokenCount": 9000,
+      "note": null
+    },
+    {
+      "name": "finished",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 3456
+        }
+      },
+      "tokenCount": 3456,
+      "note": null
+    },
+    {
+      "name": "string-counts",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": "9000",
+          "result_token_count": "1200"
+        }
+      },
+      "tokenCount": 1200,
+      "note": null
+    },
+    {
+      "name": "boundary-101",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 101
+        }
+      },
+      "tokenCount": 101,
+      "note": null
+    },
+    {
+      "name": "boundary-100",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 100
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжимать нечего: история не изменилась или уже устарела"
+    },
+    {
+      "name": "same",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 9000
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжимать нечего: история не изменилась или уже устарела"
+    },
+    {
+      "name": "larger",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 9001
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжимать нечего: история не изменилась или уже устарела"
+    },
+    {
+      "name": "missing-counts",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED"
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжимать нечего: история не изменилась или уже устарела"
+    },
+    {
+      "name": "invalid-count",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": "bad",
+          "result_token_count": 200
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжимать нечего: история не изменилась или уже устарела"
+    },
+    {
+      "name": "limited",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_LIMITED"
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Контекст слишком мал для сжатия"
+    },
+    {
+      "name": "busy",
+      "response": {
+        "success": false
+      },
+      "tokenCount": 9000,
+      "note": "Сжатие уже выполняется для этого диалога"
+    },
+    {
+      "name": "failed",
+      "response": {
+        "success": false,
+        "result": {
+          "status": "COMPACT_FINISHED",
+          "input_token_count": 9000,
+          "result_token_count": 3456
+        }
+      },
+      "tokenCount": 9000,
+      "note": "Сжатие уже выполняется для этого диалога"
+    },
+    {
+      "name": "unknown",
+      "response": {
+        "success": true,
+        "result": {
+          "status": "COMPACT_UNKNOWN"
+        }
+      },
+      "tokenCount": 9000,
+      "note": null
+    },
+    {
+      "name": "missing-result",
+      "response": {
+        "success": true
+      },
+      "tokenCount": 9000,
+      "note": null
+    },
+    {
+      "name": "empty",
+      "response": {},
+      "tokenCount": 9000,
+      "note": null
+    },
+    {
+      "name": "timeout",
+      "response": null,
+      "tokenCount": 9000,
+      "note": "Продолжается на сервере — откройте диалог позже"
+    }
+  ],
+  "timeoutMs": 240000,
+  "cancelMs": 3000,
+  "request": {
+    "method": "POST",
+    "url": "https://example.test/chat_api/v1/conversations/chat/user_compact",
+    "headers": {
+      "authorization": "TEST-ONLY",
+      "content-type": "application/json",
+      "session-id": "S:test"
+    },
+    "body": {
+      "param": ""
+    }
+  }
+}

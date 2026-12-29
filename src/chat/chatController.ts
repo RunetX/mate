@@ -1,6 +1,7 @@
 import { componentPath, selectedWorkspace } from '../project/active';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import type { TalksResume } from '../api/talksView';
 import { isActiveSubagent } from '../api/talksSubagents';
@@ -46,6 +47,7 @@ import { ToolExecutionMeta, ToolRegistry } from '../tools/registry';
 import { isContainer } from '../unwrapper/engine';
 import { privateFile } from '../project/model';
 import { beforeEmptyToolCode, shouldAutoContinue } from './autoContinuePolicy';
+import { talksCompactResult, waitForTalksCompact } from './compact';
 import { externalWebUrl } from './links';
 import {
   ChatStateSnapshot,
@@ -99,6 +101,8 @@ export class ChatController {
   private workMode: ChatWorkMode = 'build';
   private toolProgress: { toolCallId: string; name: string } | null = null;
   private contextTokens: ContextTokensResponse | null = null;
+  private compactStatus: ChatStateSnapshot['compactStatus'] = null;
+  private compactOperation?: AbortController;
   private error: string | null = null;
   private pendingApproval: ChatStateSnapshot['pendingApproval'] = null;
 
@@ -132,6 +136,7 @@ export class ChatController {
   ) {
     this.toolApprovalMode = getConfig().toolApprovalMode;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
+      this.resetCompact();
       this.edtDialogs.clear();
       this.client.closeTalksView();
       this.activeSubagents = 0;
@@ -191,6 +196,7 @@ export class ChatController {
   }
 
   public detachWebview(): void {
+    this.resetCompact();
     this.pageReady = false;
     this.pageVisible = true;
     this.client.closeTalksView();
@@ -298,11 +304,12 @@ export class ChatController {
         workMode: this.workMode,
         toolProgress: this.toolProgress,
         contextTokens: this.contextTokens,
+        compactStatus: this.compactStatus,
         error: this.error,
         workmateRules: this.workmateRules,
         skills: this.skills,
         supportsFeedback: this.client.native && !this.localConversation && this.activeConversationSource !== 'public_v1',
-        canRetryError: !this.isStreaming && Boolean(this.error) && this.lastUserSubmission !== null,
+        canRetryError: !this.isStreaming && !this.compactOperation && Boolean(this.error) && this.lastUserSubmission !== null,
         pendingApproval: this.pendingApproval,
       },
     });
@@ -409,6 +416,12 @@ export class ChatController {
         break;
       case 'compactConversation':
         await this.compactActiveConversation(msg.instruction);
+        break;
+      case 'cancelCompact':
+        if (this.compactStatus?.phase === 'pending') {
+          this.resetCompact();
+          this.emitState();
+        }
         break;
       case 'resolveToolApproval':
         if (msg.approved && msg.dontAskInChat && this.approvalResolver?.requestId === msg.requestId) {
@@ -606,6 +619,7 @@ export class ChatController {
     try {
       const details = await this.client.getConversation(uuid, undefined, knownSource);
       if (selection.aborted || page?.signal.aborted) return;
+      this.resetCompact();
       this.localConversation = details.local;
       this.lastUserSubmission = null;
       this.activeConversationId = details.uuid;
@@ -810,7 +824,7 @@ export class ChatController {
   }
 
   public async regenerateMessage(messageId: string): Promise<void> {
-    if (!this.activeConversationId || this.isStreaming) {
+    if (!this.activeConversationId || this.isStreaming || this.compactOperation) {
       return;
     }
     const idx = this.messages.findIndex((m) => m.id === messageId && m.role === 'assistant');
@@ -838,6 +852,7 @@ export class ChatController {
       return;
     }
 
+    this.compactStatus = null;
     this.error = null;
     this.isStreaming = true;
     this.activeAbortController = new AbortController();
@@ -944,49 +959,79 @@ export class ChatController {
     }
   }
 
+  private resetCompact(): void {
+    this.compactOperation?.abort();
+    this.compactOperation = undefined;
+    this.compactStatus = null;
+  }
+
   public async compactActiveConversation(instruction?: string): Promise<void> {
-    if (!this.activeConversationId || this.isStreaming) {
-      return;
-    }
+    const id = this.activeConversationId;
+    if (!id || this.changing || this.isStreaming || this.compactOperation) return;
+
+    const local = this.localConversation;
+    const talks = this.talks && !local;
+    const operation = new AbortController();
+    this.compactOperation = operation;
+    const { signal } = operation;
     try {
-      if (this.localConversation) {
-        const selection = this.client.signal;
-        const id = this.activeConversationId;
+      if (talks) {
+        // The manual /compact command in EDT can be cancelled only before POST.
+        this.compactStatus = { phase: 'pending', message: 'Сжатие начнётся через 3 секунды.' };
+        this.emitState();
+        await sleep(3000, undefined, { signal });
+        signal.throwIfAborted();
+      } else if (local) {
+        this.compactStatus = { phase: 'running', message: 'Ожидаю сводку диалога…' };
+        this.emitState();
         instruction = await vscode.window.showInputBox({
           title: 'Сводка заменит прежний контекст в запросах. Исходная переписка сохранится.',
           prompt: this.client.native ? 'Введите краткую сводку вручную' :
             'Введите сводку или оставьте поле пустым, чтобы её подготовила выбранная модель',
           validateInput: value => this.client.native && !value.trim() ? 'Введите сводку' : undefined,
         });
-        if (selection.aborted || instruction === undefined || id !== this.activeConversationId || this.isStreaming) return;
+        signal.throwIfAborted();
+        if (instruction === undefined) {
+          this.compactStatus = null;
+          return;
+        }
       }
-      const res = await this.client.compactConversation(
-        this.activeConversationId,
-        {
-          instruction: instruction?.trim() || '',
-        },
-        undefined,
-        this.activeConversationSource,
+      this.compactStatus = { phase: 'running', message: 'Сжимаю контекст…' };
+      this.emitState();
+      const request = this.client.compactConversation(
+        id, { instruction: talks ? instruction ?? '' : instruction?.trim() ?? '' },
+        signal, this.activeConversationSource,
       );
-      await this.refreshContextTokens();
-      this.post({
-        type: 'toast',
-        level: 'info',
-        message:
-          res.result?.status === 'compact_finished'
-            ? 'Контекст диалога успешно сжат.'
-            : 'Сжатие контекста выполнено с ограничениями (compact_limited).',
-      });
+      const res = talks ? await waitForTalksCompact(request, operation) : await request;
+      signal.throwIfAborted();
+      if (talks) {
+        const { tokenCount, ...status } = talksCompactResult(res);
+        if (tokenCount !== undefined && this.contextTokens) {
+          this.contextTokens = { ...this.contextTokens, token_count: tokenCount };
+        }
+        this.compactStatus = status;
+      } else {
+        if (!local) await this.refreshContextTokens(signal);
+        signal.throwIfAborted();
+        this.compactStatus = res?.success && res.result?.status === 'compact_finished'
+          ? { phase: 'done', message: local ? 'Сводка сохранена. Переписка осталась в истории.' : 'Контекст диалога сжат.' }
+          : { phase: 'warning', message: 'Сервис не подтвердил сжатие контекста.' };
+      }
     } catch (err) {
-      this.post({
-        type: 'toast',
-        level: 'error',
-        message: err instanceof Error ? err.message : String(err),
-      });
+      if (this.compactOperation !== operation) return;
+      this.compactStatus = signal.aborted
+        ? { phase: 'warning', message: 'Сервер не ответил за 4 минуты. Откройте диалог позже, чтобы проверить результат.' }
+        : { phase: 'error', message: `Не удалось сжать контекст. ${err instanceof Error ? err.message : String(err)}` };
+    } finally {
+      if (this.compactOperation === operation) {
+        this.compactOperation = undefined;
+        this.emitState();
+      }
     }
   }
 
   public cancelGeneration(): void {
+    this.resetCompact();
     if (this.approvalResolver) {
       this.approvalResolver.resolve({ approved: false, comment: 'Операция отменена пользователем.' });
       this.approvalResolver = null;
@@ -1050,10 +1095,10 @@ export class ChatController {
     if (!trimmed && (this.talks ? !attachments.some(a => a.uuid) : attachments.length === 0)) {
       return;
     }
-    if (this.isStreaming || this.changing) return;
+    if (this.isStreaming || this.changing || this.compactOperation) return;
     const selection = this.client.signal;
     const ready = await this.tokenManager.hasToken();
-    if (selection?.aborted || this.isStreaming || this.changing) return;
+    if (selection?.aborted || this.isStreaming || this.changing || this.compactOperation) return;
     if (!ready) {
       this.hasToken = false;
       this.error = 'Сначала задайте API-ключ выбранного подключения.';
@@ -1063,6 +1108,7 @@ export class ChatController {
 
     const cfg = getConfig();
     const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
+    this.compactStatus = null;
     this.error = null;
     this.isStreaming = true;
     this.activeAbortController = new AbortController();
@@ -1703,18 +1749,16 @@ export class ChatController {
     }
   }
 
-  private async refreshContextTokens(): Promise<void> {
+  private async refreshContextTokens(signal?: AbortSignal): Promise<void> {
     if (!this.activeConversationId || !this.client.native || this.localConversation) {
       this.contextTokens = null;
       return;
     }
     try {
-      this.contextTokens = await this.client.getContextTokens(
-        this.activeConversationId,
-        'latest',
-        undefined,
-        this.activeConversationSource,
-      );
+      const id = this.activeConversationId;
+      const tokens = await this.client.getContextTokens(id, 'latest', signal, this.activeConversationSource);
+      if (signal?.aborted || id !== this.activeConversationId) return;
+      this.contextTokens = tokens;
       this.emitState();
     } catch {
       // Ignore transient errors

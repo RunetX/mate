@@ -25,6 +25,7 @@ function read(name) {
 const cases = ['empty', 'project', 'empty-defaults', 'project-defaults', 'retry', 'branch', 'branch-empty', 'early-list'];
 const http = Object.fromEntries(cases.map(name => [name, read(name)]));
 const sessionChanges = read('session-change');
+const compact = read('compact');
 const groups = Object.fromEntries(batches.map(({ group }) => [group, read('handlers-' + group)]));
 const streams = { empty: read('sse-empty'), project: read('sse-project'), mixed: read('sse-mixed'), integrated: read('sse-integrated') };
 const probes = Object.values(groups).flatMap(group => group?.handlers ?? []);
@@ -84,6 +85,15 @@ if (sessionChanges) {
   table(['Переход', 'Запросы', 'Отличия'], sessionChanges.map((step, i) => [labels[i], pair(step.requests), step.diff.length]));
 }
 
+if (compact) {
+  add('### Сжатие контекста', '',
+    'На одинаковых ответах user_compact сверены исходящие запросы и число токенов после команды. ' +
+    'Веб-клиент и Кент получили синтетические ответы. Тексты уведомлений и очередь команд во время генерации в сравнение не входят.');
+  table(['Варианты ответа', 'Запросы Кента', 'Различия HTTP', 'Различия счётчика'], [[compact.length,
+    compact.reduce((n, row) => n + row.requests, 0), compact.flatMap(row => row.http).length,
+    compact.flatMap(row => row.counter).length]]);
+}
+
 add('## Выполнение инструментов', '',
   'Парные пробы затронули ' + covered.size + ' из ' + catalog.length + ' имён. Успешный результат или подтверждение есть для ' +
     success.size + '. Только отказы и ошибки проверены для ' + onlyErrors.join(', ') + '. Каждый замер относится к указанным входным данным.',
@@ -127,7 +137,8 @@ const replayDiff = Object.values(streams).flatMap(t => t ? [...t.decisions, ...t
 const webDiff = Object.values(web).flatMap(t => t ? [...t.decisions, ...t.http] : []);
 const diskDiff = Object.values(groups).flatMap(t => t?.disk ?? []);
 const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t.http, ...t.handlers.flatMap(r => r.diff)] : []);
-const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0), handlers: handlerDiff.length,
+const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0) +
+  (compact?.flatMap(row => row.http).length ?? 0), compactCounter: compact?.flatMap(row => row.counter).length ?? 0, handlers: handlerDiff.length,
   disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length };
 add('## Живые диалоги NPL-754 от ' + live.date, '',
   'Это наблюдения до последних исправлений запуска чата и обработчиков. При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
@@ -156,7 +167,7 @@ table(['Завершённые пары', 'Ходы с разными вызов
   Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
 add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
   sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
-const summary = { measured, missing, counts, http, sessionChanges, groups, streams, web, unchecked, onlyErrors, observations, live };
+const summary = { measured, missing, counts, http, sessionChanges, compact, groups, streams, web, unchecked, onlyErrors, observations, live };
 const output = lines.join('\n');
 for (const folder of [dir, base]) {
   fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');

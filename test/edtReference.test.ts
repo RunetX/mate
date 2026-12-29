@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AiMarkersManager } from '../src/analysis/aiMarkersManager';
 import { TalksView, type TalksResume } from '../src/api/talksView';
@@ -28,6 +29,7 @@ import { edtRegistry, edtResult } from '../src/tools/edtTools';
 import { Ids, compareValues, differences, serialized, type Wire } from './support/edtWire';
 import catalog from './fixtures/edt-chat/reference/catalog.json';
 import sessionChanges from './fixtures/edt-chat/reference/session-change.json';
+import compact from './fixtures/edt-chat/reference/compact.json';
 import defaultSkill from './fixtures/edt-chat/reference/default-skill.json';
 import empty from './fixtures/edt-chat/reference/empty.json';
 import project from './fixtures/edt-chat/reference/project.json';
@@ -53,7 +55,7 @@ vi.mock('node:os', async original => ({
   cpus: () => Array(4).fill({ model: 'Test CPU' }), totalmem: () => 8589934592,
   EOL: '\r\n', arch: () => 'x64', version: () => 'Test OS', release: () => '10.0',
 }));
-vi.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }));
 vi.mock('vscode', () => ({
   debug: { breakpoints: [] },
   ViewColumn: { Beside: -2 },
@@ -289,6 +291,149 @@ it('matches setSessionId on the initialized client, including no HTTP on reset a
   expect(rows).toHaveLength(sessionChanges.length);
   await report('session-change', rows);
   expect(rows.flatMap(r => r.diff)).toEqual([]);
+});
+
+async function compactDialog(reply: () => Promise<Response>) {
+  const ids = new Ids();
+  const requests: Wire[] = [];
+  let recording = false;
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: temp }),
+    fetchImpl: async (input, init) => {
+      const wire = serialized(input, init);
+      if (recording) {
+        requests.push(wire);
+        return reply();
+      }
+      if (wire.url.endsWith('/create_session')) return Response.json({ session_id: ids.issue('S:test') });
+      if (wire.url.endsWith('/user_parameters')) return Response.json({});
+      if (wire.url.endsWith('/' + ids.issue('chat'))) return Response.json({
+        uuid: ids.issue('chat'), context_tokens: compact.initial,
+        messages: [{ uuid: 'first', parent_uuid: null, role: 'user', content: 'Вопрос' }],
+      });
+      throw Error('Unexpected request during setup');
+    },
+  });
+  const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager,
+    new ToolRegistry(), {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  const open = async () => {
+    recording = false;
+    await chat.loadConversation(ids.issue('chat'));
+    recording = true;
+  };
+  await open();
+  expect(state.contextTokens).toEqual(compact.initial);
+  return { chat, open, state: () => state, requests: () => ids.translate(requests.splice(0), 'toFixture') };
+}
+
+it('compares user_compact fetches and the context counter with the original ChatPage', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  let current = compact.cases[0];
+  const { chat, open, state, requests } = await compactDialog(async () => {
+    if (current.name === 'timeout') return new Promise<Response>(() => {});
+    return Response.json(current.response);
+  });
+  const rows = [];
+  for (const scenario of compact.cases) {
+    current = scenario;
+    await open();
+    const messages = state().messages;
+    const operation = chat.handleWebviewMessage({ type: 'compactConversation', instruction: scenario.instruction });
+    expect(state().compactStatus?.phase).toBe('pending');
+    expect(vi.mocked(sleep).mock.lastCall?.[0]).toBe(compact.cancelMs);
+    if (scenario.name === 'timeout') {
+      await vi.advanceTimersByTimeAsync(compact.timeoutMs - 1);
+      expect(state().compactStatus?.phase).toBe('running');
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    await operation;
+    const actual = requests();
+    const expected = { ...compact.request, body: { param: scenario.instruction ?? '' } };
+    const tokens = { ...compact.initial, token_count: scenario.tokenCount };
+    rows.push({ name: scenario.name, requests: actual.length,
+      http: differences(actual, [expected]), counter: compareValues(state().contextTokens, tokens, 'context_tokens') });
+    expect(state().messages).toEqual(messages);
+    const status = state().compactStatus!;
+    if (scenario.tokenCount < compact.initial.token_count) {
+      expect(status.phase).toBe('done');
+      expect(status.message).toContain(scenario.tokenCount.toLocaleString('ru-RU'));
+    } else if (scenario.note || scenario.name === 'manual-limited') {
+      expect(status.phase).toBe('warning');
+      if (scenario.name === 'timeout') expect(status.message).toContain('4 минуты');
+      else if (scenario.note?.includes('выполняется')) expect(status.message).toContain('уже выполняется');
+      else if (scenario.note?.includes('Сжимать нечего')) expect(status.message).toContain('Сжимать нечего');
+      else expect(status.message).toContain('слишком мал');
+    } else {
+      expect(status.phase).toBe('error');
+    }
+  }
+  await report('compact', rows);
+  expect(rows.flatMap(row => [...row.http, ...row.counter])).toEqual([]);
+});
+
+it('cancels before POST and ignores duplicate clicks and late answers after switching chats', async () => {
+  let finish!: (response: Response) => void;
+  const { chat, state, requests } = await compactDialog(() => new Promise(resolve => { finish = resolve; }));
+  const start = () => chat.handleWebviewMessage({ type: 'compactConversation' });
+  const cancelled = start();
+  await chat.handleWebviewMessage({ type: 'cancelCompact' });
+  await cancelled;
+  expect(state().compactStatus).toBeNull();
+  expect(requests()).toEqual([]);
+
+  const running = start();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(state().compactStatus?.phase).toBe('running');
+  await start();
+  await chat.sendPromptFromCommand('Не отправлять во время сжатия');
+  expect(requests()).toEqual([compact.request]);
+  chat.startNewConversation();
+  finish(Response.json(compact.cases[0].response));
+  await running;
+  expect(state()).toMatchObject({ activeConversationId: null, contextTokens: null, compactStatus: null });
+});
+
+it('shows a failed compact immediately and allows retry without changing the transcript', async () => {
+  let attempt = 0;
+  const { chat, state, requests } = await compactDialog(async () => attempt++ === 0
+    ? Response.json({ error: 'Test failure' }, { status: 503 }) : Response.json(compact.cases[0].response));
+  const messages = state().messages;
+  await chat.compactActiveConversation();
+  expect(state().compactStatus).toMatchObject({ phase: 'error', message: expect.stringContaining('503') });
+  expect(state().contextTokens).toEqual(compact.initial);
+  await chat.compactActiveConversation();
+  expect(state().compactStatus?.phase).toBe('done');
+  expect(state().messages).toEqual(messages);
+  expect(requests()).toEqual([compact.request, compact.request]);
+});
+
+it('clears progress on cancelling a local summary and keeps the original messages after saving', async () => {
+  const store = new ThreadStore();
+  await store.save({
+    uuid: 'local', create_time: '', last_activity: '', local: true,
+    messages: [{ uuid: 'first', parent_uuid: null, role: 'user', content: 'Вопрос' }],
+  });
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+  });
+  const chat = new ChatController(new ModelRouter(provider, store),
+    { onDidChangeToken: vi.fn() } as unknown as TokenManager, new ToolRegistry(), {} as DiffPreviewManager);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  await chat.loadConversation('local');
+  const messages = state.messages;
+  host.custom.mockResolvedValueOnce(undefined).mockResolvedValueOnce('Сводка');
+  await chat.compactActiveConversation();
+  expect(state.compactStatus).toBeNull();
+  expect((await store.get('local'))?.summary).toBeUndefined();
+  await chat.compactActiveConversation();
+  expect(state.compactStatus?.phase).toBe('done');
+  expect(state.messages).toEqual(messages);
+  expect((await store.get('local'))?.summary).toEqual({ count: 1, text: 'Сводка' });
 });
 
 type MessagePost =

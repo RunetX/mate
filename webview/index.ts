@@ -38,6 +38,7 @@ let state: ChatStateSnapshot = {
   workMode: 'build',
   toolProgress: null,
   contextTokens: null,
+  compactStatus: null,
   error: null,
   workmateRules: [],
   skills: [],
@@ -437,7 +438,7 @@ function buildShell(): void {
 }
 
 function submitPrompt(): void {
-  if (state.isStreaming) {
+  if (state.isStreaming || compactBusy()) {
     return;
   }
   const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
@@ -690,34 +691,46 @@ function renderHistory(): void {
   });
 }
 
+function compactBusy(): boolean {
+  return state.compactStatus?.phase === 'pending' || state.compactStatus?.phase === 'running';
+}
+
 function renderContextBar(): void {
   const bar = document.getElementById('context-bar')!;
-  if (state.activeConversationId && state.localConversation && state.messages.length) {
-    bar.classList.remove('hidden');
-    bar.innerHTML = '<span class="ctx-info">Локальная история</span><button type="button" class="compact-btn">Сжать</button>';
-    const compact = bar.querySelector('button')!;
-    compact.disabled = state.isStreaming;
-    compact.onclick = () => post({ type: 'compactConversation' });
-    return;
-  }
-  if (!state.activeConversationId || !state.contextTokens) {
+  const { localConversation, contextTokens, compactStatus } = state;
+  if (!state.activeConversationId || (localConversation ? !state.messages.length : !contextTokens && !compactStatus)) {
     bar.classList.add('hidden');
     return;
   }
-  const { token_count, max_context_length } = state.contextTokens;
-  const pct =
-    max_context_length > 0 ? Math.min(100, Math.round((token_count / max_context_length) * 100)) : 0;
+
+  const pending = compactStatus?.phase === 'pending';
+  const running = compactStatus?.phase === 'running';
+  let info = 'Локальная история';
+  if (!localConversation) {
+    info = 'Контекст диалога';
+    if (contextTokens) {
+      const count = Number(contextTokens.token_count);
+      const limit = Number(contextTokens.max_context_length);
+      const pct = limit > 0 ? Math.min(100, Math.round(count / limit * 100)) : 0;
+      info = `<span>Контекст: ${count.toLocaleString('ru-RU')} / ${limit.toLocaleString('ru-RU')} (${pct}%)</span>
+        <progress class="ctx-track" max="100" value="${pct}" aria-label="Заполнение контекста"></progress>`;
+    }
+  }
   bar.classList.remove('hidden');
   bar.innerHTML = `
     <div class="ctx-info">
-      <span>Контекст: ${token_count.toLocaleString('ru-RU')} / ${max_context_length.toLocaleString('ru-RU')} (${pct}%)</span>
-      <div class="ctx-track"><div class="ctx-fill" style="width:${pct}%"></div></div>
+      ${info}
+      ${compactStatus ? `<div role="status" class="compact-status compact-${compactStatus.phase}">${escapeHtml(compactStatus.message)}</div>` : ''}
     </div>
-    <button type="button" id="btn-compact" class="compact-btn" ${state.isStreaming ? 'disabled' : ''}>Сжать</button>
+    <button type="button" id="btn-compact" class="compact-btn" ${state.isStreaming || running ? 'disabled' : ''}>
+      ${pending ? 'Отменить' : running ? '<span class="spinner spinner-xs" aria-hidden="true"></span> Сжатие…' : 'Сжать'}
+    </button>
   `;
-  document.getElementById('btn-compact')?.addEventListener('click', () => {
-    post({ type: 'compactConversation' });
-  });
+  const button = bar.querySelector('button')!;
+  button.onclick = () => {
+    button.disabled = true;
+    post({ type: pending ? 'cancelCompact' : 'compactConversation' });
+  };
 }
 
 function renderAttachMenu(): void {
@@ -811,6 +824,7 @@ function renderSlashPopup(): void {
 
   popup.querySelectorAll<HTMLButtonElement>('[data-run-skill]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (compactBusy()) return;
       const name = btn.dataset.runSkill!;
       const textarea = document.getElementById('prompt-input') as HTMLTextAreaElement;
       textarea.value = '';
@@ -1002,7 +1016,7 @@ function renderMessages(): void {
           `<button type="button" class="msg-action-btn" data-copy-msg="${escapeHtml(msg.id)}" title="Копировать">Копировать</button>`,
         );
       }
-      if (!state.isStreaming && state.supportsFeedback && msg.parentUuid) {
+      if (!state.isStreaming && !compactBusy() && state.supportsFeedback && msg.parentUuid) {
         footerActions.push(
           `<button type="button" class="msg-action-btn" data-regen-msg="${escapeHtml(msg.id)}" title="Заново">↻ Заново</button>`,
         );
@@ -1179,8 +1193,9 @@ function renderAll(): void {
   }
 
   const sendBtn = document.getElementById('btn-send') as HTMLButtonElement;
+  sendBtn.disabled = compactBusy();
   sendBtn.innerHTML = state.isStreaming ? STOP_ICON_SVG : SEND_ICON_SVG;
-  sendBtn.title = state.isStreaming ? 'Остановить генерацию' : 'Отправить (Enter)';
+  sendBtn.title = compactBusy() ? 'Дождитесь завершения сжатия' : state.isStreaming ? 'Остановить генерацию' : 'Отправить (Enter)';
   sendBtn.setAttribute('aria-label', state.isStreaming ? 'Стоп' : 'Отправить');
   sendBtn.classList.toggle('stop-btn', state.isStreaming);
 

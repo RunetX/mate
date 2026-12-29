@@ -228,9 +228,11 @@ export interface CompactRequest {
 
 export interface CompactResponse {
   success: boolean;
-  result: {
-    status: 'compact_finished' | 'compact_limited';
-  };
+  result?: {
+    status: 'compact_finished' | 'compact_limited' | 'COMPACT_FINISHED' | 'COMPACT_LIMITED';
+    input_token_count?: number | string;
+    result_token_count?: number | string;
+  } | null;
 }
 
 export interface TitleResponse {

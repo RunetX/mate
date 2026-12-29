@@ -47,7 +47,7 @@ export class Ids {
       if (typeof v !== 'string') return v;
       if (['uuid', 'parent_uuid', 'current_branch_uuid', 'id', 'messageId', 'tool_call_id',
         'session_id', 'unique-id', 'session-id'].includes(key)) return id(v);
-      if (key === 'url' && this.method) return v.replace(/(\/conversations\/)([^/?]+)(?=\/(?:messages|title)$|$)/,
+      if (key === 'url' && this.method) return v.replace(/(\/conversations\/)([^/?]+)(?=\/(?:messages|title|user_compact)$|$)/,
         (all, prefix, part) => ['folders', 'user_parameters', 'workspaces', 'archived'].includes(part) ? all : prefix + id(part));
       if (key === 'content' && this.name === 'GetProjects' && this.tool_call_id) {
         return v.replace(/("session_id"\s*:\s*")([^"]+)"/g, (_, prefix, session) => prefix + id(session) + '"');

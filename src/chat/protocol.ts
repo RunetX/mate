@@ -55,6 +55,11 @@ export interface UiWorkmateRuleSummary {
   path: string;
 }
 
+export interface CompactStatus {
+  phase: 'pending' | 'running' | 'done' | 'warning' | 'error';
+  message: string;
+}
+
 export interface ChatStateSnapshot {
   modelLabel: string;
   nativeModel: boolean;
@@ -78,6 +83,7 @@ export interface ChatStateSnapshot {
   workMode: ChatWorkMode;
   toolProgress: { toolCallId: string; name: string } | null;
   contextTokens: ContextTokensResponse | null;
+  compactStatus: CompactStatus | null;
   error: string | null;
   workmateRules: UiWorkmateRuleSummary[];
   skills: UiSkillSummary[];
@@ -117,6 +123,7 @@ export type WebviewToHostMessage =
   | { type: 'retryLastMessage' }
   | { type: 'copyMessage'; text: string }
   | { type: 'compactConversation'; instruction?: string }
+  | { type: 'cancelCompact' }
   | {
       type: 'resolveToolApproval';
       requestId: string;
