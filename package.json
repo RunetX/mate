@@ -2,7 +2,7 @@
   "name": "1c-mate",
   "displayName": "Кент",
   "description": "AI-помощник для разработки на BSL и OneScript. Напарник, модели OpenAI Chat Completions и локальная работа с файлами 1С (.cf, .cfe, .epf) через Развертку.",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "publisher": "SemenTian",
   "icon": "media/logo.png",
   "repository": {
