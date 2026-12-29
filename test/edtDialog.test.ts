@@ -52,7 +52,8 @@ const bsl = 'Процедура Первый()\n  Второй();\nКонецП�
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  host.root = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-dialog-'));
+  // Windows runners can expose TEMP through an 8.3 alias. Bind the actual directory.
+  host.root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'kent-dialog-'));
   host.points = [];
   host.active = false;
   host.editor = '';

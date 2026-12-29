@@ -93,7 +93,7 @@ vi.mock('vscode', () => ({
 
 let temp: string;
 beforeEach(async () => {
-  temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-reference-'));
+  temp = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'kent-reference-'));
   host.home = path.join(temp, 'Home');
   host.root = '';
   host.editor = undefined;
