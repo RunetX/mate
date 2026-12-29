@@ -195,6 +195,8 @@ export function truncateGitOutput(text: string): string {
 export interface GitToolContext extends ToolExecutionContext {
   gitEnv?: NodeJS.ProcessEnv;
   gitResult?: (code: number, stdout: string, stderr: string) => { status: 'ok' | 'error'; content: string };
+  /** A checked EDT index transaction, subject to the same project lock and refresh as other writes. */
+  gitWrite?: (checkProject: () => void) => ReturnType<RegisteredTool['execute']>;
 }
 
 export function createGitTools(current?: (root:string)=>ProjectStateService|undefined): RegisteredTool[] {
@@ -264,6 +266,9 @@ export function createGitTools(current?: (root:string)=>ProjectStateService|unde
             }
           }
         }
+        if (writing && ctx.gitWrite) return await ctx.gitWrite(() => {
+          if (project?.busy) throw Error('Дождитесь завершения операции с базой');
+        });
         const fullArgs = ['-c', 'core.quotepath=false', ...gitArgs];
         const { stdout, stderr } = await execFileAsync('git', fullArgs, {
           cwd,

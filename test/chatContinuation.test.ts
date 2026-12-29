@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -28,10 +29,14 @@ vi.mock('vscode', () => ({
 
 beforeEach(async () => {
   settings.root = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-git-chat-'));
+  for (const key of Object.keys(process.env)) if (/^GIT_/i.test(key)) vi.stubEnv(key, undefined);
+  for (const key of ['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME']) vi.stubEnv(key, settings.root);
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
   settings.max = 2;
   settings.enabled = true;
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await fs.rm(settings.root, { recursive: true, force: true });
 });
 
@@ -46,6 +51,7 @@ function chat(...replies: (string | AssistantMessageContent)[]) {
 
 function chatFor(source: 'chat_api' | 'public_v1', ...replies: (string | AssistantMessageContent)[]) {
   const requests: SendMessageRequest[] = [];
+  const posts: { url: string; method?: string; body: unknown }[] = [];
   const registry = new ToolRegistry();
   const [tool] = createGitTools();
   const execute = vi.spyOn(tool, 'execute');
@@ -61,6 +67,7 @@ function chatFor(source: 'chat_api' | 'public_v1', ...replies: (string | Assista
       const reply = replies[i - 1];
       if (!reply) throw new Error('Лишний запрос');
       const payload = JSON.parse(String(init?.body));
+      posts.push({ url: String(url), method: init?.method, body: payload });
       const content = typeof reply === 'string' ? { content: reply } : reply;
       const packets = [
         { uuid: 'u' + i, role: payload.role || 'user', finished: true },
@@ -78,6 +85,7 @@ function chatFor(source: 'chat_api' | 'public_v1', ...replies: (string | Assista
   const tokens = { onDidChangeToken: vi.fn(), hasToken: async () => true } as unknown as TokenManager;
   const controller = new ChatController(router, tokens, registry, {} as DiffPreviewManager);
   const approvals: string[][] = [];
+  const decline = new Set<string>();
   let state!: ChatStateSnapshot;
   controller.attachWebview(msg => {
     if (msg.type !== 'state') return;
@@ -86,11 +94,98 @@ function chatFor(source: 'chat_api' | 'public_v1', ...replies: (string | Assista
     if (!approval) return;
     approvals.push(JSON.parse(approval.arguments).args);
     void controller.handleWebviewMessage({
-      type: 'resolveToolApproval', requestId: approval.requestId, approved: true,
+      type: 'resolveToolApproval', requestId: approval.requestId, approved: !decline.has(approval.toolCallId),
     });
   });
-  return { controller, requests, approvals, execute, state: () => state };
+  return { controller, requests, posts, approvals, decline, execute, state: () => state };
 }
+
+const moduleFile = 'Модуль 1С.bsl';
+const commitMessage = 'NPL-754: запись в истории';
+const addArgs = ['add', moduleFile];
+const commitArgs = ['commit', '-m', commitMessage];
+function jgit(args: string[]) {
+  return { id: args[0], function: { name: 'JGit', arguments: JSON.stringify({ args }) } };
+}
+
+function localGit(...args: string[]) {
+  return execFileSync('git', ['-c', 'core.quotepath=false', ...args],
+    { cwd: settings.root, windowsHide: true, encoding: 'utf8' }).trimEnd();
+}
+
+async function prepareRepository() {
+  localGit('init', '--template=', '-b', 'main');
+  localGit('config', '--local', 'user.name', 'Demo Author');
+  localGit('config', '--local', 'user.email', 'demo@example.invalid');
+  await fs.writeFile(path.join(settings.root, moduleFile), '// TRACE_COMMIT_754\n');
+  await fs.writeFile(path.join(settings.root, 'other.txt'), 'not selected');
+}
+
+it.each(['auto', 'changes'] as const)('talks выполняет JGit add и commit один раз и возвращает оба результата (%s)', async mode => {
+  await prepareRepository();
+  const commit = { tool_calls: [jgit(commitArgs)] };
+  const c = chatFor('chat_api', { tool_calls: [jgit(addArgs)] }, commit, commit, 'Готово.');
+  await c.controller.setToolApprovalMode(mode);
+  await c.controller.sendPromptFromCommand('Закоммить модуль');
+
+  expect(c.state().error).toBeNull();
+  expect(c.approvals).toEqual(mode === 'auto' ? [] : [addArgs, commitArgs]);
+  expect(c.execute).toHaveBeenCalledTimes(2);
+  expect(localGit('rev-list', '--count', 'HEAD')).toBe('1');
+  expect(localGit('ls-tree', '-r', '--name-only', 'HEAD')).toBe(moduleFile);
+  expect(localGit('show', 'HEAD:' + moduleFile)).toBe('// TRACE_COMMIT_754');
+  expect(localGit('log', '-1', '--format=%an <%ae> %s')).toBe('Demo Author <demo@example.invalid> ' + commitMessage);
+  expect(localGit('status', '--porcelain')).toBe('?? other.txt');
+
+  const short = localGit('rev-parse', 'HEAD').slice(0, 7);
+  const receipt = (id: string, output: string) => ({
+    tool_call_id: id, status: 'ok', content: JSON.stringify({ exit_code: 0, std_out: output, std_err: '' }, null, 2),
+    details: { response_markdown: expect.stringContaining(output) },
+  });
+  const added = receipt('add', "add '" + moduleFile + "'\n");
+  const committed = receipt('commit', '[main ' + short + '] ' + commitMessage + '\n');
+  expect(c.posts.map(p => p.body)).toMatchObject([
+    { role: 'user', parent_uuid: null },
+    { role: 'tool', parent_uuid: 'a1', content: [added] },
+    { role: 'tool', parent_uuid: 'a2', content: [committed] },
+    { role: 'tool', parent_uuid: 'a3', content: [committed] },
+  ]);
+  for (const post of c.posts) {
+    expect(post.method).toBe('POST');
+    expect(post.url).toBe('https://example.test/chat_api/v1/conversations/chat/messages');
+  }
+  expect(c.state().messages.at(-1)?.content).toBe('Готово.');
+});
+
+it.each(['readonly', 'plan'] as const)('talks не разрешает JGit add и commit в режиме %s', async mode => {
+  await prepareRepository();
+  const c = chatFor('chat_api', { tool_calls: [jgit(addArgs), jgit(commitArgs)] }, 'Без изменений.');
+  await c.controller.setToolApprovalMode(mode === 'plan' ? 'auto' : mode);
+  if (mode === 'plan') c.controller.setWorkMode('plan');
+  await c.controller.sendPromptFromCommand('Закоммить модуль');
+  expect(c.posts[1].body).toMatchObject({ role: 'tool', content: [
+    { tool_call_id: 'add', status: 'rejected' }, { tool_call_id: 'commit', status: 'rejected' },
+  ] });
+  expect(c.execute).not.toHaveBeenCalled();
+  expect(c.approvals).toEqual([]);
+  expect(localGit('ls-files')).toBe('');
+  expect(localGit('branch', '--list')).toBe('');
+});
+
+it('отказ от JGit commit сохраняет индекс и останавливает генерацию в talks', async () => {
+  await prepareRepository();
+  const c = chatFor('chat_api', { tool_calls: [jgit(addArgs)] }, { tool_calls: [jgit(commitArgs)] }, 'Лишний ответ.');
+  c.decline.add('commit');
+  await c.controller.setToolApprovalMode('changes');
+  await c.controller.sendPromptFromCommand('Закоммить модуль');
+  expect(c.approvals).toEqual([addArgs, commitArgs]);
+  expect(c.execute).toHaveBeenCalledTimes(1);
+  expect(c.posts[2].body).toMatchObject({ role: 'tool', parent_uuid: 'a2', no_generate: true,
+    content: [{ tool_call_id: 'commit', status: 'rejected' }] });
+  expect(c.state().messages.at(-1)?.content).not.toBe('Лишний ответ.');
+  expect(localGit('ls-files')).toBe(moduleFile);
+  expect(localGit('branch', '--list')).toBe('');
+});
 
 it('после git init продолжает ту же ветку с пустым tool_code и подтверждает только настоящие вызовы', async () => {
   const remote = ['remote', 'add', 'origin', '../local.git'];

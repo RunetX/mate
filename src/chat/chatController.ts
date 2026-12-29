@@ -1684,7 +1684,7 @@ export class ChatController {
       const receipt = this.talks ? edtResult(call.function.name, toolContent, Math.floor(performance.now() - started),
         call.function.arguments, getConfig().uiLanguage, meta) : toolContent;
       if (this.talks && receipt.status === 'rejected' &&
-          ['AskUser', 'MetaDataEdit', 'FormEdit', 'PlanExit'].includes(call.function.name)) {
+          ['AskUser', 'MetaDataEdit', 'FormEdit', 'PlanExit', 'JGit'].includes(call.function.name)) {
         declined = true;
         this.stopAfterReceipt.add(receipt);
       }

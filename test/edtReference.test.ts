@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -695,6 +696,12 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     })));
   }
   if (batch.group === 'shell') host.approve.mockResolvedValueOnce('Разрешить');
+  if (batch.group === 'git') {
+    host.approve.mockResolvedValueOnce('Включить в коммит');
+    vi.stubEnv('HOME', host.home);
+    vi.stubEnv('USERPROFILE', host.home);
+    vi.stubEnv('XDG_CONFIG_HOME', host.home);
+  }
   const disk: Batch['rows'][number]['disk'][] = [];
   const calls = batch.rows.map(r => localCall(r, host.root));
   const raw = new Map<string, ToolContent>();
@@ -776,6 +783,21 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     const sample = JSON.parse(session.result.content!).repl_session_id;
     expect(generated).not.toEqual(sample);
     batch = JSON.parse(JSON.stringify(batch).replaceAll(sample, generated));
+  }
+  if (batch.group === 'git') {
+    // This fixture already has a staged BSL module when the turn starts.
+    expect(host.approve).toHaveBeenCalledTimes(1);
+    expect(host.approve).toHaveBeenCalledWith(expect.any(String),
+      { modal: true, detail: moduleFile }, 'Включить в коммит');
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+    const git = (...args: string[]) => execFileSync('git', args, {
+      cwd: host.root, env: { ...env, GIT_CONFIG_NOSYSTEM: '1' }, windowsHide: true, encoding: 'utf8',
+    }).trim();
+    expect(git('rev-list', '--count', 'HEAD')).toBe('1');
+    expect(git('log', '-1', '--format=%an <%ae> %s')).toBe('Demo Author <demo@example.invalid> NPL-754: trace');
+    expect(git('ls-tree', '-r', '--name-only', 'HEAD').split('\n')).toEqual(['.project', moduleFile]);
+    const head = git('rev-parse', 'HEAD').slice(0, 7);
+    batch = JSON.parse(JSON.stringify(batch).replaceAll('[main 1111111]', '[main ' + head + ']'));
   }
   const result = compareBatch(batch, posts, raw, host.root, uuid, executed, confirmations);
   const files: ReturnType<typeof compareValues>[] = [];

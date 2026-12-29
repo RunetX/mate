@@ -108,6 +108,35 @@ it('keeps the EDT order and never advertises commands lacking a local implementa
   expect(host.calls).not.toHaveBeenCalled();
 });
 
+it('checks JGit writes against the selected root, dirty editors, path rules and current mode', async () => {
+  const base = new ToolRegistry();
+  base.register(createGitTools()[0]);
+  const rules: string[] = [];
+  let writable = true;
+  registry = await edtRegistry(base, { root: host.root, canWrite: () => writable,
+    readOnlyGuard: new ReadOnlyPathGuard(() => rules) });
+  const add = { args: ['add', '.'] };
+  expect((await json('JGit', { args: ['init', '-b', 'main'] })).exit_code).toBe(0);
+  rules.push('src/**');
+  expect((await run('JGit', add)).content).toContain('mate1c.readOnlyPaths');
+  rules.pop();
+  host.doc = file;
+  expect((await run('JGit', add)).content).toContain('редакторе');
+  host.doc = '';
+  writable = false;
+  expect((await run('JGit', add)).content).toContain('режимом');
+  expect((await json('JGit', { args: ['ls-files'] })).std_out).toBe('');
+  writable = true;
+  expect((await json('JGit', add)).exit_code).toBe(0);
+  rules.push('src/Example.bsl');
+  expect((await run('JGit', { args: ['commit', '-m', 'blocked'] })).content).toContain('mate1c.readOnlyPaths');
+  expect((await json('JGit', { args: ['branch', '--list'] })).std_out).toBe('');
+  expect((await json('JGit', { args: ['ls-files'] })).std_out).toBe('src/Example.bsl\n');
+  const other = await registry.executeToolCall({ id: 'id', function: { name: 'JGit', arguments: JSON.stringify(add) } },
+    { workspaceRoot: temp });
+  expect(other.status).toBe('error');
+});
+
 it('maps absolute paths, one-based lines, offsets and dirty buffers', async () => {
   const p = await json('GetProjects');
   expect(p).toMatchObject([{ path: host.root, name: 'Demo', is_current: true }]);

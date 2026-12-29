@@ -36,7 +36,9 @@ public class GitProbe {
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[0]).toRealPath();
         if (!root.getFileName().toString().equals("Demo") ||
+            !root.getParent().getFileName().toString().startsWith("kent-handlers-") ||
             !Files.isDirectory(root.resolve(".git"), LinkOption.NOFOLLOW_LINKS) ||
+            !Files.readString(root.resolve(".project")).equals("<projectDescription><name>Demo</name></projectDescription>") ||
             !Files.readString(root.resolve("src/CommonModules/Trace/Module.bsl")).contains("NPL-754 TRACE_BSL_2f19")) {
             throw new IllegalArgumentException("Expected an isolated Demo repository");
         }
@@ -46,7 +48,7 @@ public class GitProbe {
         var factory = new McpToolsCallMessageFactory(fixture(ISettings.class), JSON, markdown);
         var helper = new JGitCommonHelper();
         var tool = new JGitMcpTool(JSON, factory, markdown, helper, Set.of(new JGitStatus(helper),
-            new JGitLog(), new JGitGrep(), new JGitLsFiles(), new JGitRevParse()),
+            new JGitLog(), new JGitGrep(), new JGitLsFiles(), new JGitRevParse(), new JGitAdd(), new JGitCommit()),
             work -> CompletableFuture.completedFuture(work.get()));
         var samples = List.of(
             run(tool, root, "status", "status"),
@@ -59,7 +61,14 @@ public class GitProbe {
             run(tool, root, "inside", "rev-parse", "--is-inside-work-tree"),
             run(tool, root, "verify", "rev-parse", "--verify", "HEAD"),
             run(tool, root, "unknown", "not-a-command"),
-            run(tool, root, "empty")
+            run(tool, root, "empty"),
+            run(tool, root, "add-missing", "add", "nonexistent.txt"),
+            run(tool, root, "add-file", "add", ".project"),
+            run(tool, root, "add-all", "add", "."),
+            run(tool, root, "commit-noarg", "commit"),
+            run(tool, root, "commit-init", "commit", "-m", "NPL-754: trace"),
+            run(tool, root, "commit-empty", "commit", "-m", "Empty"),
+            run(tool, root, "add-clean", "add", ".")
         );
         Files.writeString(Path.of(args[1]), JSON.serialize(samples));
     }

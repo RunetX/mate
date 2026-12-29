@@ -3313,6 +3313,161 @@
         },
         "name": "JGit",
         "id": "git-empty"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: pathspec 'nonexistent.txt' did not match any files\\n\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-add-missing",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git add выполнена\n\nОшибки:\n```\nfatal: pathspec 'nonexistent.txt' did not match any files\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "add",
+            "nonexistent.txt"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-add-missing"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add '.project'\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-add-file",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd '.project'\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "add",
+            ".project"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-add-file"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add 'src/CommonModules/Trace/Module.bsl'\\nadd '.project'\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-add-all",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd 'src/CommonModules/Trace/Module.bsl'\nadd '.project'\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "add",
+            "."
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-add-all"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: no commit message specified\\n\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-commit-noarg",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nfatal: no commit message specified\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "commit"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-commit-noarg"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"[main 1111111] NPL-754: trace\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-commit-init",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git commit выполнена\n\nВывод:\n```\n[main 1111111] NPL-754: trace\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "commit",
+            "-m",
+            "NPL-754: trace"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-commit-init"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No changes\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-commit-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nNo changes\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "commit",
+            "-m",
+            "Empty"
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-commit-empty"
+      },
+      {
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"nothing to stage\\n\",\n  \"std_err\": \"\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "git-add-clean",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nnothing to stage\n\n```"
+          }
+        },
+        "args": {
+          "args": [
+            "add",
+            "."
+          ],
+          "working_directory": "C:\\Demo"
+        },
+        "name": "JGit",
+        "id": "git-add-clean"
       }
     ],
     "confirmations": [
@@ -3328,7 +3483,14 @@
       "git-log",
       "git-inside",
       "git-verify",
-      "git-empty"
+      "git-empty",
+      "git-add-missing",
+      "git-add-file",
+      "git-add-all",
+      "git-commit-noarg",
+      "git-commit-init",
+      "git-commit-empty",
+      "git-add-clean"
     ],
     "post": {
       "method": "POST",
@@ -3466,6 +3628,90 @@
             "details": {
               "auto_call": true,
               "response_markdown": "Ошибка: No Git command specified\\.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: pathspec 'nonexistent.txt' did not match any files\\n\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-add-missing",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git add выполнена\n\nОшибки:\n```\nfatal: pathspec 'nonexistent.txt' did not match any files\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add '.project'\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-add-file",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd '.project'\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"add 'src/CommonModules/Trace/Module.bsl'\\nadd '.project'\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-add-all",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nadd 'src/CommonModules/Trace/Module.bsl'\nadd '.project'\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"fatal: no commit message specified\\n\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-commit-noarg",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nfatal: no commit message specified\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"[main 1111111] NPL-754: trace\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-commit-init",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git commit выполнена\n\nВывод:\n```\n[main 1111111] NPL-754: trace\n\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 1,\n  \"std_out\": \"\",\n  \"std_err\": \"No changes\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-commit-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git commit выполнена\n\nОшибки:\n```\nNo changes\n```",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"exit_code\": 0,\n  \"std_out\": \"nothing to stage\\n\",\n  \"std_err\": \"\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "git-add-clean",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Команда Git add выполнена\n\nВывод:\n```\nnothing to stage\n\n```",
               "duration_ms": 3
             }
           }

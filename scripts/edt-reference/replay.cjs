@@ -80,20 +80,39 @@ function probe(name, ...args) {
     if (name === 'Ide') fs.writeFileSync(caller, 'Процедура Старт()\nТест();\nКонецПроцедуры\n' +
       'Процедура Повтор()\nДля Каждого Элемент Из Список Цикл\n  Проверка();\nКонецЦикла;\nКонецПроцедуры\n' +
       'Процедура Проверка()\nКонецПроцедуры\n', { flag: 'wx' });
+    let env = process.env;
+    const git = args => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', windowsHide: true }).trim();
     if (name === 'Git') {
-      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-      const git = args => execFileSync('git', args, { cwd: root, env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(base, 'empty.gitconfig') } });
+      env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
+        HOME: base, USERPROFILE: base, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(base, 'empty.gitconfig') };
       git(['init', '--template=', '-b', 'main']);
+      git(['config', 'user.name', 'Demo Author']);
+      git(['config', 'user.email', 'demo@example.invalid']);
       git(['-c', 'core.autocrlf=false', 'add', '--', module]);
     }
     execFileSync(process.env.EDT_JAVA, ['-Duser.timezone=Europe/Moscow', '-cp', process.env.EDT_CP, path.join(__dirname, name + 'Probe.java'), root, dest, ...args],
-      { stdio: 'inherit', timeout: 60000 });
+      { stdio: 'inherit', timeout: 60000, env });
     if (name === 'Ide') fs.unlinkSync(caller);
     const escaped = root.replace(/[\\\x60*_#[\](){}+.!-]/g, '\\$&');
     const canonical = s => s.replaceAll(escaped, 'C:\\\\Demo').replaceAll(root.replaceAll('\\', '\\\\'), 'C:\\\\Demo')
       .replaceAll(root, 'C:\\Demo').replaceAll(root.replaceAll('\\', '/').replace(':', '%3A'), 'C%3A/Demo')
       .replaceAll(root.replaceAll('\\', '/'), 'C:/Demo');
     const rows = JSON.parse(fs.readFileSync(dest, 'utf8'), (k, v) => typeof v === 'string' ? canonical(v) : v);
+    if (name === 'Git') {
+      assert.equal(git(['rev-list', '--count', 'HEAD']), '1');
+      assert.equal(git(['log', '-1', '--format=%an <%ae> %s']), 'Demo Author <demo@example.invalid> NPL-754: trace');
+      assert.deepEqual(git(['ls-tree', '-r', '--name-only', 'HEAD']).split('\n'), ['.project', module]);
+      // The commit timestamp changes the object ID. Bind the sole short ID to
+      // the actual HEAD before replacing it in both fields of the Java reply.
+      const head = git(['rev-parse', 'HEAD']).slice(0, 7);
+      const reply = rows.find(row => row.id === 'git-commit-init').result;
+      const replaceHead = text => {
+        assert.ok(text.includes('[main ' + head + ']'));
+        return text.replace('[main ' + head + ']', '[main 1111111]');
+      };
+      reply.content = replaceHead(reply.content);
+      reply.details.response_markdown = replaceHead(reply.details.response_markdown);
+    }
     for (const row of rows) {
       assert.equal(row.id, row.result.tool_call_id);
       assert.equal(typeof row.result.durationMs, 'number');

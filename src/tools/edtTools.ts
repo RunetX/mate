@@ -18,6 +18,7 @@ import { edtArchive, writeArchive } from './edtArchive';
 import { edtSvg, readOnlySvg } from './edtSvg';
 import { callHierarchy, commands, manualEdit } from './edtIde';
 import { edtGit } from './edtGit';
+import type { GitWritePolicy } from './edtGitWrite';
 import { planInstruction } from './edtPlan';
 import { edtMarkers } from './edtMarkers';
 import { edtSkills } from './edtSkills';
@@ -80,8 +81,6 @@ async function adapt(name: string, args: Args, ctx: ToolExecutionContext, tool: 
   const root = ctx.workspaceRoot;
   if (!root) throw new Error('Нет выбранного проекта.');
   switch (name) {
-    case 'JGit':
-      return edtGit(args, ctx, tool);
     case 'Delete':
     case 'Edit':
     case 'Write':
@@ -169,6 +168,29 @@ function guardedExecution(host: Host, execute: RegisteredTool['execute']): Regis
 
 export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: ReadonlySet<string>) {
   const registry = new ToolRegistry();
+  // Each turn gets its own registry. Only index entries staged in this turn
+  // may be committed automatically without reviewing existing user work.
+  const gitPolicy: GitWritePolicy = {
+    staged: new Map(),
+    check(file) {
+      if (!host.root || host.readOnly?.() || host.canWrite?.() === false || vscode.workspace.isTrusted === false) {
+        throw Error('Запись в Git запрещена текущим режимом или проект изменился.');
+      }
+      if (!file) return;
+      host.readOnlyGuard?.assertPathAllowed(host.root, file);
+      if (vscode.workspace.textDocuments?.some(d => d.isDirty && d.uri.scheme === 'file' && !path.relative(file, d.uri.fsPath))) {
+        throw Error('Сохраните изменения в редакторе перед выполнением JGit.');
+      }
+    },
+    async review(command, files) {
+      const action = command === 'commit' ? 'Включить в коммит' : 'Обновить индекс';
+      const question = command === 'commit' ? 'Включить ранее подготовленные изменения в коммит?'
+        : 'Заменить ранее подготовленные изменения текущими версиями файлов?';
+      return await vscode.window.showWarningMessage(question, {
+        modal: true, detail: files.join('\n'),
+      }, action) === action;
+    },
+  };
   const skills = await host.skillRegistry?.listEdtSkills(host.root) ?? [];
   const dialog = host.dialog ? dialogTools(host.dialog, registry,
     projectInfo(host.root, host.identity)?.name) : undefined;
@@ -265,6 +287,10 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       if (!tool) continue;
       execute = async (args, ctx) => {
         checkProject(args, projectInfo(ctx.workspaceRoot, host.identity)?.name);
+        if (name === 'JGit') {
+          if (ctx.workspaceRoot !== host.root) throw Error('Выбранный проект изменился.');
+          return edtGit(args, ctx, tool, gitPolicy);
+        }
         if (name === 'SearchText') {
           const out = await edtSearch(args, ctx, host.identity);
           return { ...ok(out.json), meta: { searchLines: out.lines } };
@@ -287,7 +313,7 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
       ...(name === '1C_EditMetadata' && { isReadOnlyArgs: readOnlyMetadata }),
       readOnly: !['ZipCreate', 'ZipExtract', 'Svg', 'SetMarkers', 'DeleteMarkers', 'MetaDataEdit', 'FormEdit'].includes(name) && (tool?.readOnly ?? true),
       selfConfirming: interactive || tool?.selfConfirming,
-      timeoutMs: interactive ? 300000 : name === 'SearchText' ? 60000 : tool?.timeoutMs,
+      timeoutMs: interactive || name === 'JGit' ? 300000 : name === 'SearchText' ? 60000 : tool?.timeoutMs,
     });
   }
   return registry;

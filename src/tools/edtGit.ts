@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { ToolContent } from '../api/types';
 import { privateFile, relative, slash } from '../project/model';
 import { edtPath } from './edtWorkspace';
+import { writeGit, type GitWritePolicy } from './edtGitWrite';
 import { type GitToolContext, isGitArgsReadOnly, truncateGitOutput, validateGitArgs } from './gitTools';
 import type { RegisteredTool, ToolExecutionContext } from './registry';
 
@@ -268,7 +269,7 @@ function commandResult(cmd: string, rest: string[], code: number, stdout: string
   return reply(code, cmd === 'status' && !code ? statusText(stdout) : stdout, stderr.trimEnd());
 }
 
-export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: RegisteredTool) {
+export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: RegisteredTool, policy?: GitWritePolicy) {
   const root = ctx.workspaceRoot;
   if (!root) throw Error('Нет выбранного проекта.');
   const cwd = input.working_directory ? await edtPath(root, input.working_directory, true) : root;
@@ -285,7 +286,21 @@ export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: Regis
   // The browser's approval does not authorize arbitrary native Git options,
   // external paths or network access. Init may only create cwd/.git.
   let command: string[];
-  if (cmd === 'init') {
+  if (cmd === 'add' || cmd === 'commit') {
+    policy?.check();
+    const env = await readEnvironment(root, cwd, false);
+    if (!env) return reply(128, '', 'fatal: not a git repository (or any of the parent directories): .git');
+    const options: GitToolContext = { ...ctx, gitEnv: env, gitResult: reply, gitWrite: checkProject =>
+      writeGit(cmd, rest, {
+        base: env, ctx, exclusions, reply, cwd,
+        policy: {
+          staged: policy?.staged ?? new Map(),
+          check(file) { checkProject(); policy?.check(file); },
+          review: policy?.review ?? (async () => false),
+        },
+      }) };
+    return tool.execute({ args, working_directory }, options);
+  } else if (cmd === 'init') {
     if (rest.length && (rest.length !== 2 || rest[0] !== '-b' || !/^[\w][\w.-]*$/.test(rest[1]))) {
       throw Error('JGit init поддерживает только создание репозитория в выбранном каталоге и параметр -b.');
     }
@@ -297,6 +312,7 @@ export async function edtGit(input: Args, ctx: ToolExecutionContext, tool: Regis
   const gitEnv = await readEnvironment(root, cwd, cmd === 'init');
   if (!gitEnv) return reply(128, '', 'fatal: not a git repository (or any of the parent directories): .git');
   const options: GitToolContext = { ...ctx, gitEnv };
+  if (cmd === 'init') policy?.check();
   if (!command.length) return reply(1, '', 'fatal: missing <pattern>');
   if (cmd === 'grep') {
     // JGit prefixes revision hits with the resolved object id, even for HEAD.

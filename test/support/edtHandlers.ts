@@ -47,6 +47,8 @@ export async function fixture(root: string, group: string) {
     const run = (args: string[]) => execFileSync('git', args, { cwd: root, windowsHide: true,
       env: { ...env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(root, '..', 'empty.gitconfig') } });
     run(['init', '--template=', '-b', 'main']);
+    run(['config', 'user.name', 'Demo Author']);
+    run(['config', 'user.email', 'demo@example.invalid']);
     run(['-c', 'core.autocrlf=false', 'add', '--', moduleFile]);
   }
   const selection = { isEmpty: false, active: { line: 1, character: 10 } };
