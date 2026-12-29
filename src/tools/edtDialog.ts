@@ -6,7 +6,7 @@ import { multiTool } from './edtCode';
 import { executeProcess, fetchPage } from './edtExternal';
 import { planTools, PlanDraft } from './edtPlan';
 import { debug1C, importProjects, readDebug } from './edtProjectTools';
-import { findShell, ShellSessions } from './edtShell';
+import { ShellSessions } from './edtShell';
 
 export class EdtDialog {
   readonly plan = new PlanDraft();
@@ -35,7 +35,7 @@ export interface DialogContext {
 }
 
 type Action = Omit<RegisteredTool, 'definition'>;
-export async function dialogTools(dialog: DialogContext, registry: ToolRegistry, root?: string, project?: string) {
+export function dialogTools(dialog: DialogContext, registry: ToolRegistry, project?: string) {
   const actions = new Map<string, Action>();
   const { state, mode, permitExternal, permitNested } = dialog;
   const interactive = typeof vscode.window?.showWarningMessage === 'function';
@@ -63,11 +63,10 @@ export async function dialogTools(dialog: DialogContext, registry: ToolRegistry,
   });
   if (vscode.debug) actions.set('1c_debug', { ...external, isReadOnlyArgs: readDebug,
     execute: (args, ctx) => debug1C(args, ctx, permitExternal) });
-  const java = await findShell(root);
-  if (java && typeof vscode.commands?.getCommands === 'function') {
+  if (typeof vscode.commands?.getCommands === 'function') {
     for (const name of ['JShellManual', 'JShellSession', 'JShell']) actions.set(name, {
       ...(name === 'JShell' ? external : { readOnly: true }),
-      execute: (args, ctx) => state.shell.invoke(name, args, ctx, java, permitExternal),
+      execute: (args, ctx) => state.shell.invoke(name, args, ctx, permitExternal, project),
     });
   }
   return actions;

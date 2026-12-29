@@ -215,7 +215,7 @@ function guardedExecution(host: Host, execute: RegisteredTool['execute']): Regis
 export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: ReadonlySet<string>) {
   const registry = new ToolRegistry();
   const skills = await host.skillRegistry?.listEdtSkills(host.root) ?? [];
-  const dialog = host.dialog ? await dialogTools(host.dialog, registry, host.root,
+  const dialog = host.dialog ? dialogTools(host.dialog, registry,
     projectInfo(host.root, host.identity)?.name) : undefined;
   for (const spec of catalog) {
     const name = spec.name;

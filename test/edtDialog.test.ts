@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { edtRegistry, edtResult } from '../src/tools/edtTools';
 import { EdtDialogs, type DialogContext } from '../src/tools/edtDialog';
-import { findShell } from '../src/tools/edtShell';
 import { assertExternal, pageContent, pageUrl } from '../src/tools/edtExternal';
 import { SkillRegistry } from '../src/skills/skillRegistry';
 import { ToolRegistry } from '../src/tools/registry';
@@ -15,7 +14,7 @@ import { talksMessage } from '../src/api/talks';
 import webResults from './fixtures/edt-chat/reference/web-results.json';
 
 const host = vi.hoisted(() => ({
-  root: '', approve: vi.fn(), update: vi.fn(), add: vi.fn(), remove: vi.fn(), points: [] as unknown[],
+  root: '', editor: '', approve: vi.fn(), update: vi.fn(), add: vi.fn(), remove: vi.fn(), points: [] as unknown[],
   requests: vi.fn(), active: false, dns: vi.fn(), get: vi.fn(),
 }));
 vi.mock('node:dns/promises', () => ({ lookup: host.dns }));
@@ -31,7 +30,8 @@ vi.mock('vscode', () => {
     Uri: { file },
     commands: { getCommands: async () => ['editor.action.formatDocument'], executeCommand: vi.fn() },
     languages: { getLanguages: async () => [] },
-    window: { showWarningMessage: host.approve },
+    window: { showWarningMessage: host.approve,
+      get activeTextEditor() { return host.editor ? { document: { uri: file(host.editor) } } : undefined; } },
     Position: class { constructor(public line: number, public character: number) {} },
     Location: class { range; constructor(public uri: unknown, start: unknown) { this.range = { start }; } },
     SourceBreakpoint: class { enabled = true; constructor(public location: unknown) {} },
@@ -51,6 +51,7 @@ beforeEach(async () => {
   host.root = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-dialog-'));
   host.points = [];
   host.active = false;
+  host.editor = '';
   host.approve.mockResolvedValue('Разрешить');
   host.update.mockReturnValue(true);
   mode = 'build';
@@ -241,8 +242,13 @@ it('walks a recursive BSL call graph without a language extension', async () => 
   }
 });
 
-it('uses an actual local JShell across calls and rejects unapproved Java expressions', async context => {
-  if (!await findShell(host.root)) return context.skip();
+it('runs JShell across calls without a JDK and rejects unsupported operations', async () => {
+  vi.stubEnv('JAVA_HOME', path.join(host.root, 'missing'));
+  registry = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
+  expect(registry.getClientToolDefinitions().map(d => d.name).filter(n => n.startsWith('JShell')))
+    .toEqual(['JShellManual', 'JShellSession', 'JShell']);
+  const directory = await json('JShellManual', { category: 'misc' });
+  expect(directory.matched_scenarios).toHaveLength(4);
   const manual = await json('JShellManual', { scenario: 'workspace_projects' });
   const session = await json('JShellSession');
   const args = { repl_session_id: session.repl_session_id, scope: 'eclipse', manual_ids: [manual.matched_scenarios[0].manual_id],
@@ -254,7 +260,10 @@ it('uses an actual local JShell across calls and rejects unapproved Java express
   expect((await run('JShell', { ...args, code: 'System.out.println(System.getenv("HOME"));' })).status).toBe('error');
   expect((await run('JShell', { ...args, code: 'System.out.println(42);', manual_ids: [] })).status).toBe('error');
   expect((await run('JShell', { ...args, code: 'System.out.println(42);', repl_session_id: 'unknown' })).status).toBe('error');
-}, 30000);
+  expect((await run('JShell', { ...args, code: 'System.out.println(42);', manual_ids: ['fake'] })).status).toBe('error');
+  expect((await run('JShell', { ...args, code: 'System.out.println(42);', scope: 'edt' })).status).toBe('error');
+  expect((await run('JShellSession', { code: 'System.out.println(42);' })).status).toBe('error');
+});
 
 it('pins the approved address in Fetch, never follows redirects or contacts a private IP', async () => {
   host.dns.mockResolvedValueOnce([{ address: '93.184.216.34', family: 4 }]);
@@ -272,9 +281,47 @@ it('pins the approved address in Fetch, never follows redirects or contacts a pr
   expect(host.get).toHaveBeenCalledOnce();
 });
 
-it('does not offer Java services with a missing local runtime', async () => {
-  vi.stubEnv('JAVA_HOME', path.join(host.root, 'missing'));
-  const noJdk = await edtRegistry(base, { root: host.root, dialog, skillRegistry: skills });
-  expect(noJdk.getClientToolDefinitions().filter(t => t.name.startsWith('JShell'))).toEqual([]);
-  expect(noJdk.has('Code')).toBe(true);
+async function shellArgs() {
+  const session = await json('JShellSession');
+  return { repl_session_id: session.repl_session_id, scope: 'eclipse', manual_ids: ['active_workbench'],
+    request_description: 'Check active editor', response_description: 'File path' };
+}
+
+it('rechecks the active editor against the selected root on every JShell call', async () => {
+  const args = await shellArgs();
+  host.editor = path.join(host.root, 'Example.bsl');
+  const code = 'var page = workbench.getActiveWorkbenchWindow().getActivePage(); System.out.println(page);';
+  expect((await json('JShell', { ...args, code })).std_out.trim()).toBe(host.editor);
+  for (const pathName of ['../private.bsl', '.kent/project.json', '1Cv8.1CD']) {
+    host.editor = path.join(host.root, pathName);
+    expect((await json('JShell', { ...args, code: 'System.out.println(page);' })).std_out).toBe('\n');
+  }
+  expect(host.approve).toHaveBeenCalledTimes(4);
+});
+
+it('serializes JShell calls, retains only successful state and isolates each session and conversation', async () => {
+  const args = await shellArgs();
+  const read = 'System.out.println(x);';
+  host.approve.mockResolvedValueOnce(undefined);
+  expect((await run('JShell', { ...args, code: 'int x = 1;' })).status).toBe('rejected');
+  expect((await run('JShell', { ...args, code: 'int x = 2; System.out.println(x/0);' })).status).toBe('error');
+  const [, second] = await Promise.all(['int x = 3;', read].map(code => json('JShell', { ...args, code })));
+  expect(second.std_out).toBe('3\n');
+  expect((await run('JShell', { ...await shellArgs(), code: read })).status).toBe('error');
+  registry = await edtRegistry(base, { root: host.root, dialog: { ...dialog, state: store.get('other', host.root) } });
+  expect((await run('JShell', { ...args, code: read })).status).toBe('error');
+});
+
+it('rejects JShell on loss of permission while confirming and honours cancellation', async () => {
+  const args = { ...await shellArgs(), code: 'System.out.println(1);' };
+  host.approve.mockImplementationOnce(async () => { permit = false; return 'Разрешить'; });
+  expect((await run('JShell', args)).status).toBe('rejected');
+  expect((await run('JShell', args)).status).toBe('rejected');
+  expect(host.approve).toHaveBeenCalledOnce();
+  permit = true;
+  const controller = new AbortController();
+  host.approve.mockImplementationOnce(async () => { controller.abort(); return 'Разрешить'; });
+  const call = { id: 'cancel', function: { name: 'JShell', arguments: JSON.stringify(args) } };
+  expect((await registry.executeToolCall(call, { workspaceRoot: host.root, signal: controller.signal })).status).not.toBe('ok');
+  expect((await json('JShell', args)).std_out).toBe('1\n');
 });
