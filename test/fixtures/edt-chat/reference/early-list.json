@@ -32,7 +32,7 @@
         "update_url": "https://example.test/plugin/"
       },
       "user_parameters": {
-        "edt_version": "2026.2.2",
+        "edt_version": "2026.2.2.21",
         "plugin_version": "1.1.1.v202612241433",
         "tab_width": 4,
         "code_completion_lines_count": 5,
@@ -66,7 +66,7 @@
       "Accept": "application/json",
       "Authorization": "TEST-ONLY",
       "Content-Type": "application/json",
-      "EDT_version": "2026.2.2",
+      "EDT_version": "2026.2.2.21",
       "Unique-Id": "client",
       "plugin_version": "1.1.1.v202612241433"
     }

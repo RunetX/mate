@@ -18,7 +18,10 @@ interface Loop {
 
 function schedule(loop: Loop, delay: number, fn: () => void) {
   clearTimeout(loop.timer);
-  loop.timer = setTimeout(fn, delay);
+  loop.timer = setTimeout(() => {
+    loop.timer = undefined;
+    fn();
+  }, delay);
   loop.timer.unref();
 }
 
@@ -31,6 +34,8 @@ function cancel(loop: Loop) {
 }
 
 const authDelays = [60_000, 120_000, 300_000];
+const sectionIdle = 30_000;
+const sectionActive = 5_000;
 const active = new Set(['pending', 'claimed', 'running']);
 export function isActiveSubagent(child: SubagentChild) {
   return active.has(child?.status);
@@ -42,6 +47,7 @@ export class TalksSubagents {
   private readonly url: string;
   private readonly pending: Loop = {};
   private readonly section: Loop = {};
+  private readonly retry: Loop = {};
   private token = '';
   private sessionId = '';
   private parent?: string;
@@ -51,6 +57,7 @@ export class TalksSubagents {
   private activeUntil = 0;
   private sectionActiveUntil = 0;
   private sectionDue = 0;
+  private blankPage = false;
 
   constructor(base: string, private readonly fetchImpl: typeof fetch, private readonly signal: AbortSignal,
     private readonly onChildren?: (parent: string, children: SubagentChild[]) => void) {
@@ -61,10 +68,12 @@ export class TalksSubagents {
   private reset() {
     this.token = this.sessionId = '';
     this.parent = this.child = undefined;
+    this.blankPage = false;
     this.authAttempts = this.activeUntil = this.sectionActiveUntil = this.sectionDue = 0;
     this.lastHadWork = false;
     cancel(this.pending);
     cancel(this.section);
+    cancel(this.retry);
   }
 
   // The first timer is armed at page load, before Java calls wink. If
@@ -82,13 +91,14 @@ export class TalksSubagents {
       this.sessionId = sessionId;
       return;
     }
-    const resume = this.authAttempts && sessionId === this.sessionId ? this.parent : undefined;
+    const resume = this.authAttempts && sessionId === this.sessionId && (this.parent || this.blankPage);
+    const parent = this.parent;
     const child = this.child;
     this.reset();
     this.token = token;
     this.sessionId = sessionId;
     if (token && sessionId) this.poll();
-    if (resume) this.open(resume, child);
+    if (resume) this.open(parent, child);
   }
 
   open(parent?: string, child?: string) {
@@ -96,15 +106,34 @@ export class TalksSubagents {
     this.child = child;
     this.sectionActiveUntil = this.sectionDue = 0;
     this.parent = this.signal.aborted ? undefined : parent;
-    if (parent && !this.authAttempts) this.refresh();
+    this.blankPage = !this.signal.aborted && !parent;
+    if (this.signal.aborted || this.authAttempts) return;
+    if (parent) this.refresh();
+    // A blank ChatPage starts its timer before it has a conversation UUID.
+    // Remember the cadence without keeping a timer alive on an empty page.
+    else this.sectionDue = Date.now() + sectionIdle;
+  }
+
+  private advanceBlankPage(now: number) {
+    if (!this.blankPage || !this.sectionDue || this.sectionDue > now) return;
+    // A previously scheduled tick still runs during auth rejection. On a
+    // blank page it makes no request and suspends polling until restoration.
+    if (this.authAttempts) {
+      this.sectionDue = 0;
+      return;
+    }
+    if (this.sectionDue < this.sectionActiveUntil) this.sectionDue += sectionActive;
+    if (this.sectionDue <= now) this.sectionDue = now + sectionIdle - ((now - this.sectionDue) % sectionIdle);
   }
 
   created(parent: string) {
-    // The first tick of an empty page ran before it had a conversation UUID.
-    this.open();
+    if (this.parent || this.child || !parent) this.open();
     if (!parent || this.signal.aborted) return;
+    const now = Date.now();
+    this.advanceBlankPage(now);
+    this.blankPage = false;
     this.parent = parent;
-    if (!this.authAttempts) this.scheduleSection();
+    if (this.sectionDue || !this.authAttempts) this.scheduleSection(this.sectionDue ? this.sectionDue - now : sectionIdle);
   }
 
   nudge() {
@@ -114,13 +143,16 @@ export class TalksSubagents {
   }
 
   private probeLater() {
-    cancel(this.pending);
-    cancel(this.section);
+    // EDT suspends the next poll, but an already sent request still has its
+    // own deadline. Concurrent 401/403 replies share one retry timer.
+    if (!this.pending.request) cancel(this.pending);
+    if (this.retry.timer) return;
+    this.advanceBlankPage(Date.now());
     const delay = authDelays[Math.min(this.authAttempts++, authDelays.length - 1)];
-    if (this.sessionId) schedule(this.pending, delay, () => this.poll());
+    if (this.sessionId) schedule(this.retry, delay, () => this.poll(true));
   }
 
-  private poll() {
+  private poll(probe = false) {
     if (!this.token || !this.sessionId) {
       schedule(this.pending, 15_000, () => this.poll());
       return;
@@ -129,25 +161,35 @@ export class TalksSubagents {
     this.post(this.pending, { action: 'pending', wait_s: 20 }, 30_000, data => {
       const now = Date.now();
       const resumed = this.authAttempts > 0;
+      if (resumed && !data) return this.probeLater();
+      if (resumed) cancel(this.retry);
+      this.advanceBlankPage(now);
       this.authAttempts = 0;
+      if (resumed && this.blankPage && !this.sectionDue) this.sectionDue = now + sectionIdle;
       if (data) {
         this.lastHadWork = !!(data.pending?.length || data.controls?.length);
         if (this.lastHadWork) {
           this.activeUntil = now + 30_000;
-          this.sectionActiveUntil = now + 5_000;
+          if (this.parent || this.sectionDue) this.sectionActiveUntil = now + sectionActive;
         }
       }
       const held = data && now - start >= 3_000;
       const delay = held ? 250 : this.lastHadWork || now < this.activeUntil ? 3_000 : 15_000;
       // An auth probe is outside the ordinary poll loop. On success EDT
       // restarts both loops immediately, even if the probe was held.
-      schedule(this.pending, resumed ? 0 : delay, () => this.poll());
-      if (resumed || (data && this.lastHadWork && this.sectionDue > now + 5_000)) this.refresh();
+      schedule(this.pending, probe ? 0 : delay, () => this.poll());
+      if ((resumed && this.parent && !this.section.timer) || (data && this.lastHadWork && this.sectionDue > now + sectionActive)) {
+        if (this.blankPage) this.sectionDue = now + this.sectionDelay(now);
+        else this.refresh();
+      }
     });
   }
 
-  private scheduleSection() {
-    const delay = Date.now() < this.sectionActiveUntil ? 5_000 : 30_000;
+  private sectionDelay(now: number) {
+    return now < this.sectionActiveUntil ? sectionActive : sectionIdle;
+  }
+
+  private scheduleSection(delay = this.sectionDelay(Date.now())) {
     this.sectionDue = Date.now() + delay;
     schedule(this.section, delay, () => this.refresh());
   }
@@ -159,9 +201,9 @@ export class TalksSubagents {
       const children = data?.children ?? [];
       if (Array.isArray(children) && children.some(child =>
         (!this.child || child?.uuid === this.child) && isActiveSubagent(child))) {
-        this.sectionActiveUntil = Date.now() + 5_000;
+        this.sectionActiveUntil = Date.now() + sectionActive;
       }
-      this.scheduleSection();
+      if (!this.authAttempts) this.scheduleSection();
       if (data && Array.isArray(children) && children.every(child =>
         typeof child?.uuid === 'string' && typeof child.status === 'string')) {
         this.onChildren?.(parent, children);
@@ -175,8 +217,9 @@ export class TalksSubagents {
     const finish = (status: number, data?: Data) => {
       if (loop.request !== controller) return;
       clearTimeout(loop.timer);
+      loop.timer = undefined;
       loop.request = undefined;
-      if (status === 401 || status === 403 || (!data && this.authAttempts)) this.probeLater();
+      if (status === 401 || status === 403) this.probeLater();
       else done(data);
     };
     schedule(loop, timeout, () => {

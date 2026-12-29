@@ -26,6 +26,7 @@ import { differences, normalize, serialized, type Wire } from './support/edtWire
 const settings = vi.hoisted(() => ({ root: '', home: '', enabled: true }));
 vi.mock('node:os', async importOriginal => ({
   ...await importOriginal<typeof import('node:os')>(), homedir: () => settings.home,
+  version: () => 'Windows 11 Pro', release: () => '10.0.26300', arch: () => 'x64',
 }));
 vi.mock('vscode', () => ({
   commands: {},
@@ -43,10 +44,12 @@ beforeEach(async () => {
   settings.root = '';
   settings.enabled = true;
   settings.home = path.join(temp, 'Home');
+  vi.stubEnv('PROCESSOR_IDENTIFIER', 'AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD');
   vi.stubGlobal('fetch', () => { throw new Error('Network disabled'); });
 });
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   await fs.rm(temp, { recursive: true, force: true });
 });
 
@@ -120,19 +123,19 @@ async function replay(withProject: boolean, isolated: boolean) {
     const uuid = expect.stringMatching(/^[a-f0-9-]{36}$/);
     expect(normalize([session])[0]).toEqual({
       method: 'POST', url: session.url, headers: {
-        authorization: '<test>', 'unique-id': uuid, plugin_version: '1.1.1.v202612241433', edt_version: '2026.2.2',
+        authorization: '<test>', 'unique-id': uuid, plugin_version: '1.1.1.v202612241433', edt_version: '2026.2.2.21',
         accept: 'application/json', 'content-type': 'application/json',
       },
       body: {
         user_parameters: {
-          edt_version: '2026.2.2', plugin_version: '1.1.1.v202612241433', tab_width: 4,
+          edt_version: '2026.2.2.21', plugin_version: '1.1.1.v202612241433', tab_width: 4,
           code_completion_lines_count: 5, code_completion_policy: 'moderate', is_continuous_code_completion: true,
           min_request_delay_ms: 300, timeout_ms: 15000, line_separator: os.EOL, language: 'Russian',
         },
         service_parameters: { stop: [], url: 'https://example.test/', update_url: 'https://example.test/plugin/' },
         system_info: {
-          os_name: os.version(), os_version: os.release(), arch: os.arch() === 'x64' ? 'amd64' : os.arch(),
-          available_processors: os.cpus().length, processor_name: os.cpus()[0]?.model,
+          os_name: 'Windows 11', os_version: '10.0', arch: 'amd64',
+          available_processors: os.cpus().length, processor_name: 'AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD',
           total_physical_memory_size: os.totalmem(),
         },
         project_parameters: { uuid }, workspace_parameters: { path: settings.root, name: 'Demo', uuid },

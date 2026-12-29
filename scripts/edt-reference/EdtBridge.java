@@ -74,7 +74,7 @@ public class EdtBridge {
             bindings.put("commandService", new JShellBindingDescription("Eclipse ICommandService: lookup Command objects and build ParameterizedCommand",
                 "var cmd = commandService.getCommand(\"org.eclipse.ui.file.save\");\nSystem.out.println(\"defined=\" + cmd.isDefined());", null, null));
             bindings.put("handlerService", new JShellBindingDescription("Eclipse IHandlerService: execute commands and obtain the live IEvaluationContext",
-                "Object result = handlerService.executeCommand(\"org.eclipse.ui.file.save\", null);\nSystem.out.println(result);", null, null));
+                "Object result = handlerService.executeCommand(\"org.eclipse.ui.file.save\", null);\nSystem.out.println(\"result=\" + result);", null, null));
             try {
                 var description = EclipsePlatformBindingProvider.class.getDeclaredMethod("buildWorkspaceRootDescription");
                 description.setAccessible(true);
@@ -99,7 +99,7 @@ public class EdtBridge {
             case "getClientUniqueId" -> "client";
             case "getClientToken" -> "TEST-ONLY";
             case "getPluginVersion" -> Version.parseVersion("1.1.1.v202612241433");
-            case "getPlatformVersion" -> "2026.2.2";
+            case "getPlatformVersion" -> "2026.2.2.21";
             case "getTabWidth" -> 4;
             case "getCodeCompletionLinesCount" -> 5;
             case "getCodeCompletionPolicy" -> CodeCompletionPolicy.MODERATE;

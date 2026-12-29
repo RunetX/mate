@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { safe } from '../project/model';
 import type { UiLanguage } from './types';
 import { NaparnikApiError } from './types';
+import { talksEnvironment, talksProcessor } from './talksEnvironment';
+import { TalksIds } from './talksIds';
 
 export interface TalksProject {
   name: string;
@@ -24,13 +25,8 @@ export interface TalksIdentity extends TalksProject {
 
 // Compatibility versions for the Java bridge. No EDT installation identifiers are reused.
 const plugin = '1.1.1.v202612241433';
-const edt = '2026.2.2';
-const clientId = randomUUID();
-const identities = new Map<string, string>();
-function identity(key: string) {
-  if (!identities.has(key)) identities.set(key, randomUUID());
-  return identities.get(key)!;
-}
+const edt = '2026.2.2.21';
+const transientIds = new TalksIds();
 
 // Read only the top-level metadata used by the EDT session, never an arbitrary
 // file named by the model. Components and configuration files must stay inside root.
@@ -62,11 +58,16 @@ async function configuration(project: TalksProject) {
   }
 }
 
-export function sessionRequest(project: TalksProject, base: string, language: UiLanguage) {
+export async function sessionRequest(project: TalksProject, base: string, language: UiLanguage, ids = transientIds) {
   const config = project.configuration;
   const workspace = project.workspace ?? { path: project.root, name: project.name };
-  const uuid = identity('project:' + (project.component ?? project.root));
+  const [clientId, uuid, workspaceId] = await Promise.all([
+    ids.get(base, 'client'),
+    ids.get(base, 'project', project.component ?? project.root),
+    ids.get(base, 'workspace', workspace.path),
+  ]);
   const processors = os.cpus();
+  const environment = talksEnvironment();
   return {
     uuid,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json',
@@ -81,15 +82,15 @@ export function sessionRequest(project: TalksProject, base: string, language: Ui
         configuration_parameters: config,
       },
       system_info: {
-        os_name: os.version(), os_version: os.release(), arch: os.arch() === 'x64' ? 'amd64' : os.arch(),
-        available_processors: processors.length, processor_name: processors[0]?.model,
+        ...environment,
+        available_processors: processors.length, processor_name: talksProcessor(environment.os_name, processors[0]?.model),
         total_physical_memory_size: os.totalmem(),
       },
       project_parameters: {
         uuid, platform_version: config?.platform_version, compatibilityMode: config?.compatibility,
         configuration_name: config?.name, configuration_version: config?.version,
       },
-      workspace_parameters: { uuid: identity('workspace:' + workspace.path), ...workspace },
+      workspace_parameters: { uuid: workspaceId, ...workspace },
     },
   };
 }
@@ -97,7 +98,7 @@ export function sessionRequest(project: TalksProject, base: string, language: Ui
 export class TalksSession {
   private active?: { key: string; token: string; pending: Promise<TalksIdentity>; identity?: TalksIdentity };
 
-  constructor(private readonly getProject?: () => TalksProject | undefined) {}
+  constructor(private readonly getProject?: () => TalksProject | undefined, private readonly ids?: TalksIds) {}
 
   get current() {
     const value = this.active?.identity;
@@ -116,11 +117,11 @@ export class TalksSession {
     if (this.active?.key !== key || this.active.token !== token) {
       const pending = (async () => {
         const details = { ...project, configuration: await configuration(project) };
+        const req = await sessionRequest(details, base, language, this.ids);
         signal?.throwIfAborted();
         if (JSON.stringify(this.getProject?.()) !== JSON.stringify(project)) {
           throw new Error('Изменился выбранный проект.');
         }
-        const req = sessionRequest(details, base, language);
         const response = await fetchImpl(base + '/api/v1/create_session', {
           method: 'POST', redirect: 'error', headers: { ...req.headers, Authorization: token },
           body: JSON.stringify(req.body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),

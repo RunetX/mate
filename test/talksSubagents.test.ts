@@ -74,6 +74,92 @@ it('permits list_children with an empty session, defers a created page, and stop
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('counts the first list_children interval from opening the blank page, as in the EDT Demo trace', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.boot();
+  await tick();
+  service.start('TEST', 'S');
+  // Milliseconds in the trace. The first pending request followed the 15 s idle tick.
+  const boot = 16_395 - 15_000, opened = 9_959, created = 16_768, heldResponse = 36_464;
+  await tick(opened - boot);
+  service.open();
+  await tick(created - opened);
+  service.created('chat');
+  expect(bodies()).toEqual([pending]);
+  await tick(heldResponse - created);
+  calls[0].reply();
+  await tick(250);
+  expect(bodies()).toEqual([pending, pending]);
+  await tick(opened + 30_000 - heldResponse - 250 - 1);
+  expect(calls).toHaveLength(2);
+  await tick(1);
+  expect(bodies()).toEqual([pending, pending, children]);
+  stop();
+});
+
+it('accelerates a blank page on activity without claiming work or fetching children without a parent', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', 'S');
+  service.open();
+  await tick(1_000);
+  calls[0].reply({ pending: [{ uuid: 'run' }] });
+  await tick(2_000);
+  service.created('chat');
+  await tick(2_999);
+  expect(bodies()).toEqual([pending, pending]);
+  await tick(1);
+  expect(bodies()).toEqual([pending, pending, children]);
+  stop();
+});
+
+it.each([false, true])('restarts a blank page at auth restoration before creation, controls=%s', async active => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', 'S');
+  calls[0].respond(new Response(null, { status: 401 }));
+  await tick(1_000);
+  service.open();
+  await tick(59_000);
+  calls[1].reply(active ? { controls: [{ control_requested: 'steer' }] } : {});
+  await tick(1_000);
+  service.created('chat');
+  await tick((active ? 5_000 : 30_000) - 1_001);
+  expect(bodies()).toEqual([pending, pending, pending]);
+  await tick(1);
+  expect(bodies()).toEqual([pending, pending, pending, children]);
+  stop();
+});
+
+it('keeps the already scheduled section tick when a UUID arrives during auth rejection', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', 'S');
+  service.open();
+  await tick(1_000);
+  calls[0].respond(new Response(null, { status: 401 }));
+  await tick(4_000);
+  service.created('chat');
+  await tick(24_999);
+  expect(bodies()).toEqual([pending]);
+  await tick(1);
+  expect(bodies()).toEqual([pending, children]);
+  calls[1].reply();
+  await tick(30_000);
+  expect(bodies()).toEqual([pending, children]);
+  stop();
+});
+
+it('does not send requests without a UUID and keeps the next tick after multiple blank intervals', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', '');
+  service.open();
+  await tick(76_000);
+  service.created('chat');
+  await tick(13_999);
+  expect(calls).toHaveLength(0);
+  await tick(1);
+  expect(bodies()).toEqual([children]);
+  stop();
+});
+
 it('delays idle polls by 15 s, nudges once on finish, and waits 250 ms after a held response', async () => {
   const { service, calls, bodies, stop } = setup();
   service.start('TEST', 'S');
@@ -175,12 +261,13 @@ it('backs off shared authentication failures, probes only pending and resumes th
   service.open('chat');
   calls[1].respond(new Response(null, { status: 403 }));
   await tick();
-  expect(calls[0].signal.aborted).toBe(true);
+  expect(calls[0].signal.aborted).toBe(false);
   service.open('another');
   for (const [index, delay] of [60_000, 120_000, 300_000, 300_000].entries()) {
     service.nudge();
     await tick(delay - 1);
     expect(calls).toHaveLength(2 + index);
+    expect(calls[0].signal.aborted).toBe(true);
     await tick(1);
     const probe = calls[2 + index];
     expect(probe.body).toEqual(pending);
@@ -189,6 +276,52 @@ it('backs off shared authentication failures, probes only pending and resumes th
   }
   await tick();
   expect(bodies().slice(-2)).toEqual([{ ...children, parent_uuid: 'another' }, pending]);
+  stop();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('finishes the concurrent list after a pending rejection, then pauses until auth is restored', async () => {
+  const { service, calls, bodies, onChildren, stop } = setup();
+  service.start('TEST', 'S');
+  service.open('chat');
+  calls[0].respond(new Response(null, { status: 401 }));
+  await tick(1_000);
+  expect(calls[1].signal.aborted).toBe(false);
+  calls[1].reply({ children: [child] });
+  await tick(58_999);
+  expect(onChildren).toHaveBeenCalledWith('chat', [child]);
+  expect(bodies()).toEqual([pending, children]);
+  await tick(1);
+  expect(bodies()).toEqual([pending, children, pending]);
+  stop();
+});
+
+it('allows a successful held pending request to clear a concurrent rejection before the first retry', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', 'S');
+  service.open('chat');
+  calls[1].respond(new Response(null, { status: 403 }));
+  await tick(20_000);
+  calls[0].reply();
+  await tick(249);
+  expect(bodies()).toEqual([pending, children, children]);
+  await tick(1);
+  expect(bodies()).toEqual([pending, children, children, pending]);
+  expect(vi.getTimerCount()).toBe(2);
+  stop();
+});
+
+it('shares one rejection backoff across pending and list_children even if they finish at different times', async () => {
+  const { service, calls, bodies, stop } = setup();
+  service.start('TEST', 'S');
+  service.open('chat');
+  calls[0].respond(new Response(null, { status: 401 }));
+  await tick(2_000);
+  calls[1].respond(new Response(null, { status: 403 }));
+  await tick(57_999);
+  expect(calls).toHaveLength(2);
+  await tick(1);
+  expect(bodies()).toEqual([pending, children, pending]);
   stop();
   expect(vi.getTimerCount()).toBe(0);
 });

@@ -118,7 +118,7 @@ export async function fetchPage(args: Args, ctx: ToolExecutionContext, permitted
   }
   signal.throwIfAborted();
   const data = pageContent(args, url.href, res.statusCode ?? 0, res.headers['content-type'] ?? '', Buffer.concat(parts));
-  return { status: 'ok' as const, content: JSON.stringify(data) };
+  return { status: 'ok' as const, content: JSON.stringify(data, null, 2) };
 }
 
 // Do not interpret shell syntax or search the project/PATH for an executable.
@@ -157,5 +157,9 @@ export async function executeProcess(args: Args, ctx: ToolExecutionContext, perm
   const output = await promisify(execFile)(bin, params, {
     cwd, env, signal: ctx.signal, timeout, windowsHide: true, shell: false, maxBuffer: 65536,
   });
-  return { status: 'ok' as const, content: JSON.stringify({ exit_code: 0, std_out: output.stdout, std_err: output.stderr }) };
+  // execFile rejects on overflow. A successful result contains both streams in full.
+  return { status: 'ok' as const, content: JSON.stringify({
+    exit_code: 0, std_out_truncated: false, std_err_truncated: false,
+    std_out: output.stdout, std_err: output.stderr,
+  }, null, 2) };
 }

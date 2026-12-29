@@ -74,6 +74,7 @@ it('uses the original retry delays for lists and folders and stops on non-transi
 it('keeps refresh separate from the service cache, skips the empty list and pauses hidden list updates', async () => {
   const { view, calls, refresh } = page(() => undefined);
   await view.list(100);
+  view.setListAttached(true);
   await vi.advanceTimersByTimeAsync(1999);
   view.info();
   expect(calls.filter(r => r.url.endsWith('/info'))).toHaveLength(1);
@@ -90,6 +91,29 @@ it('keeps refresh separate from the service cache, skips the empty list and paus
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(calls.filter(r => r.url.endsWith('/info'))).toHaveLength(3);
   view.close();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('does not poll history during a conversation and restarts the interval on list attachment', async () => {
+  const { view, calls, refresh } = page(() => undefined);
+  await view.list(100);
+  const before = calls.length;
+  await vi.advanceTimersByTimeAsync(81_000);
+  expect(calls.slice(before).map(c => c.url)).toEqual(Array(2).fill('https://example.test/api/v1/info'));
+  expect(refresh).not.toHaveBeenCalled();
+  view.setListAttached(true);
+  await vi.advanceTimersByTimeAsync(24_000);
+  view.setListAttached(false);
+  await vi.advanceTimersByTimeAsync(25_000);
+  expect(refresh).not.toHaveBeenCalled();
+  view.setListAttached(true);
+  await vi.advanceTimersByTimeAsync(24_999);
+  view.setListAttached(true);
+  expect(refresh).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  view.close();
+  view.setListAttached(true);
   expect(vi.getTimerCount()).toBe(0);
 });
 

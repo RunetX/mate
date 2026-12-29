@@ -98,6 +98,9 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     if (name === 'Glob') {
       const paths = [...files.keys()].filter(p => p.startsWith(file + '/') &&
         (args.pattern === '*/SKILL.md' ? p.endsWith('/SKILL.md') : args.pattern === '*.md' && path.posix.dirname(p) === file));
+      // This map records the insertion order of the built-in skills. EDT Glob
+      // enumerates the last written SKILL.md first on the initial scan.
+      if (defaults && args.pattern === '*/SKILL.md') paths.reverse();
       return { items: paths.map(path => ({ path })) };
     }
     if (name === 'Read' && files.has(file)) return { content: files.get(file) };

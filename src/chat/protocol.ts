@@ -115,6 +115,7 @@ export type WebviewToHostMessage =
   | { type: 'requestRenameConversation'; uuid: string }
   | { type: 'renameConversation'; uuid: string; title: string }
   | { type: 'refreshConversations' }
+  | { type: 'historyVisibility'; visible: boolean }
   | { type: 'loadArchivedConversations' }
   | { type: 'sendMessage'; text: string; attachments: UiAttachment[] }
   | { type: 'cancelGeneration' }

@@ -114,7 +114,10 @@ public class FileProbe {
         });
         var markdown = new MarkdownUtils(new LinkProvider(), proxy(IFiles.class, (self, method, args) -> {
             if (!method.getName().equals("getDisplayedFileName")) throw new AssertionError(method);
-            return ((java.io.File)args[0]).getName();
+            var file = (java.io.File)args[0];
+            // IFiles label observed on the open Demo project in EDT 2026.2.2.21.
+            if (file.toPath().endsWith("src/CommonModules/Trace/Module.bsl")) return "CommonModule→Trace→Module";
+            return file.getName();
         }));
         var factory = new McpToolsCallMessageFactory(settings, json, markdown);
         var files = new FileSystem();

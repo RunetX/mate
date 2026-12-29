@@ -250,7 +250,7 @@
             "details": {
               "auto_call": true,
               "hide_after": false,
-              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>** - строка 2\n\n",
               "duration_ms": 3
             }
           }
@@ -293,7 +293,7 @@
             "details": {
               "auto_call": true,
               "hide_after": false,
-              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:0:0:3:14\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a> прочитано <span style=\"color: green; font-weight: bold\">3/3</span>",
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:0:0:3:14\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a> прочитано <span style=\"color: green; font-weight: bold\">3/3</span>",
               "duration_ms": 3
             }
           }
@@ -424,7 +424,7 @@
             "details": {
               "auto_call": true,
               "hide_after": false,
-              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">Module.bsl</a>** - строка 2\n\n",
+              "response_markdown": "Найдено совпадений <span style=\"color: green; font-weight: bold\">1</span>\n\nЗапрос: `NPL-754`\n\n**Результаты поиска**\n\n**Demo** (1 совпадений)\n\n- **<a href=\"edt-file://C%3A/Demo/src/CommonModules/Trace/Module.bsl:2:0\" title=\"C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl\">CommonModule→Trace→Module</a>** - строка 2\n\n",
               "duration_ms": 3
             }
           },

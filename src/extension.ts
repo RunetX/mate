@@ -33,6 +33,7 @@ import { ToolRegistry } from './tools/registry';
 import { createWorkspaceTools } from './tools/workspaceTools';
 import { registerUnwrapper } from './unwrapper/commands';
 import { registerProjects } from './project/ui';
+import { TalksIds } from './api/talksIds';
 
 export function activate(context: vscode.ExtensionContext): void {
   const diffPreview = new DiffPreviewManager();
@@ -97,7 +98,8 @@ export function activate(context: vscode.ExtensionContext): void {
   let historyRoot = root();
   const historyFor = (folder?: string) => new ThreadStore(historyPath(context.globalStorageUri.fsPath, folder));
   const tokenManager = new TokenManager(context.secrets, initialProfile(context));
-  const client = new ModelRouter(providerFor(tokenManager.profile, tokenManager), historyFor(historyRoot), async canBranch => {
+  const talksIds = new TalksIds(context.globalState);
+  const client = new ModelRouter(providerFor(tokenManager.profile, tokenManager, undefined, talksIds), historyFor(historyRoot), async canBranch => {
     const choice = await vscode.window.showWarningMessage(
       canBranch ? 'Ветка Напарника изменилась за время работы в Кенте. Откуда продолжить?'
         : 'Прежняя ветка Напарника изменилась или недоступна. Создать новый диалог с историей Кента?',
@@ -183,7 +185,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await chatController.refreshWorkspaceMeta();
         return;
       }
-      await chatController.changeModel(providerFor(profile ?? tokenManager.profile, tokenManager), nextStore);
+      await chatController.changeModel(providerFor(profile ?? tokenManager.profile, tokenManager, undefined, talksIds), nextStore);
       historyRoot = folder;
       if (nextStore) await chatController.refreshWorkspaceMeta();
       refreshBudgetSoon();

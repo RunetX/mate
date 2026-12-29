@@ -276,7 +276,9 @@ public class IdeProbe {
         var settings = values(ISettings.class, Map.of("isExperimental", false, "getVerbosity", Verbosity.INFO));
         var files = fixture(IFiles.class, (name, args) -> {
             if (!name.equals("getDisplayedFileName")) throw new AssertionError(name);
-            return ((File)args[0]).getName();
+            var file = (File)args[0];
+            if (file.toPath().endsWith("src/CommonModules/Trace/Module.bsl")) return "CommonModule→Trace→Module";
+            return file.getName();
         });
         var markdown = new MarkdownUtils(new LinkProvider(), files);
         var factory = new McpToolsCallMessageFactory(settings, JSON, markdown);

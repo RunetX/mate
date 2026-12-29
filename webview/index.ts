@@ -49,6 +49,7 @@ let state: ChatStateSnapshot = {
 
 let attachments: UiAttachment[] = [];
 let showHistory = false;
+let historyReported = false;
 let historyTab: 'active' | 'archived' = 'active';
 let historyFilter = '';
 let prevMessageCount = 0;
@@ -575,6 +576,10 @@ function renderHistoryRow(conv: ChatStateSnapshot['conversations'][number]): str
 }
 
 function renderHistory(): void {
+  if (historyReported !== showHistory) {
+    historyReported = showHistory;
+    post({ type: 'historyVisibility', visible: showHistory });
+  }
   const drawer = document.getElementById('history-drawer')!;
   if (!showHistory) {
     drawer.classList.add('hidden');

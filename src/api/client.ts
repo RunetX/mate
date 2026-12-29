@@ -3,6 +3,7 @@ import { createTalksBody, talksLanguage, talksMessage } from './talks';
 import { TalksView, type TalksFolders, type TalksResume, type TalksViewEvents } from './talksView';
 import { streamTalks } from './talksStream';
 import { TalksProject, TalksSession } from './talksSession';
+import type { TalksIds } from './talksIds';
 import { interpretMessageStream, parseSseJsonStream, StreamEvent } from './sse';
 import {
   ApiErrorResponse,
@@ -30,6 +31,7 @@ export interface NaparnikClientOptions {
   getUiLanguage?: () => UiLanguage;
   fetchImpl?: typeof fetch;
   getProject?: () => TalksProject | undefined;
+  talksIds?: TalksIds;
 }
 
 function toTimestamp(value?: string): number {
@@ -56,7 +58,7 @@ export class NaparnikClient {
     this.getApiMode = options.getApiMode ?? (() => 'public_v1');
     this.getUiLanguage = options.getUiLanguage ?? (() => 'ru');
     this.fetchImpl = options.fetchImpl ?? fetch;
-    this.session = new TalksSession(options.getProject);
+    this.session = new TalksSession(options.getProject, options.talksIds);
   }
 
   private resolvePrimarySource(explicit?: ConversationSource): ConversationSource {

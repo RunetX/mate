@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -55,12 +56,24 @@ import decisionsEmpty from './fixtures/edt-chat/reference/decisions-empty.json';
 import decisionsProject from './fixtures/edt-chat/reference/decisions-project.json';
 import names from './fixtures/edt-chat/original-names.json';
 
-const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, debugAccess: false, toolMode: undefined as ToolApprovalMode | undefined,
+const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, windows: false, debugAccess: false, toolMode: undefined as ToolApprovalMode | undefined,
+  external: false, lookup: vi.fn(), get: vi.fn(), run: vi.fn(),
   approve: vi.fn(), pick: vi.fn(), custom: vi.fn(), manual: vi.fn(), editor: undefined as unknown }));
+vi.mock('node:dns/promises', () => ({ lookup: host.lookup }));
+vi.mock('node:https', async original => ({ ...await original<typeof import('node:https')>(), get: host.get }));
+vi.mock('node:child_process', async original => {
+  const proc = await original<typeof import('node:child_process')>();
+  const { promisify } = await import('node:util');
+  const execute = promisify(proc.execFile);
+  // Preserve the real Git fixture, but never start a process for ExternalProbe.
+  const run = (...args: Parameters<typeof execute>) => host.external ? host.run(...args) : execute(...args);
+  return { ...proc, execFile: Object.assign(vi.fn(), { [promisify.custom]: run }) };
+});
 vi.mock('node:os', async original => ({
   ...await original<typeof import('node:os')>(), homedir: () => host.home,
   cpus: () => Array(4).fill({ model: 'Test CPU' }), totalmem: () => 8589934592,
-  EOL: '\r\n', arch: () => 'x64', version: () => 'Test OS', release: () => '10.0',
+  EOL: '\r\n', arch: () => 'x64', version: () => host.windows ? 'Windows 11 Pro' : 'Test OS',
+  release: () => host.windows ? '10.0.26300' : '10.0',
 }));
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }));
 vi.mock('vscode', () => ({
@@ -99,6 +112,8 @@ beforeEach(async () => {
   host.editor = undefined;
   host.bsl = true;
   host.debugAccess = false;
+  host.external = false;
+  for (const mock of [host.lookup, host.get, host.run]) mock.mockReset();
   host.toolMode = undefined;
   for (const mock of [host.approve, host.pick, host.custom, host.manual]) mock.mockReset();
   vi.stubEnv('JAVA_HOME', undefined);
@@ -242,6 +257,29 @@ async function replay(trace: Trace, defaults: boolean) {
   }
   return ids.translate({ startup, requests }, 'toFixture');
 }
+
+it('matches the three corrected definitions captured in installed EDT on Windows 11', async () => {
+  // CDP requestWillBeSent, 29 Dec 2026. Hash the definition as serialized, preserving key order.
+  const captured = {
+    Execute: 'c24f1098d0ada749821e0242b3bba4d9943c9a7bde11db2ffae7bbb17ead97b6',
+    JShellSession: '0d16bf635a28ca7e6effbca31dcaa6fcfa08edf8e77973dac4fb9d264e925a66',
+    Skill: 'c0666bdbcdefdd39fafb650b594d13e788629cb6297a0acb85d694ad1cb41e41',
+  };
+  host.windows = true;
+  host.bsl = false;
+  try {
+    const { requests } = await replay(empty, true);
+    const turns = requests.map(r => (r.body as { content?: { tools?: ClientTool[] } })?.content?.tools)
+      .filter((tools): tools is ClientTool[] => !!tools);
+    expect(turns).toHaveLength(3);
+    for (const tools of turns) for (const [name, hash] of Object.entries(captured)) {
+      const tool = tools.find(t => t.name === name);
+      expect(createHash('sha256').update(JSON.stringify(tool)).digest('hex'), name).toBe(hash);
+    }
+  } finally {
+    host.windows = false;
+  }
+});
 
 const scenarios = [
   { name: 'empty', trace: empty, defaults: false },
@@ -816,6 +854,17 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     })));
   }
   if (batch.group === 'shell') host.approve.mockResolvedValueOnce('Разрешить');
+  if (batch.group === 'external') {
+    host.external = true;
+    host.approve.mockResolvedValue('Разрешить');
+    host.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    host.get.mockImplementation((_url, _options, resolve) => {
+      resolve({ statusCode: 200, headers: { 'content-type': 'text/plain' },
+        async *[Symbol.asyncIterator]() { yield Buffer.from('NPL-754 demo'); } });
+      return { on: vi.fn() };
+    });
+    host.run.mockResolvedValue({ stdout: 'v22.0.0\n', stderr: '' });
+  }
   if (batch.group === 'git') {
     host.approve.mockResolvedValueOnce('Включить в коммит');
     vi.stubEnv('HOME', host.home);
@@ -920,6 +969,14 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     batch = JSON.parse(JSON.stringify(batch).replaceAll('[main 1111111]', '[main ' + head + ']'));
   }
   const result = compareBatch(batch, posts, raw, host.root, uuid, executed, confirmations);
+  if (batch.group === 'external') {
+    expect(host.approve).toHaveBeenCalledTimes(2);
+    expect(host.lookup.mock.calls).toEqual([['example.test', { all: true }]]);
+    expect(host.get).toHaveBeenCalledTimes(1);
+    expect(host.get.mock.calls[0][0].href).toBe('https://example.test/npl');
+    expect(host.run.mock.calls).toEqual([[process.execPath, ['--version'],
+      expect.objectContaining({ cwd: host.root, shell: false, windowsHide: true })]]);
+  }
   const files: ReturnType<typeof compareValues>[] = [];
   if (batch.group === 'shell') expect(host.approve).toHaveBeenCalledWith(expect.any(String),
     { modal: true, detail: 'int total = 2 + 3;' }, 'Разрешить');

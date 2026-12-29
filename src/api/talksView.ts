@@ -42,6 +42,7 @@ export class TalksView {
   private folderVersion = 0;
   private appliedVersion = 0;
   private lastInfo = -Infinity;
+  private listTimer?: ReturnType<typeof setInterval>;
   visible = true;
 
   constructor(
@@ -63,6 +64,7 @@ export class TalksView {
   }
 
   close() {
+    this.setListAttached(false);
     this.lifetime.abort();
     this.token = undefined;
     this.resume = undefined;
@@ -137,17 +139,25 @@ export class TalksView {
     void this.get(chats + 'workspaces?ui_language=' + this.language, this.headers(undefined)).catch(() => {});
   }
 
-  private timers() {
-    const info = setInterval(() => this.info(), 40_000);
-    const refresh = setInterval(() => {
+  // In the compact layout ChatList is detached while ChatPage is open.
+  // Its 25 s interval starts anew when the list is attached again.
+  setListAttached(attached: boolean) {
+    if (!attached) {
+      clearInterval(this.listTimer);
+      this.listTimer = undefined;
+      return;
+    }
+    if (this.listTimer || this.signal.aborted) return;
+    this.listTimer = setInterval(() => {
       if (this.visible && this.token && !this.loading) this.events.refresh();
     }, 25_000);
+    this.listTimer.unref();
+  }
+
+  private timers() {
+    const info = setInterval(() => this.info(), 40_000);
     info.unref();
-    refresh.unref();
-    this.signal.addEventListener('abort', () => {
-      clearInterval(info);
-      clearInterval(refresh);
-    }, { once: true });
+    this.signal.addEventListener('abort', () => clearInterval(info), { once: true });
   }
 
   private async refresh(limit: number, quiet: boolean) {

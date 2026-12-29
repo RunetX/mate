@@ -111,6 +111,7 @@ export class ChatController {
   private hasToken = false;
   private pageReady = false;
   private pageVisible = true;
+  private historyVisible = false;
   private activeSubagents = 0;
   private postMessageFn: ((msg: HostToWebviewMessage) => void) | null = null;
   private workmateRules: UiWorkmateRuleSummary[] = [];
@@ -200,6 +201,7 @@ export class ChatController {
     this.resetCompact();
     this.pageReady = false;
     this.pageVisible = true;
+    this.historyVisible = false;
     this.client.closeTalksView();
     this.activeSubagents = 0;
     this.postMessageFn = null;
@@ -403,6 +405,10 @@ export class ChatController {
       case 'refreshConversations':
         await this.refreshConversations();
         break;
+      case 'historyVisibility':
+        this.historyVisible = msg.visible === true;
+        this.client.talksView?.setListAttached(this.historyVisible);
+        break;
       case 'loadArchivedConversations':
         await this.loadArchivedConversations();
         break;
@@ -559,7 +565,7 @@ export class ChatController {
   public async refreshConversations(quiet = false, resume?: TalksResume): Promise<void> {
     const selection = this.client.signal;
     const ready = await this.tokenManager.hasToken();
-    if (selection?.aborted || (quiet && !this.client.talksView)) return;
+    if (selection?.aborted || (quiet && (!this.client.talksView || !this.historyVisible || !this.pageVisible))) return;
     this.hasToken = ready;
     if (!ready || this.client.defaultSource !== 'chat_api') {
       if (this.client.talksView) this.client.closeTalksView();
@@ -575,6 +581,7 @@ export class ChatController {
         },
       }, resume);
       this.setViewVisible(this.pageVisible);
+      this.client.talksView?.setListAttached(this.historyVisible);
     }
     const view = this.client.talksView;
     const stale = () => selection?.aborted || view?.signal.aborted;

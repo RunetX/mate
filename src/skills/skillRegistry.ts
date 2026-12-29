@@ -56,7 +56,8 @@ export class SkillRegistry {
     const dir = this.edtCommonDir ?? path.resolve(this.builtinSkillsDir, '../edt/skills');
     const common = await loadSkillsFromDir(dir, 'builtin', dir, true);
     if (!this.edtCommonDir) {
-      const order = ['docstring', 'review', 'explain', 'element'];
+      // The first EDT Glob lists the newly seeded SKILL.md files newest first.
+      const order = ['element', 'explain', 'review', 'docstring'];
       common.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     }
     const workspace = root ? await loadSkillsFromDir(path.join(root, '.workmate/skills'), 'workspace', root, true) : [];

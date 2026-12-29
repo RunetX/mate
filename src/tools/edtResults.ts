@@ -15,10 +15,22 @@ function escape(value: string) {
   return value.replace(/[\\\x60*_#[\](){}+.!-]/g, '\\$&');
 }
 
+function executeSummary(raw: string, data: { exit_code: number; std_out: string; std_err: string }, ru: boolean) {
+  const args = JSON.parse(raw);
+  const command = [args.executable, ...(args.args ?? [])].join(' ');
+  const stream = (label: string, text: string) => text ? '\n\n__' + label + ':__\n```\n' + text + '\n```\n' : '';
+  return '`' + command + (ru ? '` выполнено\n\n**Подробности**\n\n__Код завершения:__ `'
+    : '` executed\n\n**Details**\n\n__Exit Code:__ `') + data.exit_code + '`' +
+    stream(ru ? 'Стандартный вывод' : 'stdOut', data.std_out) + stream(ru ? 'Вывод ошибок' : 'stdErr', data.std_err);
+}
+
 // The link is part of the Java tool response. It is never opened by the extension.
 function link(file: string, ...coords: number[]) {
   const href = file.replace(/\\/g, '/').replace(/:/g, '%3A') + coords.map(n => ':' + n).join('');
-  return '<a href="edt-file://' + href + '" title="' + file + '">' + path.basename(file) + '</a>';
+  // EDT's IFiles uses the qualified name for a common module in a source tree.
+  const common = /(?:^|[\\/])src[\\/]CommonModules[\\/]([\p{L}_][\p{L}\p{N}_]*)[\\/]Module\.bsl$/u.exec(file);
+  const label = common ? 'CommonModule→' + common[1] + '→Module' : path.basename(file);
+  return '<a href="edt-file://' + href + '" title="' + file + '">' + label + '</a>';
 }
 
 function searchSummary(data: { total_results: number; truncate_desc?: string; results: {
@@ -202,8 +214,13 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       content = JSON.stringify(data);
     } else if (name === 'Fetch') {
       const data = JSON.parse(content);
+      const url = data.url.replace(/[\[\]()]/g, (c: string) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      details.response_markdown = (ru ? 'Прочитано ' : 'Read ') + '[' + url + '](' + url + ')';
       plain = ['url', 'status', 'content_type', 'start_index', 'next_index', 'truncated', 'error']
         .filter(k => Object.hasOwn(data, k)).map(k => k + ': ' + data[k]).join('\n') + '\n---\n' + data.content;
+    } else if (name === 'Execute') {
+      details.auto_call = false;
+      details.response_markdown = executeSummary(raw, JSON.parse(content), ru);
     } else if (name === 'GetProjects') {
       const projects: {name: string; comment?: string}[] = JSON.parse(content);
       details.response_markdown = (ru ? 'Загружено проектов ' : 'Projects loaded ') + count(projects.length) +

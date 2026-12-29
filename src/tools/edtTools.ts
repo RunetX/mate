@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { AiMarkersManager } from '../analysis/aiMarkersManager';
 import type { TalksIdentity } from '../api/talksSession';
+import { talksEnvironment } from '../api/talksEnvironment';
 import type { ChatWorkMode, ClientTool } from '../api/types';
 import type { SkillDefinition } from '../skills/skillParser';
 import type { SkillRegistry } from '../skills/skillRegistry';
@@ -200,7 +201,10 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
     if (name === '1C_Find' && (!base.has('read_file') || !allowedEdtTool('Read', allowed))) continue;
     const tool = base.get(aliases[name]);
     const definition: ClientTool = { ...spec, description: spec.description.replace('<temp>', os.tmpdir())
-      .replace('<os>', () => os.version() + ' ' + os.release() + ' (' + (os.arch() === 'x64' ? 'amd64' : os.arch()) + ')') };
+      .replace('<os>', () => {
+        const env = talksEnvironment();
+        return env.os_name + ' ' + env.os_version + ' (' + env.arch + ')';
+      }) };
     const action = dialog?.get(name);
     if (action) {
       registry.register({ ...action, definition, execute: (args, ctx) => {

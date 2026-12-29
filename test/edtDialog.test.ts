@@ -90,7 +90,7 @@ async function json(name: string, args: Record<string, unknown> = {}) {
 
 it('matches original Skill and NoCall results on the tool POST and keeps the command palette separate', async () => {
   expect((await skills.listSkills()).some(s => s.id === 'git-commit')).toBe(true);
-  expect((await skills.listEdtSkills()).map(s => s.id)).toEqual(['docstring', 'review', 'explain', 'element']);
+  expect((await skills.listEdtSkills()).map(s => s.id)).toEqual(['element', 'explain', 'review', 'docstring']);
   const builtin = (await run('Skill', { name: 'review' })).content!;
   expect(builtin).toContain('Ревью кода');
   expect(builtin).toContain('[Skill path: ' + path.resolve('media/edt/skills/review') + ']');

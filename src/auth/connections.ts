@@ -5,13 +5,15 @@ import { Connection, LlmProvider, NaparnikProvider, naparnikConnection, normaliz
 import { getConfig } from '../config';
 import { componentPath, selectedWorkspace } from '../project/active';
 import { TokenManager } from './tokenManager';
+import type { TalksIds } from '../api/talksIds';
 
 const PROFILES = 'kent.connections';
 const SELECTED = 'kent.selectedConnection';
 
-export function providerFor(p: Connection, tokens: TokenManager, candidate?: string): LlmProvider {
+export function providerFor(p: Connection, tokens: TokenManager, candidate?: string, talksIds?: TalksIds): LlmProvider {
   const getToken = () => candidate ? Promise.resolve(candidate) : tokens.getToken(p);
   return p.kind === 'naparnik' ? new NaparnikProvider(p, {
+    talksIds,
     getProject: () => {
       if (!vscode.workspace.isTrusted) return undefined;
       const folders = vscode.workspace.workspaceFolders;
