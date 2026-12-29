@@ -163,9 +163,10 @@ async function main() {
   }
   if (!process.argv.includes('--streams-only')) await handlers();
   if (!process.argv.includes('--handlers-only')) {
-    const { cases, scenario } = require('./web-tools.cjs');
+    const { cases, scenario, planWrite } = require('./web-tools.cjs');
     const web = [];
     for (const [key, inputs] of cases) web.push(await scenario(key, inputs));
+    web.push(await planWrite(load('handlers')));
     if (process.argv.includes('--streams-only')) {
       verify('web-tools', web.concat(load('web-tools').filter(s => s.key === 'plan-file')));
       return;

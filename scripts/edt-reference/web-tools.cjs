@@ -100,7 +100,33 @@ async function planFiles(samples) {
   return output;
 }
 
-module.exports = { cases, scenario, planFiles };
+// Use the same unprotected Demo and the Java probe's exact arguments and
+// receipts. Only the call IDs belong to this new conversation.
+async function planWrite(batches) {
+  const rows = batches.flatMap(b => b.rows);
+  const inputs = [['EnterPlanMode', plan, { approved: true }]];
+  const results = [];
+  function fromJava(id) {
+    const row = rows.find(r => r.id === id);
+    assert.equal(row.result.status, 'ok');
+    const result = structuredClone(row.result);
+    result.tool_call_id = 'plan-write-' + inputs.length;
+    if (row.name === 'Edit') {
+      result.details.response_markdown = result.details.response_markdown.replace(
+        'edt-diff://' + id, 'edt-diff://' + result.tool_call_id);
+    }
+    results.push(result);
+    inputs.push([row.name, row.args]);
+  }
+  fromJava('ide-projects');
+  inputs.push(['PlanExit', exit, { approved: true }]);
+  fromJava('ide-projects');
+  fromJava('mutation-write');
+  fromJava('mutation-edit-occurrence');
+  return scenario('plan-write', inputs, results);
+}
+
+module.exports = { cases, scenario, planFiles, planWrite };
 if (require.main === module) (async () => {
   for (const [key, inputs] of cases) {
     if (process.argv.length > 3 && !process.argv.slice(3).includes(key)) continue;

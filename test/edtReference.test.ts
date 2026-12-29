@@ -8,7 +8,7 @@ import { TalksView, type TalksResume } from '../src/api/talksView';
 import { ThreadStore } from '../src/api/history';
 import { ModelRouter } from '../src/api/modelRouter';
 import { NaparnikProvider, naparnikConnection } from '../src/api/provider';
-import type { ClientTool, ToolCall, ToolContent } from '../src/api/types';
+import type { ClientTool, ToolApprovalMode, ToolCall, ToolContent } from '../src/api/types';
 import type { TokenManager } from '../src/auth/tokenManager';
 import { ChatController } from '../src/chat/chatController';
 import type { ChatStateSnapshot } from '../src/chat/protocol';
@@ -49,7 +49,8 @@ import decisionsEmpty from './fixtures/edt-chat/reference/decisions-empty.json';
 import decisionsProject from './fixtures/edt-chat/reference/decisions-project.json';
 import names from './fixtures/edt-chat/original-names.json';
 
-const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, debugAccess: false, approve: vi.fn(), pick: vi.fn(), custom: vi.fn(), manual: vi.fn(), editor: undefined as unknown }));
+const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, debugAccess: false, toolMode: undefined as ToolApprovalMode | undefined,
+  approve: vi.fn(), pick: vi.fn(), custom: vi.fn(), manual: vi.fn(), editor: undefined as unknown }));
 vi.mock('node:os', async original => ({
   ...await original<typeof import('node:os')>(), homedir: () => host.home,
   cpus: () => Array(4).fill({ model: 'Test CPU' }), totalmem: () => 8589934592,
@@ -72,7 +73,8 @@ vi.mock('vscode', () => ({
   workspace: {
     openTextDocument: vi.fn(),
     get workspaceFolders() { return host.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: host.root } }] : []; },
-    getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'debugAccess' ? host.debugAccess : fallback }),
+    getConfiguration: () => ({ get: (key: string, fallback: unknown) =>
+      key === 'toolApprovalMode' ? host.toolMode : key === 'debugAccess' ? host.debugAccess : fallback }),
     textDocuments: [], isTrusted: true, updateWorkspaceFolders: vi.fn(),
   },
   window: {
@@ -91,6 +93,7 @@ beforeEach(async () => {
   host.editor = undefined;
   host.bsl = true;
   host.debugAccess = false;
+  host.toolMode = undefined;
   for (const mock of [host.approve, host.pick, host.custom, host.manual]) mock.mockReset();
   vi.stubEnv('JAVA_HOME', undefined);
   vi.stubGlobal('fetch', () => { throw Error('Network disabled'); });
@@ -440,12 +443,19 @@ type MessagePost =
   | { role: 'user'; parent_uuid: string | null; content: { tools: ClientTool[] } }
   | { role: 'tool'; parent_uuid: string; content: ToolContent[] };
 
-async function toolDialog(mode: 'auto' | 'readonly', next: (post: MessagePost) => ToolCall[]) {
+async function toolDialog(mode: ToolApprovalMode,
+  next: (post: MessagePost, chat: ChatController, state: ChatStateSnapshot) => ToolCall[],
+  options: { plan?: boolean; approval?: 'once' | 'chat' } = {}) {
   const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills')));
+  const preview = vi.fn(async () => true);
+  extras.diffPreview.previewAndConfirm = preview;
+  const notices: string[] = [];
   const requests: MessagePost[] = [];
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
     getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => host.root ? { name: 'Demo', root: host.root } : undefined,
     fetchImpl: async (input, init) => {
+      if (String(input).endsWith('/create_session')) return Response.json({ session_id: 'S:test' });
       if (!String(input).endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL' });
       const wire = serialized(input, init);
       expect(wire.method).toBe('POST');
@@ -453,7 +463,7 @@ async function toolDialog(mode: 'auto' | 'readonly', next: (post: MessagePost) =
       const post = wire.body as MessagePost;
       requests.push(post);
       const n = requests.length;
-      const calls = next(post);
+      const calls = next(post, chat, state);
       const events = [{ uuid: 'e' + n, role: post.role, finished: true },
         { uuid: 'a' + n, role: 'assistant', parent_uuid: 'e' + n, finished: true,
           content: calls.length ? { tool_calls: calls } : { content: 'Готово.' } }];
@@ -465,21 +475,83 @@ async function toolDialog(mode: 'auto' | 'readonly', next: (post: MessagePost) =
     extras.diffPreview, undefined, extras);
   let state!: ChatStateSnapshot;
   chat.attachWebview(msg => {
+    if (msg.type === 'toast') notices.push(msg.message);
     if (msg.type !== 'state') return;
     state = msg.state;
     if (state.pendingApproval) {
       const { requestId } = state.pendingApproval;
-      void chat.handleWebviewMessage({ type: 'resolveToolApproval', requestId, approved: false, comment: 'Без выполнения команды' });
+      const decision = options.approval
+        ? { approved: true, dontAskInChat: options.approval === 'chat' }
+        : { approved: false, comment: 'Без выполнения команды' };
+      void chat.handleWebviewMessage({ type: 'resolveToolApproval', requestId, ...decision });
     }
   });
   await chat.setToolApprovalMode(mode);
+  if (options.plan) chat.setWorkMode('plan');
   await chat.sendPromptFromCommand(questions[0]);
   expect(state.error).toBeNull();
   expect(state.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Готово.' });
   const [user, ...results] = requests;
   if (user.role !== 'user' || !results.every(p => p.role === 'tool')) throw Error('Unexpected messages');
-  return { user, results };
+  return { user, results, state, notices, preview };
 }
+
+function planCall(id: string, name: string, args: Record<string, unknown> = {}): ToolCall {
+  return { id, function: { name, arguments: JSON.stringify(args) } };
+}
+
+it.each(['auto', 'changes', 'confirm', 'readonly'] as const)('restores write approval after plan (%s)', async mode => {
+  host.root = path.join(temp, 'Demo');
+  await fixture(host.root, 'project');
+  host.approve.mockResolvedValueOnce('Перейти к исполнению');
+  const batches = [
+    [planCall('before', 'GetProjects'), planCall('read', 'Read', { path: moduleFile }),
+      planCall('early', 'Write', { path: 'early.bsl', content: '// Запрещено' })],
+    [planCall('exit', 'PlanExit', { plan_severity: 'normal', review_reason: 'Проверить план' })],
+    [planCall('after', 'GetProjects'),
+      planCall('edit', 'Edit', { path: moduleFile, old_content: 'NPL-754', new_content: 'Готово' }),
+      planCall('write', 'Write', { path: 'new.bsl', content: '// Создано' })],
+  ];
+  const { results, state, notices, preview } = await toolDialog(mode, () => batches.shift() ?? [],
+    { plan: true, approval: 'once' });
+  expect(results).toHaveLength(3);
+  expect(results[0].content.map(t => t.status)).toEqual(['ok', 'ok', 'rejected']);
+  await expect(fs.stat(path.join(host.root, 'early.bsl'))).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(results[1]).toMatchObject({ user_content: { mode: 'build' } });
+  expect(state).toMatchObject({ workMode: 'build', toolApprovalMode: mode });
+  for (const post of [results[0], results[2]]) {
+    expect(JSON.parse(post.content[0].content!)[0].read_only).toBe(false);
+  }
+  const locked = mode === 'readonly';
+  expect(results[2].content.map(t => t.status)).toEqual(locked ? ['ok', 'rejected', 'rejected'] : ['ok', 'ok', 'ok']);
+  expect(preview).toHaveBeenCalledTimes(mode === 'changes' || mode === 'confirm' ? 2 : 0);
+  expect(await fs.readFile(path.join(host.root, moduleFile), 'utf8')).toBe(locked ? moduleText : moduleText.replace('NPL-754', 'Готово'));
+  const written = fs.readFile(path.join(host.root, 'new.bsl'), 'utf8');
+  if (locked) await expect(written).rejects.toMatchObject({ code: 'ENOENT' });
+  else await expect(written).resolves.toBe('// Создано');
+  expect(notices).toEqual(locked ? [expect.stringContaining('«Только чтение»')] : []);
+});
+
+it('honors a new readonly setting over prior chat approval at PlanExit', async () => {
+  host.root = path.join(temp, 'Demo');
+  await fixture(host.root, 'project');
+  host.approve.mockResolvedValueOnce('Перейти к планированию').mockResolvedValueOnce('Перейти к исполнению');
+  const { results, state } = await toolDialog('confirm', (post, chat, current) => {
+    if (post.role === 'user') return [planCall('projects', 'GetProjects')];
+    if (post.parent_uuid === 'a1') return [planCall('enter', 'EnterPlanMode', { reason: 'Проверка', plan_need: 'clear' })];
+    if (post.parent_uuid === 'a2') {
+      expect(current).toMatchObject({ workMode: 'plan', chatAutoApproved: true });
+      host.toolMode = 'readonly';
+      chat.syncConfig();
+      return [planCall('exit', 'PlanExit', { plan_severity: 'normal', review_reason: 'Проверка' })];
+    }
+    if (post.parent_uuid === 'a3') return [planCall('write', 'Write', { path: 'blocked.bsl', content: '// Запрещено' })];
+    return [];
+  }, { approval: 'chat' });
+  expect(state).toMatchObject({ workMode: 'build', toolApprovalMode: 'readonly', chatAutoApproved: false });
+  expect(results[3].content[0].status).toBe('rejected');
+  await expect(fs.stat(path.join(host.root, 'blocked.bsl'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
 
 it.each(['auto', 'readonly'] as const)('posts results for the server searches, rejects unknown names and runs local tools (%s)', async mode => {
   host.root = path.join(temp, 'Demo');
@@ -871,13 +943,17 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
   const href = plan.replaceAll('\\', '/').replace(':', '%3A');
   const decisions = new Map<string, Answer>(scenario.choices.map(c => [c.id, c.action]));
   const requests: Wire[] = [], executed: string[] = [], confirmations: string[] = [], choices: string[] = [];
+  let projectId = '';
   let step = 0;
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
     getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
     getProject: () => ({ name: 'Demo', root: host.root }),
     fetchImpl: async (url, init) => {
       const wire = serialized(url, init);
-      if (wire.url.endsWith('/create_session')) return Response.json({ session_id: 'S:test' });
+      if (wire.url.endsWith('/create_session')) {
+        projectId = (wire.body as { project_parameters: { uuid: string } }).project_parameters.uuid;
+        return Response.json({ session_id: 'S:test' });
+      }
       requests.push(wire);
       if (!wire.url.endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL',
         create_time: new Date(2026, 0, 1, 3, 0, 0).toISOString(), params: {} });
@@ -905,6 +981,12 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
   const execute = ToolRegistry.prototype.executeToolCallWithMeta;
   vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
     executed.push(call.id);
+    if (scenario.key === 'plan-write' && ['GetProjects', 'Write', 'Edit'].includes(call.function.name)) {
+      const messageId = state.messages.at(-1)?.id;
+      bridge.push({ messageId, ...call });
+      const { name, arguments: raw } = call.function;
+      return execute.call(this, localCall({ id: call.id, name, args: JSON.parse(raw) }, host.root), ctx);
+    }
     const out = await execute.call(this, call, ctx);
     if (out.meta?.planFile) {
       const args = { ...JSON.parse(call.function.arguments), path: out.meta.planFile.replace(plan, 'C:/Home/.workmate/plans/') };
@@ -937,6 +1019,16 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
   await new Promise<void>(resolve => setImmediate(resolve));
   const last = [...state.messages].reverse().find(m => m.role === 'assistant');
   const outcome = { step, uuid: last?.id, text: last?.content, state: state.error ?? (state.isStreaming ? 'generating' : 'idle') };
+  if (scenario.key === 'plan-write') {
+    for (const wire of requests) {
+      const body = wire.body as MessagePost;
+      if (body?.role !== 'tool') continue;
+      body.content = body.content.map(item => canonical(item, host.root, projectId,
+        calls.find(c => c.id === item.tool_call_id)!.function.name));
+    }
+    expect(state.workMode).toBe('build');
+    expect(await fs.readFile(path.join(host.root, 'mutation.txt'), 'utf8')).toBe('Один\r\nДва\r\nТри\r\n');
+  }
   const expected = JSON.parse(JSON.stringify(scenario.requests), (k, v) => k === 'tools' && v === '<catalog>' ? catalog : v);
   const actual = JSON.parse(JSON.stringify(requests), (k, v) => {
     if (typeof v === 'number' && v >= 0 && bridge.length && ['durationMs', 'duration_ms'].includes(k)) return 3;

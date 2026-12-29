@@ -45,7 +45,7 @@ export function projectInfo(root: string | undefined, identity?: TalksIdentity) 
   };
 }
 
-export async function describeProject(root?: string, identity?: TalksIdentity, readOnly = false) {
+export async function describeProject(root?: string, identity?: TalksIdentity) {
   const project = projectInfo(root, identity);
   if (!project) return [];
   let xml = '';
@@ -60,7 +60,9 @@ export async function describeProject(root?: string, identity?: TalksIdentity, r
   return [{
     name: project.name, uuid: project.uuid, path: project.path,
     is_open: project.is_open, exists: project.exists, is_current: project.is_current,
-    read_only: readOnly, session_id: project.session_id,
+    // EDT reports configuration protection (EditingSupport), independent of
+    // chat permissions. A VS Code folder has no EDT configuration model.
+    read_only: false, session_id: project.session_id,
     build_commands: values(/<buildCommand>\s*<name>([^<]+)<\/name>/g),
     natures: values(/<nature>([^<]+)<\/nature>/g),
     comment: /<comment>([^<]*)<\/comment>/.exec(xml)?.[1] ?? '',

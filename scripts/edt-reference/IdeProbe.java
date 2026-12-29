@@ -211,11 +211,38 @@ public class IdeProbe {
         return (boolean)predicate.invoke(type.getConstructor().newInstance(), call);
     }
 
+    // Supply the configuration model's DIRECT permission. Let EDT decide
+    // both GetProjects.read_only and whether its write guard accepts Demo.
+    private static IEditingSupport editingSupport(ILog log, boolean permitted) {
+        var config = values(com._1c.g5.v8.dt.metadata.mdclass.Configuration.class, Map.of());
+        var project = values(com._1c.g5.v8.dt.core.platform.IConfigurationProject.class, Map.of("getConfiguration", config));
+        return new com.e1c.edt.ai.context.EditingSupport(
+            values(com.e1c.edt.ai.context.IBmObjectProvider.class, Map.of()),
+            fixture(com._1c.g5.v8.dt.core.model.IModelEditingSupport.class, (name, args) -> {
+                if (!name.equals("canEdit") || args[0] != config ||
+                    args[1] != com._1c.g5.v8.dt.core.model.EditingMode.DIRECT) throw new AssertionError(name);
+                return permitted;
+            }),
+            values(com._1c.g5.v8.dt.core.platform.IV8ProjectManager.class, Map.of("getProject", project)),
+            log);
+    }
+
     private static McpTools tools(Services services, Path root, jdk.jshell.JShell shell) throws Exception {
         var description = root == null ? null : new ProjectDescriptionReader((IWorkspace)null)
             .read(IPath.fromOSString(root.resolve(".project").toString()));
         var project = root == null ? null : values(IProject.class, Map.of("getName", description.getName(), "isOpen", true, "exists", true,
-            "getDescription", description, "getLocation", IPath.fromOSString(root.toString())));
+            "isAccessible", true, "getDescription", description, "getLocation", IPath.fromOSString(root.toString())));
+        var log = fixture(ILog.class, (name, args) -> null);
+        var editing = editingSupport(log, true);
+        if (project != null) {
+            new ReadOnlyProjectGuard(editing).checkWritable(project);
+            var protectedConfig = editingSupport(log, false);
+            if (!protectedConfig.isReadOnly(project)) throw new AssertionError("Expected a protected configuration");
+            try {
+                new ReadOnlyProjectGuard(protectedConfig).checkWritable(project);
+                throw new AssertionError("Missing protection against direct edits");
+            } catch (ToolException expected) { /* protected configuration */ }
+        }
         var projects = root == null ? new IProject[0] : new IProject[]{project};
         var workspaceRoot = fixture(IWorkspaceRoot.class, (name, args) -> switch (name) {
             case "getProjects" -> projects;
@@ -247,7 +274,6 @@ public class IdeProbe {
 
         String source = root == null ? null : Files.readString(root.resolve(MODULE));
         var settings = values(ISettings.class, Map.of("isExperimental", false, "getVerbosity", Verbosity.INFO));
-        var log = fixture(ILog.class, (name, args) -> null);
         var files = fixture(IFiles.class, (name, args) -> {
             if (!name.equals("getDisplayedFileName")) throw new AssertionError(name);
             return ((File)args[0]).getName();
@@ -305,7 +331,7 @@ public class IdeProbe {
                 values(IJShellReflectionQuerySuggester.class, Map.of()), dispatcher,
                 Set.of((IJShellManualProvider)eclipse, new EclipseManualCatalog(JSON)), false, work),
             services.handler("GetProjects", log, JSON, factory, sessions, Set.of(), markdown,
-                values(IEditingSupport.class, Map.of("isReadOnly", false)),
+                editing,
                 values(ICurrentProjectResolver.class, Map.of("resolve", Optional.ofNullable(project))),
                 values(IProjectUuidProvider.class, Map.of("getUuid", "project")), work),
             services.handler("NavigationHistory", JSON, factory, dispatcher, markdown, work),

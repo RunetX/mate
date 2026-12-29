@@ -3264,6 +3264,451 @@
     }
   },
   {
+    "key": "plan-write",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-0",
+                "function": {
+                  "name": "EnterPlanMode",
+                  "arguments": "{\"reason\":\"Проверить изменения\",\"plan_need\":\"clear\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-1",
+                "function": {
+                  "name": "GetProjects",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a3",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-2",
+                "function": {
+                  "name": "PlanExit",
+                  "arguments": "{\"plan_severity\":\"normal\",\"review_reason\":\"Проверить план\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a4",
+          "parent_uuid": "a3",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-3",
+                "function": {
+                  "name": "GetProjects",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a5",
+          "parent_uuid": "a4",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-4",
+                "function": {
+                  "name": "Write",
+                  "arguments": "{\"content\":\"Один\\nДва\\nДва\\n\",\"line_endings\":\"CRLF\",\"path\":\"C:\\\\Demo\\\\mutation.txt\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a6",
+          "parent_uuid": "a5",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-write-5",
+                "function": {
+                  "name": "Edit",
+                  "arguments": "{\"new_content\":\"Три\",\"occurrence\":2,\"old_content\":\"Два\",\"path\":\"C:\\\\Demo\\\\mutation.txt\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a6",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "plan-write-0",
+        "action": {
+          "approved": true
+        }
+      },
+      {
+        "id": "plan-write-2",
+        "action": {
+          "approved": true
+        }
+      }
+    ],
+    "executed": [
+      "plan-write-0",
+      "plan-write-1",
+      "plan-write-2",
+      "plan-write-3",
+      "plan-write-4",
+      "plan-write-5"
+    ],
+    "bridge": [
+      {
+        "messageId": "a2",
+        "id": "plan-write-1",
+        "function": {
+          "name": "GetProjects",
+          "arguments": "{}"
+        }
+      },
+      {
+        "messageId": "a4",
+        "id": "plan-write-3",
+        "function": {
+          "name": "GetProjects",
+          "arguments": "{}"
+        }
+      },
+      {
+        "messageId": "a5",
+        "id": "plan-write-4",
+        "function": {
+          "name": "Write",
+          "arguments": "{\"content\":\"Один\\nДва\\nДва\\n\",\"line_endings\":\"CRLF\",\"path\":\"C:\\\\Demo\\\\mutation.txt\"}"
+        }
+      },
+      {
+        "messageId": "a6",
+        "id": "plan-write-5",
+        "function": {
+          "name": "Edit",
+          "arguments": "{\"new_content\":\"Три\",\"occurrence\":2,\"old_content\":\"Два\",\"path\":\"C:\\\\Demo\\\\mutation.txt\"}"
+        }
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-write-0",
+              "name": "EnterPlanMode",
+              "status": "ok",
+              "content": "Entered plan mode. Explore the codebase and design an implementation approach; do not modify files until the user approves the plan via PlanExit."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "Составь план реализации этой задачи и покажи его мне — приступать к изменениям пока не нужно"
+            },
+            "mode": "plan",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [],\n    \"natures\": [],\n    \"comment\": \"\",\n    \"details\": {}\n  }\n]",
+              "durationMs": 3,
+              "tool_call_id": "plan-write-1",
+              "status": "ok",
+              "details": {
+                "auto_call": true,
+                "hide_after": true,
+                "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo**\n",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a3",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-write-2",
+              "name": "PlanExit",
+              "status": "ok",
+              "content": "Plan has been approved. Switching to BuildMode."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "План одобрен — приступай к выполнению"
+            },
+            "mode": "build",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a4",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "[\n  {\n    \"name\": \"Demo\",\n    \"uuid\": \"project\",\n    \"path\": \"C:\\\\Demo\",\n    \"is_open\": true,\n    \"exists\": true,\n    \"is_current\": true,\n    \"read_only\": false,\n    \"session_id\": \"S:test\",\n    \"build_commands\": [],\n    \"natures\": [],\n    \"comment\": \"\",\n    \"details\": {}\n  }\n]",
+              "durationMs": 3,
+              "tool_call_id": "plan-write-3",
+              "status": "ok",
+              "details": {
+                "auto_call": true,
+                "hide_after": true,
+                "response_markdown": "Загружено проектов <span style=\"color: green; font-weight: bold\">1</span>\n\n**Проекты**\n\n- [x] **Demo**\n",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a5",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "File written: \"C:\\Demo\\mutation.txt\".\n",
+              "durationMs": 3,
+              "tool_call_id": "plan-write-4",
+              "status": "ok",
+              "details": {
+                "auto_call": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> записано <span style=\"color: green; font-weight: bold\">+4</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+Один</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:4:1\">4</a> <span style=\"color: green\">+</span>\n</code></pre>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a6",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "File updated: \"mutation.txt\".",
+              "durationMs": 3,
+              "tool_call_id": "plan-write-5",
+              "status": "ok",
+              "details": {
+                "auto_call": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:3:1:3:4\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 3</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: red\">-Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Три</span>\n</code></pre>\n\n<a href=\"edt-diff://plan-write-5\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 7,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
     "key": "plan-file",
     "sse": [
       [

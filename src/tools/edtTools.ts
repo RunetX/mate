@@ -190,7 +190,7 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
     }
     let execute: RegisteredTool['execute'];
     if (name === 'GetProjects') {
-      execute = async (_, ctx) => ok(await describeProject(ctx.workspaceRoot, host.identity, host.readOnly?.()));
+      execute = async (_, ctx) => ok(await describeProject(ctx.workspaceRoot, host.identity));
     } else if (name === 'Skill' || name === 'Skills') {
       if (!skills.length) continue;
       if (name === 'Skill') definition.description += skills.map(s => '- \x60' + s.id + '\x60' +

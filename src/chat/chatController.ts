@@ -212,8 +212,13 @@ export class ChatController {
     this.skillInvoker = fn;
   }
 
+  private get talksReadOnlySetting(): boolean {
+    return this.toolApprovalMode === 'readonly' && this.talks;
+  }
+
   public syncConfig(): void {
     this.toolApprovalMode = getConfig().toolApprovalMode;
+    if (this.talksReadOnlySetting) this.chatAutoApproved = false;
     this.emitState();
   }
 
@@ -238,12 +243,17 @@ export class ChatController {
   }
 
   public setWorkMode(mode: ChatWorkMode): void {
+    const leavingPlan = this.workMode === 'plan' && mode === 'build';
     this.workMode = mode;
     this.emitState();
+    if (leavingPlan && this.talksReadOnlySetting) {
+      this.post({ type: 'toast', level: 'info',
+        message: 'Включено «Только чтение». Для правок с подтверждением выберите «При изменении».' });
+    }
   }
 
   private getEffectiveToolMode(): ToolApprovalMode {
-    if (this.workMode === 'plan') {
+    if (this.workMode === 'plan' || this.talksReadOnlySetting) {
       return 'readonly';
     }
     if (this.chatAutoApproved) {
@@ -424,7 +434,8 @@ export class ChatController {
         }
         break;
       case 'resolveToolApproval':
-        if (msg.approved && msg.dontAskInChat && this.approvalResolver?.requestId === msg.requestId) {
+        if (msg.approved && msg.dontAskInChat && !this.talksReadOnlySetting &&
+            this.approvalResolver?.requestId === msg.requestId) {
           this.chatAutoApproved = true;
         }
         this.resolveToolApproval(msg.requestId, msg.approved, msg.comment);
