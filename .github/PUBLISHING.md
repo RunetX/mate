@@ -3,7 +3,7 @@
 Команда запускает [publish.yml](workflows/publish.yml) в GitHub Actions. Укажите версию из `package.json` ветки `main`.
 
 ```powershell
-gh workflow run publish.yml --repo RunetX/mate --ref main -f version=0.11.5 -f publish=true
+gh workflow run publish.yml --repo RunetX/mate --ref main -f version=0.11.6 -f publish=true
 ```
 
 Для проверки без публикации уберите `-f publish=true`. Обычный push выпуск не запускает. В [списке запусков](https://github.com/RunetX/mate/actions/workflows/publish.yml) выберите нужный запуск. Артефакт `kent-vsix` содержит оба VSIX и их контрольные суммы.
