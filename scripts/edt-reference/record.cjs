@@ -227,6 +227,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     }
   }
   try {
+    if (replay?.debugAccess) window.localStorage.setItem('cgw-debug-access', '1');
     await load('index.43aaebaf.js');
     const api = window.chatApi;
     // Let the first unauthenticated list finish before the IDE supplies credentials.
@@ -266,14 +267,17 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       page().instruction = text;
       await page().doSend();
       const end = replay?.turns[index] ?? (index + 1) * 2;
-      // The malformed empty-command case asks even in Auto. This isolated
-      // bridge supplies only precomputed receipts. No command can run here.
+      if (replay?.drive) await replay.drive(page(), until, () => step, confirmations);
+      // Only acknowledge the synthetic calls in this isolated replay.
+      // The bridge returns precomputed receipts, without executing commands.
       if (replay?.confirm) {
-        for (const id of replay.confirm) {
+        const pending = new Set(replay.confirm);
+        while (pending.size && step < end) {
           await until(() => page().tc?.currentPendingEval || step >= end, 'confirmation');
           const tc = page().tc;
           if (!tc?.currentPendingEval) break;
-          assert.equal(tc.currentPendingEval.toolCallId, id);
+          const id = tc.currentPendingEval.toolCallId;
+          assert.ok(pending.delete(id), 'Unexpected confirmation ' + id);
           assert.equal(tc.currentConfirmOptions[0].kind, 'allow-this');
           confirmations.push(id);
           await tc.selectOptionByIndex(0);

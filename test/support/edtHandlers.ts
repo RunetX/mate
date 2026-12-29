@@ -9,6 +9,8 @@ export interface Probe {
   name: string;
   args: Record<string, unknown>;
   result: ToolContent;
+  saved?: string;
+  disk?: { name: string; exists: boolean; content?: string };
 }
 export interface Batch {
   group: string;
@@ -16,6 +18,7 @@ export interface Batch {
   executed: string[];
   confirmations: string[];
   post: Wire;
+  continuation?: Wire;
 }
 
 export const moduleFile = 'src/CommonModules/Trace/Module.bsl';
@@ -27,6 +30,12 @@ export async function fixture(root: string, group: string) {
   await fs.writeFile(file, moduleText);
   await fs.writeFile(path.join(root, '.project'), '<projectDescription><name>Demo</name></projectDescription>');
   for (const rel of await fs.readdir(root, { recursive: true })) await fs.utimes(path.join(root, rel), 1767225600, 1767225600);
+  if (group === 'archive') await fs.mkdir(path.join(root, 'zip-test'));
+  if (group === 'markers') {
+    const skill = path.join(root, '.workmate/skills/trace');
+    await fs.mkdir(skill, { recursive: true });
+    await fs.writeFile(path.join(skill, 'SKILL.md'), '---\nname: Trace\ndescription: Read the BSL module\n---\nInspect Trace.\n');
+  }
   if (group === 'zip') {
     // Same ZIP_STORED entry and timestamp as FileProbe.zipCases.
     await fs.writeFile(path.join(root, 'sample.zip'), Buffer.from(
@@ -84,7 +93,7 @@ export function compareBatch(batch: Batch, posts: Wire[], raw: Map<string, ToolC
     posted += content.length;
     return { ...post, body: { ...body, content } };
   });
-  const http = differences(actualPosts, [batch.post]);
+  const http = differences(actualPosts, batch.continuation ? [batch.post, batch.continuation] : [batch.post]);
   const decisions = compareValues({ executed, confirmations }, { executed: batch.executed, confirmations: batch.confirmations }, 'client');
   const handlers = batch.rows.map(row => {
     const result = raw.get(row.id);

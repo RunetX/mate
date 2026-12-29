@@ -196,9 +196,12 @@ export async function profiling(args: Args, ctx: ToolExecutionContext) {
 // Conservative, read-only subset. Do not give a successful QL verdict for
 // expressions or plans the local metadata reader cannot actually check.
 export async function validateQuery(args: Args, ctx: ToolExecutionContext, project: string) {
+  if (typeof args.query !== 'string' || !args.query.trim()) {
+    throw Error('ValidateQuery: parameter \x60query\x60 is required and must be non-empty.');
+  }
   const root = ctx.workspaceRoot;
   if (!root || args.project_name && args.project_name !== project) throw Error('Нет выбранного проекта 1С.');
-  if (typeof args.query !== 'string' || !args.query.trim() || args.query.length > 32768) throw Error('Неверный текст запроса.');
+  if (args.query.length > 32768) throw Error('Неверный текст запроса.');
   const query = args.query.replace(/\/\/[^\r\n]*/g, '').trim().replace(/;\s*$/, '');
   const unsupported = 'Локальная проверка не поддерживает эту конструкцию. Требуется валидатор QL EDT.';
   const issues: {severity: string; line: number; message: string}[] = [];

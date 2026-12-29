@@ -406,6 +406,19 @@ export class NaparnikClient {
     return { conversations: sorted };
   }
 
+  public async getConversationToolNames(uuid: string, signal: AbortSignal): Promise<string[]> {
+    const headers = await this.getAuthHeaders('chat_api', { Accept: 'application/json' }, signal);
+    const url = this.buildUrl(this.endpointPrefix('chat_api') + '/conversations/' + encodeURIComponent(uuid) + '/tools');
+    const response = await this.fetchImpl(url, { method: 'GET', redirect: 'error', headers,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return [];
+    }
+    const data = await response.json() as { tools?: { name?: unknown }[] };
+    return Array.isArray(data?.tools) ? data.tools.flatMap(t => typeof t?.name === 'string' && t.name ? [t.name] : []) : [];
+  }
+
   public async getConversation(
     conversationUuid: string,
     signal?: AbortSignal,

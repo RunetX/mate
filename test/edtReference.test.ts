@@ -22,7 +22,7 @@ import { createMetadataEditTools } from '../src/tools/metadataEditTools';
 import { createOneCTools } from '../src/tools/oneCTools';
 import { ToolRegistry } from '../src/tools/registry';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
-import { canonical, compareBatch, fixture, localCall, moduleFile, type Batch } from './support/edtHandlers';
+import { canonical, compareBatch, fixture, localCall, moduleFile, moduleText, type Batch } from './support/edtHandlers';
 import * as edt from '../src/tools/edtTools';
 import { edtRegistry, edtResult } from '../src/tools/edtTools';
 import { Ids, compareValues, differences, serialized, type Wire } from './support/edtWire';
@@ -35,6 +35,7 @@ import retry from './fixtures/edt-chat/reference/retry.json';
 import branch from './fixtures/edt-chat/reference/branch.json';
 import branchEmpty from './fixtures/edt-chat/reference/branch-empty.json';
 import earlyList from './fixtures/edt-chat/reference/early-list.json';
+import webTools from './fixtures/edt-chat/reference/web-tools.json';
 import webResults from './fixtures/edt-chat/reference/web-results.json';
 import handlers from './fixtures/edt-chat/reference/handlers.json';
 import sseMixed from './fixtures/edt-chat/reference/sse-mixed.json';
@@ -46,7 +47,7 @@ import decisionsEmpty from './fixtures/edt-chat/reference/decisions-empty.json';
 import decisionsProject from './fixtures/edt-chat/reference/decisions-project.json';
 import names from './fixtures/edt-chat/original-names.json';
 
-const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, approve: vi.fn(), editor: undefined as unknown }));
+const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, debugAccess: false, approve: vi.fn(), pick: vi.fn(), custom: vi.fn(), manual: vi.fn(), editor: undefined as unknown }));
 vi.mock('node:os', async original => ({
   ...await original<typeof import('node:os')>(), homedir: () => host.home,
   cpus: () => Array(4).fill({ model: 'Test CPU' }), totalmem: () => 8589934592,
@@ -55,20 +56,27 @@ vi.mock('node:os', async original => ({
 vi.mock('node:timers/promises', () => ({ setTimeout: async () => {} }));
 vi.mock('vscode', () => ({
   debug: { breakpoints: [] },
+  ViewColumn: { Beside: -2 },
+  DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
+  Diagnostic: class { constructor(public range: unknown, public message: string, public severity: number) {} },
+  Range: class { constructor(..._args: unknown[]) {} },
   Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
   Position: class { constructor(public line: number, public character: number) {} },
   commands: { getCommands: async () => ['editor.action.formatDocument', 'editor.action.commentLine'], executeCommand: vi.fn() },
   extensions: { getExtension: () => undefined },
-  languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: vi.fn() },
+  languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: () => ({
+    set: vi.fn(), delete: vi.fn(), clear: vi.fn(), dispose: vi.fn(),
+  }) },
   workspace: {
     openTextDocument: vi.fn(),
     get workspaceFolders() { return host.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: host.root } }] : []; },
-    getConfiguration: () => ({ get: (_: unknown, fallback: unknown) => fallback }),
+    getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'debugAccess' ? host.debugAccess : fallback }),
     textDocuments: [], isTrusted: true, updateWorkspaceFolders: vi.fn(),
   },
   window: {
     get activeTextEditor() { return host.editor; },
-    createWebviewPanel: vi.fn(), showWarningMessage: host.approve, showQuickPick: vi.fn(), showInformationMessage: vi.fn(),
+    showTextDocument: vi.fn(), createWebviewPanel: vi.fn(() => ({ webview: { html: '' } })),
+    showWarningMessage: host.approve, showQuickPick: host.pick, showInputBox: host.custom, showInformationMessage: host.manual,
     onDidChangeActiveTextEditor: vi.fn(), onDidChangeTextEditorSelection: vi.fn(),
   },
 }));
@@ -80,7 +88,8 @@ beforeEach(async () => {
   host.root = '';
   host.editor = undefined;
   host.bsl = true;
-  host.approve.mockReset();
+  host.debugAccess = false;
+  for (const mock of [host.approve, host.pick, host.custom, host.manual]) mock.mockReset();
   vi.stubEnv('JAVA_HOME', undefined);
   vi.stubGlobal('fetch', () => { throw Error('Network disabled'); });
 });
@@ -310,7 +319,14 @@ async function toolDialog(mode: 'auto' | 'readonly', next: (post: MessagePost) =
     { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
     extras.diffPreview, undefined, extras);
   let state!: ChatStateSnapshot;
-  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  chat.attachWebview(msg => {
+    if (msg.type !== 'state') return;
+    state = msg.state;
+    if (state.pendingApproval) {
+      const { requestId } = state.pendingApproval;
+      void chat.handleWebviewMessage({ type: 'resolveToolApproval', requestId, approved: false, comment: 'Без выполнения команды' });
+    }
+  });
   await chat.setToolApprovalMode(mode);
   await chat.sendPromptFromCommand(questions[0]);
   expect(state.error).toBeNull();
@@ -439,11 +455,13 @@ async function report(key: string, value: unknown) {
 
 it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST ($group)', async batch => {
   const history = new LocalHistoryStore();
-  const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills')), history);
+  const { base, extras } = registry(new SkillRegistry(path.resolve('media/skills'),
+    batch.group === 'markers' ? path.join(temp, 'EmptyBuiltin') : undefined), history);
   if (batch.group !== 'empty') {
     host.root = path.join(temp, 'Demo');
     const editor = await fixture(host.root, batch.group);
     if (batch.group === 'ide') {
+      host.debugAccess = true;
       host.editor = editor;
       // Exercise Kent's own parser on the BSL graph supplied to IGetHierarchy.
       host.bsl = false;
@@ -459,6 +477,8 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
       path: file, absolutePath: path.join(host.root, file), timestamp: 2 - i, line: i ? 1 : 2, column: i ? 1 : 11,
     })));
   }
+  if (batch.group === 'shell') host.approve.mockResolvedValueOnce('Разрешить');
+  const disk: Batch['rows'][number]['disk'][] = [];
   const calls = batch.rows.map(r => localCall(r, host.root));
   const raw = new Map<string, ToolContent>();
   const executed: string[] = [], confirmations: string[] = [];
@@ -476,9 +496,22 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
       if (!wire.url.endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL' });
       const first = (wire.body as MessagePost).role === 'user';
       if (!first) posts.push(wire);
-      const events = first ? [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true },
-        { role: 'assistant', uuid: 'a1', parent_uuid: 'user1', finished: true, content: { content: null, tool_calls: calls } }]
-        : [{ role: 'assistant', uuid: 'a2', parent_uuid: 'a1', finished: true, content: { content: 'Готово.' } }];
+      const sessionRound = batch.group === 'shell';
+      let next = first ? (sessionRound ? calls.slice(0, 1) : calls) : undefined;
+      if (sessionRound && posts.length === 1) {
+        const session = JSON.parse((wire.body as { content: ToolContent[] }).content[0].content!).repl_session_id;
+        // Only the actual POST can give the next assistant frame the session id.
+        next = calls.slice(1).map(call => {
+          const args = JSON.parse(call.function.arguments);
+          if (args.repl_session_id) args.repl_session_id = session;
+          return { ...call, function: { ...call.function, arguments: JSON.stringify(args) } };
+        });
+      }
+      const events = [
+        ...first ? [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true }] : [],
+        { role: 'assistant', uuid: 'a' + (posts.length + 1), parent_uuid: first ? 'user1' : 'a' + posts.length,
+          finished: true, content: next ? { content: null, tool_calls: next } : { content: 'Готово.' } },
+      ];
       return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
     },
   });
@@ -494,6 +527,14 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   const spy = vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
     const result = await execute.call(this, call, ctx);
     executed.push(call.id);
+    if (batch.group === 'mutation') {
+      const name = 'mutation.txt';
+      const content = await fs.readFile(path.join(host.root, name), 'utf8').catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+        return undefined;
+      });
+      disk.push(content === undefined ? { name, exists: false } : { name, exists: true, content });
+    }
     const output = edtResult(call.function.name, result.toolContent, 3, call.function.arguments, 'ru', result.meta);
     raw.set(call.id, { ...output, content: result.toolContent.content });
     return result;
@@ -520,8 +561,32 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
     batch = JSON.parse(JSON.stringify(batch).replaceAll(sample, generated));
   }
   const result = compareBatch(batch, posts, raw, host.root, uuid, executed, confirmations);
-  await report('handlers-' + batch.group, result);
-  expect([...result.handlers.flatMap(r => r.diff), ...result.decisions, ...result.http]).toEqual([]);
+  const files: ReturnType<typeof compareValues>[] = [];
+  if (batch.group === 'shell') expect(host.approve).toHaveBeenCalledWith(expect.any(String),
+    { modal: true, detail: 'int total = 2 + 3;' }, 'Разрешить');
+  if (batch.group === 'mutation') {
+    batch.rows.forEach((row, i) => files.push(compareValues(disk[i], row.disk, row.id + '.disk')));
+  }
+  if (batch.group === 'visual') {
+    const svg = await fs.readFile(path.join(host.root, 'visual.svg'), 'utf8');
+    files.push(compareValues(svg, batch.rows.at(-1)!.saved, 'visual.svg'));
+  }
+  if (batch.group === 'archive') {
+    const scratch = path.join(host.root, 'zip-test');
+    for (const file of ['unpacked/' + moduleFile, 'complete/Module.bsl', 'complete/' + moduleFile]) {
+      const data = await fs.readFile(path.join(scratch, file));
+      files.push(compareValues(data.equals(Buffer.from(moduleText)), true, file));
+    }
+    for (const file of ['unpacked/Module.bsl', 'miss']) {
+      const exists = await fs.stat(path.join(scratch, file)).then(() => true, e => {
+        if (e.code !== 'ENOENT') throw e;
+        return false;
+      });
+      files.push(compareValues(exists, false, file));
+    }
+  }
+  await report('handlers-' + batch.group, { ...result, posts: posts.length, diskChecks: files.length, disk: files.flat() });
+  expect([...result.handlers.flatMap(r => r.diff), ...result.decisions, ...result.http, ...files.flat()]).toEqual([]);
 });
 
 it.each([
@@ -639,4 +704,109 @@ it.each([
   };
   await report('sse-' + key, reportData);
   expect([...reportData.decisions, ...reportData.http]).toEqual([]);
+});
+
+
+interface Answer {
+  approved?: boolean; declined?: boolean; answer?: string; reject?: boolean; comment?: string;
+  answers?: Record<string, string | string[]>;
+}
+
+it.each(webTools)('compares the web client decisions and tool messages ($key)', async scenario => {
+  host.root = path.join(temp, 'Demo');
+  await fixture(host.root, 'project');
+  const skills = path.join(host.home, '.workmate/skills');
+  await fs.mkdir(path.join(skills, 'review'), { recursive: true });
+  await fs.writeFile(path.join(skills, 'review/SKILL.md'),
+    '---\nname: BSL Review\ndescription: Review BSL code\n---\nRead the file.');
+  const { base, extras } = registry(new SkillRegistry(skills, skills));
+  const calls = scenario.sse.flatMap(events => events.flatMap(e => (e.content as {tool_calls?: ToolCall[]})?.tool_calls ?? []));
+  const bridge: unknown[] = [];
+  const plan = path.join(host.home, '.workmate', 'plans') + path.sep;
+  const href = plan.replaceAll('\\', '/').replace(':', '%3A');
+  const decisions = new Map<string, Answer>(scenario.choices.map(c => [c.id, c.action]));
+  const requests: Wire[] = [], executed: string[] = [], confirmations: string[] = [], choices: string[] = [];
+  let step = 0;
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: host.root }),
+    fetchImpl: async (url, init) => {
+      const wire = serialized(url, init);
+      if (wire.url.endsWith('/create_session')) return Response.json({ session_id: 'S:test' });
+      requests.push(wire);
+      if (!wire.url.endsWith('/messages')) return Response.json({ uuid: 'chat', title: 'NPL',
+        create_time: new Date(2026, 0, 1, 3, 0, 0).toISOString(), params: {} });
+      const events = scenario.sse[step++];
+      if (!events) throw Error('Unexpected continuation');
+      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''),
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    },
+  });
+  const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
+    { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
+    extras.diffPreview, undefined, extras);
+  let state!: ChatStateSnapshot;
+  chat.attachWebview(msg => { if (msg.type === 'state') state = msg.state; });
+  vi.spyOn(chat as unknown as { requestUserApproval(call: ToolCall): Promise<{ approved: boolean }> },
+    'requestUserApproval').mockImplementation(async call => {
+    const decision = decisions.get(call.id);
+    if (decision?.reject) {
+      choices.push(call.id);
+      return { approved: false, comment: decision.comment };
+    }
+    confirmations.push(call.id);
+    return { approved: (scenario.confirmations as string[]).includes(call.id) };
+  });
+  const execute = ToolRegistry.prototype.executeToolCallWithMeta;
+  vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    executed.push(call.id);
+    const out = await execute.call(this, call, ctx);
+    if (out.meta?.planFile) {
+      const args = { ...JSON.parse(call.function.arguments), path: out.meta.planFile.replace(plan, 'C:/Home/.workmate/plans/') };
+      bridge.push({ id: call.id, messageId: [...state.messages].reverse().find(m => m.role === 'assistant')?.id,
+        originalWrapperName: call.function.name,
+        function: { name: call.function.name.replace(/PlanFile$/, ''), arguments: JSON.stringify(args) } });
+    }
+    return out;
+  });
+  // Only simulate UI selections, never the result returned by an adapter.
+  const choose = () => {
+    const id = executed.at(-1)!;
+    if (choices.at(-1) !== id) choices.push(id);
+    return decisions.get(id)!;
+  };
+  host.manual.mockImplementation(async (_message, _options, label) => choose().answer === 'done' ? label : undefined);
+  host.approve.mockImplementation(async (_message, _options, label) => choose().approved ? label : undefined);
+  host.pick.mockImplementation(async (options: { label: string }[], ui: { title: string }) => {
+    const decision = choose();
+    if (decision.declined) return undefined;
+    const call = calls.find(c => c.id === choices.at(-1))!;
+    const q = JSON.parse(call.function.arguments).questions.find((item: { text: string }) => item.text === ui.title);
+    const selected = decision.answers?.[q.label || q.text] ?? decision.answer;
+    if (Array.isArray(selected)) return options.filter(o => selected.includes(o.label));
+    return options.find(o => o.label === selected) ?? options.find(o => o.label === 'Свой ответ…');
+  });
+  host.custom.mockImplementation(async () => choose().answer);
+  await chat.setToolApprovalMode('auto');
+  await chat.sendPromptFromCommand(questions[0]);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  const last = [...state.messages].reverse().find(m => m.role === 'assistant');
+  const outcome = { step, uuid: last?.id, text: last?.content, state: state.error ?? (state.isStreaming ? 'generating' : 'idle') };
+  const expected = JSON.parse(JSON.stringify(scenario.requests), (k, v) => k === 'tools' && v === '<catalog>' ? catalog : v);
+  const actual = JSON.parse(JSON.stringify(requests), (k, v) => {
+    if (typeof v === 'number' && v >= 0 && bridge.length && ['durationMs', 'duration_ms'].includes(k)) return 3;
+    if (typeof v !== 'string') return v;
+    return v.replaceAll(plan, 'C:/Home/.workmate/plans/').replaceAll(href, 'C%3A/Home/.workmate/plans/')
+      .replace(path.join(skills, 'review'), 'C:/Home/.workmate/skills/review').replace(os.tmpdir(), '<temp>');
+  });
+  if (scenario.key === 'plan-file') await expect(fs.stat(plan)).rejects.toMatchObject({ code: 'ENOENT' });
+  const result = {
+    names: calls.map(c => c.function.name), requests: requests.length,
+    decisions: compareValues({ outcome, executed, confirmations, choices, bridge },
+      { outcome: scenario.outcome, bridge: ('bridge' in scenario && scenario.bridge) || [], executed: scenario.executed, confirmations: scenario.confirmations,
+        choices: scenario.choices.map(c => c.id) }, 'client'),
+    http: differences(actual, expected),
+  };
+  await report('web-' + scenario.key, result);
+  expect([...result.decisions, ...result.http]).toEqual([]);
 });

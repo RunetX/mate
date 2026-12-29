@@ -12,6 +12,9 @@ export interface ToolExecutionContext {
 export interface ToolExecutionMeta {
   /** First hit per file for EDT's files_with_matches / count Markdown, omitted from the JSON data. */
   searchLines?: number[];
+  svg?: { source: string; warnings: string[]; viewBox?: string; count: number };
+  planFile?: string;
+  mutation?: { removedLines?: number; startColumn?: number; endColumn?: number; firstLine?: number; lastLine?: number };
   filePath?: string;
   startLine?: number;
   endLine?: number;

@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import * as paths from 'node:path';
+import JSZip from 'jszip';
 import type { EditRollbackStack, ReadOnlyPathGuard } from './fileTracker';
 import { isContainer } from '../unwrapper/engine';
 import type { Readable } from 'node:stream';
@@ -23,19 +24,27 @@ const zip: { openPromise(path: string, opts: { autoClose: boolean }): Promise<{
   close(): void;
 }> } = require('yauzl');
 
+async function statIfPresent(file: string) {
+  return fs.lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+}
+
+async function requireArchive(file: string, path: string) {
+  const stat = await statIfPresent(file);
+  if (!stat?.isFile()) {
+    throw new Error(`The file "${path}" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.`);
+  }
+  if (stat.size > 128 * 1024 * 1024) throw new Error('Ожидается ZIP-файл до 128 МБ.');
+}
+
 export async function edtArchive(read: boolean, args: Record<string, unknown>, ctx: ToolExecutionContext) {
   if (typeof args.path !== 'string' || !args.path.trim()) throw new Error('`path` is required.');
   if (read && (typeof args.entry_path !== 'string' || !args.entry_path.trim())) throw new Error('`entry_path` is required.');
   if (!ctx.workspaceRoot) throw new Error('Нет выбранного проекта.');
   const path = args.path;
   const file = await edtPath(ctx.workspaceRoot, path);
-  const stat = await fs.stat(file).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
-  });
-  if (!stat?.isFile()) {
-    throw new Error(`The file "${path}" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.`);
-  }
-  if (stat.size > 128 * 1024 * 1024) throw new Error('Ожидается ZIP-файл до 128 МБ.');
+  await requireArchive(file, path);
   const wanted = read ? relative(String(args.entry_path ?? '')) : undefined;
   const pattern = typeof args.pattern === 'string' ? args.pattern.replace(/\\/g, '/') : '';
   if (pattern.length > 1024 || (wanted && privateFile(wanted))) throw new Error('Недопустимый путь в архиве.');
@@ -94,24 +103,25 @@ type ArchiveArgs = Record<string, unknown>;
 type Member = { path: string; data: Buffer };
 const maxBytes = 32 * 1024 * 1024;
 const excluded = new Set(['bin', 'obj', 'artifacts', 'node_modules']);
-const yazl: { ZipFile: new () => {
-  outputStream: Readable;
-  addBuffer(data: Buffer, name: string): void;
-  end(): void;
-} } = require('yazl');
 
 async function pack(root: string, path: string, args: ArchiveArgs, signal?: AbortSignal) {
-  if (!Array.isArray(args.paths) || !args.paths.length || args.paths.length > 1024) {
-    throw new Error('Укажите от 1 до 1024 файлов или каталогов.');
+  if (!Array.isArray(args.paths) || !args.paths.length) {
+    throw new Error('`paths` is required and must name at least one file or directory.');
   }
-  const members = new Map<string, Member>();
+  if (args.paths.length > 1024) throw new Error('`paths` accepts at most 1024 entries.');
+  const existing = await statIfPresent(path);
+  if (existing?.isDirectory()) throw new Error(`The path "${args.path}" is a directory; \`path\` must name the archive to create.`);
+  if (existing) throw new Error(`The file "${args.path}" already exists. Pass "overwrite": true to replace it.`);
+  const archive = new JSZip();
+  const members = new Set<string>();
   let bytes = 0, visited = 0;
   async function add(file: string, name: string) {
     signal?.throwIfAborted();
     if (++visited > 10000) throw new Error('Слишком много путей для упаковки.');
     if (file === path || privateFile(name) || isContainer(file) || name.split('/').some(n => n.startsWith('.'))) return;
     const safeFile = await edtPath(root, file);
-    const stat = await fs.stat(safeFile);
+    const stat = await statIfPresent(safeFile);
+    if (!stat) throw new Error(`The path "${file}" does not exist within the IDE project context.`);
     if (stat.isDirectory()) {
       for (const item of (await fs.readdir(file)).sort()) {
         if (args.exclude_defaults !== false && excluded.has(item)) continue;
@@ -123,36 +133,38 @@ async function pack(root: string, path: string, args: ArchiveArgs, signal?: Abor
       throw new Error('Ожидается до 1024 обычных файлов суммарно до 32 МБ.');
     }
     const key = name.toLowerCase();
-    if (members.has(key)) throw new Error('Повтор имени в архиве.');
+    if (members.has(key)) throw new Error(`Two selected paths produce the same archive entry "${name}". Pack them separately.`);
+    if (Buffer.byteLength(name) > 0xffff || relative(name) !== name) throw new Error('Недопустимый путь в архиве.');
     const data = await fs.readFile(safeFile, { signal });
     if ((bytes += data.length) > maxBytes) throw new Error('Превышен объём данных.');
-    members.set(key, { path: name, data });
+    members.add(key);
+    // JSZip writes UTC components, while ZipEntry.setTime uses local wall time.
+    const date = new Date(stat.mtimeMs - stat.mtime.getTimezoneOffset() * 60_000);
+    archive.file(name, data, { date, createFolders: false });
   }
   for (const input of args.paths) {
+    if (typeof input !== 'string' || !input.trim()) throw new Error('Every entry of `paths` must be a non-empty path.');
     const file = await edtPath(root, input, true);
     await add(file, paths.basename(file));
   }
-  if (!members.size) throw new Error('Нет файлов для упаковки.');
-  const archive = new yazl.ZipFile();
-  for (const member of members.values()) archive.addBuffer(member.data, member.path);
-  archive.end();
-  const chunks: Buffer[] = [];
-  for await (const part of archive.outputStream) {
-    signal?.throwIfAborted();
-    chunks.push(part);
-  }
-  const data = Buffer.concat(chunks);
+  if (!members.size) throw new Error('Nothing to pack: every selected path was empty or excluded.');
+  signal?.throwIfAborted();
+  // ZipOutputStream emits a data descriptor after each deflated file.
+  const data = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', streamFiles: true });
+  signal?.throwIfAborted();
   return { members: [{ path, data }], result: { path, entries: members.size, bytes,
     compressed_bytes: data.length, overwritten: false } };
 }
 
 async function unpack(root: string, path: string, args: ArchiveArgs, signal?: AbortSignal) {
+  if (typeof args.destination !== 'string' || !args.destination.trim()) throw new Error('`destination` is required.');
+  await requireArchive(path, String(args.path));
   const destination = await edtPath(root, args.destination, true);
-  const stat = await fs.stat(path);
-  if (!stat.isFile() || stat.size > 128 * 1024 * 1024) throw new Error('Ожидается ZIP-файл до 128 МБ.');
-  const pattern = args.pattern ?? '';
+  const pattern = typeof args.pattern === 'string' ? args.pattern.replace(/\\/g, '/') : args.pattern ?? '';
   if (typeof pattern !== 'string' || pattern.length > 1024) throw new Error('Некорректный шаблон.');
-  const archive = await zip.openPromise(path, { autoClose: false });
+  const archive = await zip.openPromise(path, { autoClose: false }).catch(() => {
+    throw new Error(`Cannot extract the archive "${path}".`);
+  });
   const members: Member[] = [];
   let skipped = 0, bytes = 0;
   try {
@@ -180,8 +192,8 @@ async function unpack(root: string, path: string, args: ArchiveArgs, signal?: Ab
   } finally {
     archive.close();
   }
-  return { members, result: { path, destination, skipped, overwrite: false, truncated: false,
-    files: members.map(item => ({ path: item.path, bytes: item.data.length })) } };
+  return { members, result: { path, destination: args.destination,
+    files: members.map(item => ({ path: item.path, bytes: item.data.length })), skipped, overwrite: false, truncated: false } };
 }
 
 // Resolve and check the complete batch before writing. Only exclusive creation is
@@ -190,6 +202,7 @@ export async function writeArchive(create: boolean, args: ArchiveArgs, ctx: Tool
   guard: ReadOnlyPathGuard, rollback: EditRollbackStack) {
   const root = ctx.workspaceRoot;
   if (!root) throw new Error('Нет выбранного проекта.');
+  if (typeof args.path !== 'string' || !args.path.trim()) throw new Error('`path` is required.');
   if (args.overwrite) throw new Error('Перезапись при работе с архивами недоступна.');
   const path = await edtPath(root, args.path);
   if (!/\.zip$/i.test(path)) throw new Error('Ожидается файл .zip.');
@@ -202,9 +215,10 @@ export async function writeArchive(create: boolean, args: ArchiveArgs, ctx: Tool
       throw new Error('Совпадающие пути в архиве.');
     }
     targets.add(key);
-    await fs.lstat(item.path).then(() => { throw new Error('Файл уже существует.'); }, err => {
-      if (err.code !== 'ENOENT') throw err;
-    });
+    if (await statIfPresent(item.path)) {
+      throw new Error(`The file "${item.path}" already exists. Pass "overwrite": true to replace it` +
+        (create ? '.' : ', or extract into another destination.'));
+    }
   }
   const ids: string[] = [];
   try {
@@ -215,7 +229,12 @@ export async function writeArchive(create: boolean, args: ArchiveArgs, ctx: Tool
       guard.assertWritable(root, fullPath);
       await ctx.validateWrite?.(fullPath);
       ctx.signal?.throwIfAborted();
+      // Validation can yield while the destination or the write policy changes.
+      await edtPath(root, fullPath);
       await fs.mkdir(paths.dirname(fullPath), { recursive: true });
+      await edtPath(root, fullPath);
+      guard.assertWritable(root, fullPath);
+      ctx.signal?.throwIfAborted();
       await fs.writeFile(fullPath, item.data, { flag: 'wx' });
       ids.push(rollback.push({
         fullPath, relativePath: paths.relative(root, fullPath), operation: 'create', existedBefore: false,
@@ -239,6 +258,6 @@ export async function writeArchive(create: boolean, args: ArchiveArgs, ctx: Tool
     if (failures.length) throw new Error(String(error) + '\n' + failures.join('\n'));
     throw error;
   }
-  return { status: 'ok' as const, content: JSON.stringify(result),
+  return { status: 'ok' as const, content: JSON.stringify(result, null, 2),
     ...(ids.length === 1 && { meta: { filePath: members[0].path, rollbackId: ids[0] } }) };
 }

@@ -13,6 +13,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.eclipse.core.internal.resources.Workspace;
 import org.eclipse.core.internal.runtime.InternalPlatform;
@@ -75,6 +76,7 @@ public class FileProbe {
             case "getLocation" -> IPath.fromOSString(path.toString());
             case "getFullPath" -> IPath.fromOSString("/" + root.getParent().relativize(path));
             case "getProject" -> project;
+            case "refreshLocal" -> null;
             case "isAccessible", "isOpen", "exists" -> true;
             case "isDerived", "isLinked" -> false;
             case "members" -> {
@@ -138,6 +140,12 @@ public class FileProbe {
             (query, scope, cancel) -> Optional.empty(), Map::of);
         var zipList = new ZipListMcpTool(json, factory, markdown, projects, matcher, work);
         var zipRead = new ZipReadMcpTool(json, factory, markdown, projects, work);
+        var guard = proxy(IReadOnlyProjectGuard.class, (self, method, args) -> {
+            if (!method.getName().equals("checkWritable") || args[0] != project) throw new AssertionError(method);
+            return null;
+        });
+        var create = new ZipCreateMcpTool(json, factory, markdown, projects, guard, work);
+        var extract = new ZipExtractMcpTool(json, factory, markdown, projects, guard, matcher, work);
         var ctor = Class.forName("com.e1c.edt.ai.tools.LocalHistoryUtils").getDeclaredConstructor(IContentSourceProvider.class);
         ctor.setAccessible(true);
         var utils = (ILocalHistoryUtils)ctor.newInstance((IContentSourceProvider)FileProbe::document);
@@ -145,14 +153,16 @@ public class FileProbe {
         var changes = new LocalChangesMcpTool(json, factory, () -> { throw new AssertionError(); }, markdown, utils, projects, work);
         var helper = new JGitCommonHelper();
         var git = new JGitMcpTool(json, factory, markdown, helper, Set.of(new JGitStatus(helper)), work);
-        return new McpTools(proxy(ILog.class, (self, method, args) -> null), settings, Set.of(glob, read, search, zipList, zipRead, history, changes, git),
+        return new McpTools(proxy(ILog.class, (self, method, args) -> null), settings,
+            Set.of(glob, read, search, zipList, zipRead, create, extract, history, changes, git),
             factory, json, proxy(IDevToolCallRecorder.class, (self, method, args) -> null));
     }
 
     private static void run(String id, String name, Map<String, Object> args) {
         args = new TreeMap<>(args);
         var call = new McpToolCall();
-        call.id = (name.startsWith("Zip") ? "zip-" : "file-") + id;
+        boolean archive = name.equals("ZipCreate") || name.equals("ZipExtract");
+        call.id = (archive ? "archive-" : name.startsWith("Zip") ? "zip-" : "file-") + id;
         call.callKind = ToolCallKind.CALL;
         call.type = "function";
         call.sourceChatId = "chat";
@@ -166,7 +176,9 @@ public class FileProbe {
         var result = tools.callTools(batch, () -> false).join().messages.getFirst();
         if (!(id.startsWith("error-") ? "error" : "ok").equals(result.status)) throw new AssertionError(json.serialize(result));
         result.durationMs = 0;
-        cases.add(new Sample(call.id, name, args, result, name.startsWith("Zip")
+        cases.add(new Sample(call.id, name, args, result, archive
+            ? "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+            : name.startsWith("Zip")
             ? "Original McpTools.callTools, synthetic Eclipse project, ZIP_STORED demo.txt"
             : name.startsWith("Local")
             ? "Original McpTools.callTools and LocalHistoryUtils, synthetic Eclipse project, one saved .project revision, none for BSL"
@@ -204,6 +216,56 @@ public class FileProbe {
             run("error-read-invalid", "ZipRead", Map.of("path", root.resolve(".project").toString(), "entry_path", "demo.txt"));
         } finally {
             Files.deleteIfExists(archive);
+        }
+    }
+
+    private static void archiveCases(Path module) throws Exception {
+        var scratch = Files.createDirectory(root.resolve("zip-test"));
+        var archive = scratch.resolve("bundle.zip");
+        var unpacked = scratch.resolve("unpacked");
+        var complete = scratch.resolve("complete");
+        var miss = scratch.resolve("miss");
+        String path = archive.toString();
+        String name = module.getFileName().toString();
+        String nested = root.relativize(module).toString().replace('\\', '/');
+        var inputs = List.of(module.toString(), root.resolve("src").toString());
+        try {
+            run("error-create-path", "ZipCreate", Map.of("paths", inputs));
+            run("error-create-paths", "ZipCreate", Map.of("path", path, "paths", List.of()));
+            run("error-create-blank", "ZipCreate", Map.of("path", path, "paths", List.of(" ")));
+            run("error-create-missing", "ZipCreate", Map.of("path", path, "paths", List.of(root.resolve("missing.bsl").toString())));
+            run("error-create-duplicate", "ZipCreate", Map.of("path", path, "paths", List.of(module.toString(), module.toString())));
+            if (Files.exists(archive)) throw new AssertionError("Unexpected archive after error");
+            run("create", "ZipCreate", Map.of("path", path, "paths", inputs));
+            var original = Files.readAllBytes(archive);
+            run("error-create-existing", "ZipCreate", Map.of("path", path, "paths", inputs));
+            if (!Arrays.equals(original, Files.readAllBytes(archive))) throw new AssertionError("Archive changed");
+            try (var zip = new ZipFile(archive.toFile())) {
+                if (!zip.stream().map(ZipEntry::getName).toList().equals(List.of(name, nested))) throw new AssertionError("Entry names");
+                for (String entry : List.of(name, nested)) {
+                    try (var stream = zip.getInputStream(zip.getEntry(entry))) {
+                        if (!Arrays.equals(stream.readAllBytes(), Files.readAllBytes(module))) throw new AssertionError(entry);
+                    }
+                }
+            }
+            run("error-extract-path", "ZipExtract", Map.of("destination", unpacked.toString()));
+            run("error-extract-destination", "ZipExtract", Map.of("path", path));
+            run("error-extract-missing", "ZipExtract", Map.of("path", scratch.resolve("missing.zip").toString(), "destination", unpacked.toString()));
+            run("extract-pattern", "ZipExtract", Map.of("path", path, "destination", unpacked.toString(), "pattern", "src/**/[Mm]odule.bsl"));
+            if (Files.mismatch(module, unpacked.resolve(nested)) != -1 || Files.exists(unpacked.resolve(name))) throw new AssertionError("Pattern");
+            run("error-extract-existing", "ZipExtract", Map.of("path", path, "destination", unpacked.toString()));
+            if (Files.exists(unpacked.resolve(name))) throw new AssertionError("Partial extraction");
+            run("extract-miss", "ZipExtract", Map.of("path", path, "destination", miss.toString(), "pattern", "*.xml"));
+            if (Files.exists(miss)) throw new AssertionError("Unexpected directory");
+            run("extract", "ZipExtract", Map.of("path", path, "destination", complete.toString()));
+            for (String entry : List.of(name, nested)) {
+                if (Files.mismatch(module, complete.resolve(entry)) != -1) throw new AssertionError(entry);
+            }
+        } finally {
+            // Only this newly created subdirectory of the validated fixture.
+            try (var files = Files.walk(scratch)) {
+                for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
+            }
         }
     }
 
@@ -272,6 +334,7 @@ public class FileProbe {
         System.setProperty("user.home", root.getParent().toString());
         run("git-no-repository", "JGit", Map.of("working_directory", root.toString(), "args", List.of("status")));
         zipCases();
+        archiveCases(module);
         project = null;
         run("search-empty", "SearchText", Map.of("search_query", "NPL-754"));
         run("error-glob-empty", "Glob", Map.of());

@@ -196,6 +196,9 @@ export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<
     if (response?.body) {
       for await (const event of interpretTalks(packets(response.body, signal), submitted)) {
         signal?.throwIfAborted();
+        // no_generate acknowledges the decision. A stray assistant frame must
+        // not start another round of tools after a user refusal.
+        if ('no_generate' in payload && payload.no_generate && event.type !== 'echo' && event.type !== 'tool_result') continue;
         if (event.type === 'assistant_delta' || event.type === 'tool_progress' || event.type === 'tool_render') {
           if (event.type === 'assistant_delta') final = undefined;
           yield event;

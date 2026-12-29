@@ -37,7 +37,8 @@ import { EditRollbackStack, FileModificationTracker, ReadOnlyPathGuard } from '.
 import { resolveWorkspacePath } from '../tools/pathSafety';
 import { edtPath } from '../tools/edtWorkspace';
 import { EdtDialogs } from '../tools/edtDialog';
-import { planTools } from '../tools/edtPlan';
+import { debugDenied } from '../tools/edtProjectTools';
+import { planTools, planPath, planInstruction } from '../tools/edtPlan';
 import { getEdtGitDecision } from '../tools/edtGit';
 import { allowedEdtTool, edtRegistry, edtResult, edtServerTool } from '../tools/edtTools';
 import type { NavigationHistoryTracker } from '../tools/ideTools';
@@ -77,6 +78,7 @@ export class ChatController {
   private activeConversationId: string | null = null;
   private activeConversationSource: ConversationSource | undefined = undefined;
   private titleMode: 'smart' | 'always' | 'manual' = 'smart';
+  private conversationCreated?: string;
   private planFields: Pick<SendMessageRequest, 'plan_file_path' | 'plan_file_exists'> = {};
   private get talks() {
     return this.client.native && (this.activeConversationSource ?? this.client.defaultSource) === 'chat_api';
@@ -91,6 +93,7 @@ export class ChatController {
   private turnRegistry?: ToolRegistry;
   private turnRoot?: string;
   private activeTools?: Promise<ToolContent[]>;
+  private readonly stopAfterReceipt = new WeakSet<ToolContent>();
   private toolApprovalMode: ToolApprovalMode = 'changes';
   private chatAutoApproved = false;
   private workMode: ChatWorkMode = 'build';
@@ -220,7 +223,8 @@ export class ChatController {
     } catch {
       // Keep in-memory state even if settings update fails
     }
-    if (mode === 'auto' && this.pendingApproval && this.workMode !== 'plan') {
+    if (mode === 'auto' && this.pendingApproval && this.workMode !== 'plan' &&
+        !(this.talks && ['Delete', 'DeletePlanFile', 'Execute'].includes(this.pendingApproval.name))) {
       this.resolveToolApproval(this.pendingApproval.requestId, true);
       return;
     }
@@ -474,6 +478,7 @@ export class ChatController {
     this.localConversation = false;
     this.activeConversationSource = undefined;
     this.titleMode = 'smart';
+    this.conversationCreated = undefined;
     this.planFields = {};
     this.activeTitle = null;
     this.lastMessageUuid = null;
@@ -613,6 +618,7 @@ export class ChatController {
       } else page?.agents.open();
       this.activeTitle = details.title ?? null;
       this.titleMode = details.details?.title_mode ?? 'smart';
+      this.conversationCreated = details.create_time;
       this.planFields = details.details?.plan_file_path ? {
         plan_file_path: details.details.plan_file_path, plan_file_exists: details.details.plan_file_exists,
       } : {};
@@ -1119,11 +1125,13 @@ export class ChatController {
         this.activeConversationSource = created.source;
         this.lastMessageUuid = null;
         if (this.talks) {
+          this.conversationCreated = created.create_time;
           this.client.talksView?.agents.created(created.uuid);
           this.conversations.unshift({ ...created, title: null, last_activity: created.create_time });
         }
       }
 
+      if (talks && this.workMode === 'plan') this.planFields.plan_file_path ??= planPath(this.conversationCreated);
       await this.runChatTurn(this.activeConversationId, {
         parent_uuid: this.lastMessageUuid,
         role: 'user',
@@ -1178,17 +1186,26 @@ export class ChatController {
     const root = this.turnRoot;
     const active = () => !signal.aborted && this.talks && this.activeConversationId === conversationUuid &&
       selectedWorkspace(vscode.workspace.workspaceFolders) === root && vscode.workspace.isTrusted !== false && getConfig().enableTools;
+    let approvedMode: ChatWorkMode | undefined;
     this.turnRegistry = this.talks && enabled && vscode.workspace.isTrusted !== false ? await edtRegistry(this.toolRegistry, {
       ...this.extras, root, identity: this.client.talksIdentity,
       dialog: this.extras && {
         state: this.edtDialogs.get(conversationUuid, root), mode: () => this.workMode,
+        planPath: () => this.planFields.plan_file_path, language: cfg.uiLanguage,
+        instruction: typeof initial.content === 'string' ? initial.content : undefined,
         permitExternal: () => active() && this.getEffectiveToolMode() !== 'readonly',
+        conversationTools: () => this.client.getConversationToolNames(conversationUuid, signal),
         permitNested: () => active() && this.getEffectiveToolMode() !== 'confirm',
       },
       readOnly: () => this.getEffectiveToolMode() === 'readonly',
       canWrite: () => this.talks && this.getEffectiveToolMode() !== 'readonly' && getConfig().enableTools &&
         selectedWorkspace(vscode.workspace.workspaceFolders) === this.turnRoot && vscode.workspace.isTrusted !== false,
-      changeMode: mode => this.setWorkMode(mode),
+      changeMode: mode => {
+        if (!active()) throw Error('Диалог или рабочая область изменились.');
+        if (mode === 'plan') this.planFields.plan_file_path ??= planPath(this.conversationCreated);
+        this.setWorkMode(mode);
+        approvedMode = mode;
+      },
     }, allowedTools) : undefined;
     signal.throwIfAborted();
     const definitions = !enabled || (this.talks && !this.turnRegistry) ? [] : this.turnRegistry?.getClientToolDefinitions() ??
@@ -1225,6 +1242,13 @@ export class ChatController {
         for (const result of fresh) completed.set(result.tool_call_id, result);
         const results = this.talks ? calls.map(call => completed.get(call.id)!) : fresh;
         request = { parent_uuid: this.lastMessageUuid, role: 'tool', content: results };
+        if (this.talks && approvedMode) {
+          // The modal showed this instruction before the user approved it.
+          request.user_content = { ...this.planFields, content: planInstruction(approvedMode, cfg.uiLanguage),
+            mode: approvedMode, modeSwitch: true };
+          approvedMode = undefined;
+        }
+        if (this.talks && results.some(r => this.stopAfterReceipt.has(r))) request.no_generate = true;
         continue;
       }
 
@@ -1415,6 +1439,21 @@ export class ChatController {
   ): Promise<ToolContent[]> {
     const workspaceRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     const results: ToolContent[] = [];
+    let declined = false;
+    let amended = false;
+    const reject = (call: ToolCall, comment?: string) => {
+      const name = call.function.name;
+      const reason = comment?.trim();
+      amended ||= !!reason;
+      declined = !amended;
+      const content = reason || (getConfig().uiLanguage === 'ru'
+        ? 'Пользователь отменил выполнение инструмента "' + name + '". Следует запросить у пользователя что делать дальше.'
+        : 'User cancelled execution of tool "' + name + '". You should ask the user what to do next.');
+      this.updateToolExecutionStatus(call.id, 'rejected', content);
+      const receipt: ToolContent = { tool_call_id: call.id, status: 'rejected', content };
+      if (declined) this.stopAfterReceipt.add(receipt);
+      results.push(receipt);
+    };
 
     for (const call of calls) {
       if (signal.aborted) {
@@ -1426,6 +1465,10 @@ export class ChatController {
         continue;
       }
 
+      if (declined) {
+        reject(call);
+        continue;
+      }
       // The draft lives only in this dialog. Planning never grants workspace writes.
       const draft = this.talks && this.workMode === 'plan' && planTools.has(call.function.name);
       const mode = draft ? this.toolApprovalMode : this.getEffectiveToolMode();
@@ -1485,6 +1528,8 @@ export class ChatController {
             status: 'accepted',
             content: null,
           });
+        } else if (this.talks) {
+          reject(call, decision.comment);
         } else {
           this.updateToolExecutionStatus(call.id, 'rejected', decision.comment ?? 'Отклонено');
           results.push({
@@ -1501,6 +1546,14 @@ export class ChatController {
         this.updateToolExecutionStatus(call.id, 'rejected', reason);
         results.push({ tool_call_id: call.id, status: 'rejected', content: reason });
         continue;
+      }
+      if (this.talks && call.function.name === '1c_debug' && !getConfig().debugAccess) {
+        const denial = debugDenied(call.function.arguments);
+        if (denial) {
+          this.updateToolExecutionStatus(call.id, 'error', denial);
+          results.push({ tool_call_id: call.id, name: call.function.name, status: 'error', content: denial });
+          continue;
+        }
       }
       const isReadOnly = registry.isCallReadOnly(call);
       const isSelfConfirming = registry.isSelfConfirming(call.function.name) &&
@@ -1530,11 +1583,18 @@ export class ChatController {
       const needsConfirmation =
         mode === 'confirm' || (mode === 'changes' && !isReadOnly) || git === 'ask';
 
-      if (needsConfirmation && !isSelfConfirming) {
+      // EDT confirms deletion and execution before validating arguments, even in Auto.
+      // In manual mode the existing file preview still owns the confirmation.
+      const confirmInAuto = this.talks && mode === 'auto' && ['Delete', 'DeletePlanFile', 'Execute'].includes(call.function.name);
+      if (confirmInAuto || (needsConfirmation && !isSelfConfirming)) {
         this.updateToolExecutionStatus(call.id, 'pending_approval');
         const decision = await this.requestUserApproval(call, false);
         const currentMode = draft && this.workMode === 'plan' ? this.toolApprovalMode : this.getEffectiveToolMode();
         const blocked = !getConfig().enableTools || (currentMode === 'readonly' && !isReadOnly);
+        if (this.talks && !decision.approved && !blocked && !signal.aborted) {
+          reject(call, decision.comment);
+          continue;
+        }
         if (!decision.approved || blocked || signal.aborted) {
           const reason = blocked ? 'Вызов запрещён текущим режимом.' : decision.comment?.trim();
           this.updateToolExecutionStatus(call.id, 'rejected', reason || 'Отклонено');
@@ -1564,8 +1624,14 @@ export class ChatController {
         (this.talks ? toolContent.plain_content ?? toolContent.content : toolContent.content) ?? undefined,
         meta,
       );
-      results.push(this.talks ? edtResult(call.function.name, toolContent, Math.floor(performance.now() - started),
-        call.function.arguments, getConfig().uiLanguage, meta) : toolContent);
+      const receipt = this.talks ? edtResult(call.function.name, toolContent, Math.floor(performance.now() - started),
+        call.function.arguments, getConfig().uiLanguage, meta) : toolContent;
+      if (this.talks && receipt.status === 'rejected' &&
+          ['AskUser', 'MetaDataEdit', 'FormEdit', 'PlanExit'].includes(call.function.name)) {
+        declined = true;
+        this.stopAfterReceipt.add(receipt);
+      }
+      results.push(receipt);
     }
 
     if (this.talks) results.forEach((result, index) => {

@@ -145,6 +145,16 @@ it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden t
   expect(host.approve).not.toHaveBeenCalled();
 });
 
+it('intersects the conversation tool list with local read permissions and falls back on lookup failure', async () => {
+  const conversationTools = vi.fn().mockResolvedValueOnce(['GetProjects', 'Write', 'mcp__unknown'])
+    .mockRejectedValueOnce(new Error('offline'));
+  registry = await edtRegistry(base, { root: host.root, dialog: { ...dialog, conversationTools } });
+  expect((await json('Code', { code: 'return [listTools(), (await tools.safe("Read",{})).kind]' })).result)
+    .toEqual([['GetProjects'], 'permission_required']);
+  expect((await json('Code', { code: 'return listTools().includes("Read")' })).result).toBe(true);
+  expect(conversationTools).toHaveBeenCalledTimes(2);
+});
+
 it('limits time, tool count and path access inside Code', async () => {
   expect((await run('Code', { code: 'while(true){}', timeout_ms: 100 })).status).toBe('error');
   const tooMany = await run('Code', { code: 'for (let i=0;i<21;i++) await callTool("GetProjects",{});' });
@@ -199,7 +209,9 @@ it('uses VS Code breakpoints and filters out stack frames outside the project', 
   expect(await json('1c_debug', { command: 'status', params: {} })).toMatchObject({ sessions: [] });
   await json('1c_debug', { command: 'addBreakpoint', params });
   host.points = host.add.mock.calls[0][0];
-  expect(await json('1c_debug', { command: 'listBreakpoints', params: {} })).toMatchObject([params]);
+  expect(await json('1c_debug', { command: 'listBreakpoints', params: {} })).toMatchObject({
+    success: true, action: 'listBreakpoints', breakpoints: [{ file: params.modulePath, lineNumber: params.lineNumber }], totalCount: 1,
+  });
   await json('1c_debug', { command: 'removeBreakpoint', params });
   expect(host.remove).toHaveBeenCalledWith(host.points);
   host.active = true;

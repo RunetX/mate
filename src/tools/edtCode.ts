@@ -46,16 +46,24 @@ const nested = new Set(['Read', 'Glob', 'SearchText', 'GetCallHierarchy', 'GetMa
   'GetProjects', 'GetVisualContext', 'NavigationHistory', 'GetCommands', 'GetCommandCategories',
   '1C_GetObject', '1C_Find', 'LocalChanges', 'LocalHistory', 'ZipList', 'ZipRead', 'GetProfilingHistory']);
 
-export function multiTool(registry: ToolRegistry, permitted: () => boolean): RegisteredTool['execute'] {
+export const missingCode = 'Code: \x60code\x60 parameter is required.';
+
+export function multiTool(registry: ToolRegistry, permitted: () => boolean,
+  conversationTools?: () => Promise<string[]>): RegisteredTool['execute'] {
   return async (args, ctx) => {
-    if (typeof args.code !== 'string' || !args.code.trim() || args.code.length > 65536 ||
+    const names = await conversationTools?.().catch((): string[] => []);
+    ctx.signal?.throwIfAborted();
+    if (typeof args.code !== 'string' || !args.code.trim()) throw Error(missingCode);
+    if (args.code.length > 65536 ||
         ![undefined, 'js', 'ts'].includes(args.language as string)) throw Error('Ожидается фрагмент JS или TS до 64 КБ.');
     const timeout = Number(args.timeout_ms ?? 60000);
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60000) throw Error('Неверный timeout_ms.');
     const end = Date.now() + timeout;
     const signal = AbortSignal.any([...(ctx.signal ? [ctx.signal] : []), AbortSignal.timeout(timeout)]);
     const code = args.language === 'ts' ? transform(args.code, { transforms: ['typescript'] }).code : args.code;
-    const specs = registry.getClientToolDefinitions().filter(t => nested.has(t.name) && registry.isReadOnly(t.name));
+    // A conversation can restrict the guest catalog but never grant new capabilities.
+    const specs = registry.getClientToolDefinitions().filter(t => nested.has(t.name) &&
+      registry.isReadOnly(t.name) && (!names?.length || names.includes(t.name)));
     const catalog = Object.fromEntries(specs.map(({ name, description, parameters }) => [name, { description, parameters }]));
     const engine = await newQuickJSWASMModuleFromVariant(variant);
     const vm = engine.newContext();
@@ -100,7 +108,7 @@ export function multiTool(registry: ToolRegistry, permitted: () => boolean): Reg
           if (!Number.isSafeInteger(req.id) || typeof req.name !== 'string' || !req.args ||
               typeof req.args !== 'object' || Array.isArray(req.args)) throw Error('Invalid Code tool arguments.');
           signal.throwIfAborted();
-          const approved = permitted() && nested.has(req.name) && registry.isReadOnly(req.name);
+          const approved = permitted() && Object.hasOwn(catalog, req.name) && registry.isReadOnly(req.name);
           const value = approved
             ? await registry.executeToolCall({ id: 'nested-' + calls, function: {
               name: req.name, arguments: JSON.stringify(req.args),

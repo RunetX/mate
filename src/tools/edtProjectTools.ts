@@ -16,8 +16,12 @@ function rootOf(ctx: ToolExecutionContext) {
 
 export async function importProjects(args: Args, ctx: ToolExecutionContext, permitted: () => boolean) {
   const root = rootOf(ctx);
-  const operation = args.operation ?? 'import';
-  if (!['scan', 'import', 'remove'].includes(String(operation)) || args.delete_contents || args.import_as) {
+  const operation = typeof args.operation === 'string' && args.operation.toLowerCase() === 'scan'
+    ? 'scan' : args.operation ?? 'import';
+  if (typeof operation !== 'string' || !['scan', 'import', 'remove'].includes(operation)) {
+    throw Error(`Unknown operation "${String(operation).toLowerCase()}". Use one of: scan, import, remove.`);
+  }
+  if (args.delete_contents || args.import_as) {
     throw Error('Допустимы scan, import и remove без удаления исходников и переименования.');
   }
   const base = await edtPath(root, args.path ?? root, true);
@@ -25,13 +29,19 @@ export async function importProjects(args: Args, ctx: ToolExecutionContext, perm
   const projects: {name: string; path: string; status: string; natures: string[]; kind: string}[] = [];
   const warnings: string[] = [];
   if (args.projects && !Array.isArray(args.projects)) throw Error('Нужен список проектов.');
-  const wanted = args.projects as unknown[] | undefined;
+  const wanted = operation === 'scan' ? undefined : args.projects as unknown[] | undefined;
   if (operation === 'remove' && !wanted?.length) throw Error('Укажите имена удаляемых проектов.');
   let visited = 0;
-  for await (const item of walk(base, ctx.signal)) {
+  // WorkspaceProjectImporter.scan stops at the first descriptor on each
+  // branch. Preserve Kent's pathless scan of all folders in the workspace.
+  const explicitScan = operation === 'scan' && args.path != null;
+  const classified = new Set<string>();
+  for await (const item of walk(base, ctx.signal, 0, explicitScan ? 6 : 64,
+    file => classified.has(path.dirname(file)))) {
     if (++visited > 50000 || projects.length > 100) throw Error('Слишком много файлов или проектов.');
     if (item.directory || path.basename(item.file) !== '.project') continue;
     const dir = path.dirname(item.file);
+    if (explicitScan) classified.add(dir);
     const xml = (await source(await edtPath(root, item.file))).text.replace(/<!--[\s\S]*?-->/g, '');
     const name = /<name>\s*([^<]+?)\s*<\/name>/.exec(xml)?.[1];
     if (!name || /[\x00-\x1f/\\]/.test(name) || wanted && !wanted.includes(name)) continue;
@@ -41,27 +51,31 @@ export async function importProjects(args: Args, ctx: ToolExecutionContext, perm
     const status = existing ? 'already_imported' : conflict ? 'conflict' : 'importable';
     projects.push({ name, path: dir, status, natures, kind: 'eclipse' });
   }
-  if (!projects.length) warnings.push('No matching Eclipse .project descriptor.');
-  if (operation !== 'scan') {
-    if (args.wait_build === true) throw Error('В VS Code нет ожидания сборки Eclipse.');
-    const changes = projects.filter(p => operation === 'import' ? p.status === 'importable'
-      : p.status === 'already_imported' && path.relative(root, p.path));
-    if (changes.length) {
-      if (!await confirmAction(operation === 'import' ? 'Добавить папки в рабочую область?' : 'Убрать папки из рабочей области?',
-        changes.map(p => p.path).join('\n'), ctx, permitted)) return declined;
-      if (!vscode.workspace.workspaceFolders?.every((f, i) => f.uri.toString() === folders[i]?.uri.toString()) ||
-          vscode.workspace.workspaceFolders.length !== folders.length) throw Error('Рабочая область изменилась.');
-      for (const project of changes) await edtPath(root, path.join(project.path, '.project'));
-      ctx.signal?.throwIfAborted();
-      if (!permitted()) return declined;
-      const accepted = operation === 'import'
-        ? vscode.workspace.updateWorkspaceFolders(folders.length, 0, ...changes.map(p => ({ uri: vscode.Uri.file(p.path), name: p.name })))
-        : removeFolders(folders, changes.map(p => p.path));
-      if (!accepted) throw Error('VS Code отклонил изменение рабочей области.');
-      for (const item of changes) item.status = operation === 'import' ? 'imported' : 'removed';
-    }
-    if (operation === 'import') warnings.push('Eclipse builders and repository sharing are unavailable in VS Code.');
+  if (operation === 'scan') {
+    if (!projects.length) warnings.push(`No project found under ${base}. Nothing can be imported: the repository has no .project file. Report this instead of claiming the workspace was loaded.`);
+    return { status: 'ok' as const, content: JSON.stringify({
+      operation, root: base, projects: projects.map(({ name, path, kind, natures }) => ({ name, path, kind, natures })), warnings,
+    }, null, 2) };
   }
+  if (!projects.length) warnings.push('No matching Eclipse .project descriptor.');
+  if (args.wait_build === true) throw Error('В VS Code нет ожидания сборки Eclipse.');
+  const changes = projects.filter(p => operation === 'import' ? p.status === 'importable'
+    : p.status === 'already_imported' && path.relative(root, p.path));
+  if (changes.length) {
+    if (!await confirmAction(operation === 'import' ? 'Добавить папки в рабочую область?' : 'Убрать папки из рабочей области?',
+      changes.map(p => p.path).join('\n'), ctx, permitted)) return declined;
+    if (!vscode.workspace.workspaceFolders?.every((f, i) => f.uri.toString() === folders[i]?.uri.toString()) ||
+        vscode.workspace.workspaceFolders.length !== folders.length) throw Error('Рабочая область изменилась.');
+    for (const project of changes) await edtPath(root, path.join(project.path, '.project'));
+    ctx.signal?.throwIfAborted();
+    if (!permitted()) return declined;
+    const accepted = operation === 'import'
+      ? vscode.workspace.updateWorkspaceFolders(folders.length, 0, ...changes.map(p => ({ uri: vscode.Uri.file(p.path), name: p.name })))
+      : removeFolders(folders, changes.map(p => p.path));
+    if (!accepted) throw Error('VS Code отклонил изменение рабочей области.');
+    for (const item of changes) item.status = operation === 'import' ? 'imported' : 'removed';
+  }
+  if (operation === 'import') warnings.push('Eclipse builders and repository sharing are unavailable in VS Code.');
   return ok({ operation, root: base, projects, imported_count: projects.filter(p => p.status === 'imported').length,
     removed_count: projects.filter(p => p.status === 'removed').length, build_settled: false, warnings });
 }
@@ -72,6 +86,30 @@ function removeFolders(folders: readonly vscode.WorkspaceFolder[], dirs: string[
   if (start < 1) throw Error('Основную папку рабочей области нельзя убрать.');
   const kept = folders.slice(start).filter(f => !remove(f)).map(f => ({ uri: f.uri, name: f.name }));
   return vscode.workspace.updateWorkspaceFolders(start, folders.length - start, ...kept);
+}
+
+// Workmate rejects blocked commands before the IDE is called. Keep the
+// original text on the wire. VS Code exposes the switch as mate1c.debugAccess.
+export function debugDenied(raw: string) {
+  let args: Args;
+  try { args = JSON.parse(raw); } catch { args = {}; }
+  const command = typeof args?.command === 'string' ? args.command.trim() : '';
+  if (['status', 'terminate', 'listApplications', 'listConfigurations', 'listRuntimes', 'createInfobase', 'updateInfobase']
+    .includes(command)) return;
+  if (['launch', 'launchByProjectNameAndAppId', 'launchByConfigName', 'launchByProjectAndObjectNames'].includes(command)) {
+    let params = args.params;
+    if (typeof params === 'string') {
+      try { params = JSON.parse(params); } catch { params = {}; }
+    }
+    if (String((params as Args)?.mode ?? '').trim().toLowerCase() !== 'debug') return;
+  }
+  return 'Tool "1c_debug"' + (command ? ' (command: "' + command + '")' : '') +
+    ' is blocked: debugging access is disabled in Settings → Advanced → Debugging (in the Russian UI: «Настройки → Расширенные → Отладка»). ' +
+    'When you tell the user where to enable it, quote that path and the menu labels exactly as written above — do not paraphrase or re-translate them. ' +
+    'While it is off, breakpoint management, call-stack and variable inspection, expression evaluation, stepping, waiting for a suspended thread, and launching with mode="debug" are unavailable. ' +
+    'The restriction exists because at a breakpoint variable values and the call stack can be read and arbitrary expressions in the 1C:Enterprise built-in language evaluated — i.e. infobase data becomes visible; breakpoint conditions are expressions in the built-in language too. ' +
+    'Allowed while it is off: status, terminate, application/configuration/runtime listing, infobase creation and update, launching without mode="debug". ' +
+    'Do not retry this call. Ask the user to enable "Debugging" in Settings → Advanced if debugging is really required.';
 }
 
 const debugReads = ['status', 'listBreakpoints', 'listConfigurations', 'getState'];
@@ -98,9 +136,12 @@ export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: 
       if (/\.(bsl|os)$/i.test(file) && await edtPath(root, file).catch(() => false)) points.push(bp);
     }
     const line = (bp: vscode.SourceBreakpoint) => bp.location.range.start.line + 1;
-    if (command === 'listBreakpoints') return ok(points.map(bp => ({
-      lineNumber: line(bp), modulePath: slash(path.relative(root, bp.location.uri.fsPath)), enabled: bp.enabled,
-    })));
+    if (command === 'listBreakpoints') return ok({
+      success: true, action: command, breakpoints: points.map(bp => ({
+        file: slash(path.relative(root, bp.location.uri.fsPath)), project: projectInfo(root)?.name,
+        lineNumber: line(bp), enabled: bp.enabled,
+      })), totalCount: points.length,
+    });
     if (typeof p.modulePath !== 'string' || !/\.(bsl|os)$/i.test(p.modulePath) ||
         p.onException || p.condition || p.hitCount) throw Error('Поддерживаются только обычные точки останова в модулях.');
     const target = await edtPath(root, p.modulePath);

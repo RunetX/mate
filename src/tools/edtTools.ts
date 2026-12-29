@@ -13,11 +13,15 @@ import { RegisteredTool, ToolExecutionContext, ToolRegistry } from './registry';
 import { describeProject, edtGlob, edtPath, edtSearch, navigationHistory, projectInfo, readEdtFile, visualContext } from './edtWorkspace';
 import { edtHistory } from './edtHistory';
 import { LocalHistoryStore } from './localHistoryTools';
-import { edtMetadata, readOnlyMetadata } from './edtMetadata';
+import { edtMetadata, edtMetadataLookup, readOnlyMetadata } from './edtMetadata';
 import { edtArchive, writeArchive } from './edtArchive';
 import { edtSvg, readOnlySvg } from './edtSvg';
 import { callHierarchy, commands, manualEdit } from './edtIde';
 import { edtGit } from './edtGit';
+import { planInstruction } from './edtPlan';
+import { edtMarkers } from './edtMarkers';
+import { edtSkills } from './edtSkills';
+import { edtMutation } from './edtMutations';
 import { dialogTools, type DialogContext } from './edtDialog';
 import catalog from './edtCatalog.json';
 
@@ -72,89 +76,43 @@ function requireText(value: unknown, key: string) {
   return value;
 }
 
-async function adapt(name: string, args: Args, ctx: ToolExecutionContext, tool: RegisteredTool) {
+async function adapt(name: string, args: Args, ctx: ToolExecutionContext, tool: RegisteredTool, dialog?: DialogContext) {
   const root = ctx.workspaceRoot;
   if (!root) throw new Error('Нет выбранного проекта.');
-  const relative = async (v: unknown, allowRoot = false) => path.relative(root, await edtPath(root, v, allowRoot));
-  const run = (mapped: Args) => tool.execute(mapped, ctx);
   switch (name) {
     case 'JGit':
       return edtGit(args, ctx, tool);
     case 'Delete':
-      return run({ path: await relative(args.path) });
-    case 'Edit': {
-      const file = await relative(args.path);
-      const before = requireText(args.old_content, 'old_content');
-      const after = requireText(args.new_content, 'new_content');
-      if (args.occurrence !== undefined) {
-        if (!Number.isSafeInteger(args.occurrence) || Number(args.occurrence) < 1 || args.replace_all || !before) {
-          throw new Error('Недопустимое значение occurrence.');
-        }
-        const text = await fs.readFile(path.join(root, file), 'utf8');
-        let offset = -before.length;
-        for (let i = 0; i < Number(args.occurrence); i++) {
-          offset = text.indexOf(before, offset + before.length);
-          if (offset === -1) throw new Error('Вхождение не найдено.');
-        }
-        return run({ path: file, old_text: text, new_text: text.slice(0, offset) + after + text.slice(offset + before.length) });
-      }
-      return run({ path: file, old_text: before, new_text: after, replace_all: args.replace_all === true });
-    }
-    case 'Write': {
-      const file = await relative(args.path);
-      let content = requireText(args.content, 'content');
-      if (args.charset_name && !/^utf-?8$/i.test(String(args.charset_name))) throw new Error('Поддерживается только UTF-8.');
-      if (args.line_endings) {
-        const delimiter = new Map([['CRLF', '\r\n'], ['LF', '\n'], ['CR', '\r']]).get(String(args.line_endings).toUpperCase());
-        if (!delimiter) throw new Error('Неизвестный формат конца строки.');
-        content = content.replace(/\r\n?|\n/g, delimiter);
-      }
-      const stat = await fs.stat(path.join(root, file)).catch(e => {
-        if (e.code !== 'ENOENT') throw e;
+    case 'Edit':
+    case 'Write':
+      return edtMutation(name, args, ctx, tool, dialog && {
+        refusal: dialog.state.refusal, instruction: dialog.instruction ?? '',
       });
-      if (stat?.size && args.overwrite !== true) throw new Error('File already exists and is not empty.');
-      return run({ path: file, content });
-    }
-    case 'DeleteMarkers':
-      if (!args.id || !args.path) throw new Error('Кент удаляет отдельные маркеры по path и id.');
-      return run({ path: await relative(args.path), marker_ids: [String(args.id)] });
-    case 'SetMarkers': {
-      if (!Array.isArray(args.markers) || !args.markers.length) throw new Error('Нет маркеров.');
-      const groups = new Map<string, Args[]>();
-      for (const item of args.markers) {
-        if (!item || (item.type && item.type !== 'ai_marker')) throw new Error('Поддерживается только ai_marker.');
-        const file = await relative(item.path);
-        const list = groups.get(file) ?? [];
-        list.push({ ...item, line: item.start_line ?? item.line_number ?? item.line });
-        groups.set(file, list);
-      }
-      const messages: string[] = [];
-      for (const [file, markers] of groups) {
-        ctx.signal?.throwIfAborted();
-        const result = await run({ path: file, markers });
-        if (result.status !== 'ok') return result;
-        messages.push(result.content);
-      }
-      return ok(messages.join('\n'));
-    }
     case '1C_EditMetadata':
       return edtMetadata(args, ctx, tool);
     case '1C_GetObject':
-      return run({ object_name: requireText(args.object_id, 'object_id') });
     case '1C_Find':
-      return run({ query: requireText(args.search_query, 'search_query').replace(/^\*|\*$/g, ''),
-        scope: Array.isArray(args.in) && args.in.length === 1 && args.in[0] === 'metadata' ? 'metadata' : 'all',
-        max_results: args.max_count });
+      return edtMetadataLookup(name, args, ctx);
     default: throw new Error('Нет адаптера для ' + name);
   }
 }
 
 async function askUser(args: Args, ctx: ToolExecutionContext) {
-  const answers: Record<string, string[]> = Object.create(null);
   if (!Array.isArray(args.questions) || !args.questions.length || args.questions.length > 5) throw new Error('Неверный список вопросов.');
-  for (const question of args.questions) {
+  const multiple = args.questions.length > 1;
+  const titles = args.questions.map(q => requireText(q.text, 'text'));
+  const keys = args.questions.map((q, i) => multiple && q.label || titles[i]);
+  const format = (answers?: string[]) => {
+    if (!multiple) return (answers ? 'User selected: ' : 'User rejected: ') + '\x60' + titles[0] + '\x60 - ' +
+      (answers?.[0] ?? '(no answer)');
+    const lines = keys.map((key, i) => ' - \x60' + key + '\x60: ' + (answers?.[i] ?? '(no answer)'));
+    return [answers ? 'User answered:' : 'User rejected:', ...lines].join('\n');
+  };
+  const reject = () => ({ status: 'rejected' as const, content: format() });
+  const answers: string[] = [];
+  for (const [i, question] of args.questions.entries()) {
     ctx.signal?.throwIfAborted();
-    const title = requireText(question.text, 'text');
+    const title = titles[i];
     const options: vscode.QuickPickItem[] = question.options.map((o: Args) => ({
       label: requireText(o.label, 'label'), description: typeof o.description === 'string' ? o.description : undefined,
     }));
@@ -163,28 +121,25 @@ async function askUser(args: Args, ctx: ToolExecutionContext) {
     const picked = question.multiSelect
       ? await vscode.window.showQuickPick(options, { title, canPickMany: true })
       : [await vscode.window.showQuickPick(options, { title })].filter((x): x is vscode.QuickPickItem => !!x);
-    if (!picked?.length) return { status: 'rejected' as const, content: 'Cancelled by user' };
+    ctx.signal?.throwIfAborted();
+    if (!picked?.length) return reject();
     const answer = [];
     for (const choice of picked) {
-      const text = choice === custom ? await vscode.window.showInputBox({ title }) : choice.label;
-      if (!text) return { status: 'rejected' as const, content: 'Cancelled by user' };
-      answer.push(text);
+      const text = choice === custom ? (await vscode.window.showInputBox({ title }))?.trim() : choice.label;
+      ctx.signal?.throwIfAborted();
+      if (!text) return reject();
+      answer.push(text + (choice.description ? ' (Description: ' + choice.description + ')' : ''));
     }
-    answers[requireText(question.id, 'id')] = answer;
+    answers.push(answer.join(', '));
   }
-  return ok(answers);
+  return ok(format(answers));
 }
 
-function skillResponse(skills: SkillDefinition[], name: string, args: Args) {
-  if (name === 'Skills' && args.action === 'list') {
-    return ok(skills.map(s => ({ id: s.id, name: s.name, description: s.description, level: s.source === 'builtin' ? 'bundle' : 'workspace' })));
-  }
-  if (name === 'Skills' && (args.action !== 'read' || args.tool_id)) throw new Error('Доступно перечисление и чтение навыков.');
-  const id = name === 'Skill' ? args.name : args.skill_id;
+function skillResponse(skills: SkillDefinition[], args: Args) {
+  const id = args.name;
   const skill = skills.find(s => s.id === id) ?? skills.find(s => s.id === String(id) + '-workspace');
-  if (!skill) throw new Error('Неизвестный навык.');
-  return ok(name === 'Skill' ? (skill.dirPath ? '[Skill path: ' + skill.dirPath + ']\n\n' : '') + skill.body
-    : { id, content: skill.body, path: skill.filePath, level: skill.source === 'builtin' ? 'bundle' : 'workspace' });
+  if (!skill) throw new Error('Skill "' + id + '" not found.');
+  return ok((skill.dirPath ? '[Skill path: ' + skill.dirPath + ']\n\n' : '') + skill.body);
 }
 
 function guardedExecution(host: Host, execute: RegisteredTool['execute']): RegisteredTool['execute'] {
@@ -220,6 +175,7 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
   for (const spec of catalog) {
     const name = spec.name;
     if (!allowedEdtTool(name, allowed)) continue;
+    if (name === '1C_Find' && (!base.has('read_file') || !allowedEdtTool('Read', allowed))) continue;
     const tool = base.get(aliases[name]);
     const definition: ClientTool = { ...spec, description: spec.description.replace('<temp>', os.tmpdir())
       .replace('<os>', () => os.version() + ' ' + os.release() + ' (' + (os.arch() === 'x64' ? 'amd64' : os.arch()) + ')') };
@@ -241,34 +197,23 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
         (s.name === s.id ? '' : ' — ' + s.name) + (s.source === 'workspace' ? ' [workspace]' : ' [common]') +
         ': ' + (s.description || '(no description)')).join('\n');
       execute = async (args, ctx) => {
+        if (ctx.workspaceRoot !== host.root || vscode.workspace.isTrusted === false) throw Error('Недоступная рабочая область.');
         checkProject(args, projectInfo(ctx.workspaceRoot, host.identity)?.name);
-        return skillResponse(skills, name, args);
-      };
-    } else if (name === 'GetMarkers') {
-      const manager = host.aiMarkers;
-      if (!manager || !tool) continue;
-      execute = async (args, ctx) => {
-        const root = ctx.workspaceRoot;
-        if (typeof args.project_name !== 'string' || !args.project_name.trim()) throw Error('Project name is required.');
-        if (!root) return ok({ total_markers: 0, markers_incomplete: true, markers: [] });
-        checkProject(args, projectInfo(root, host.identity)?.name);
-        const file = args.path ? await edtPath(root, args.path) : undefined;
-        const markers = [];
-        for (const m of manager.getMarkers(file)) {
-          ctx.signal?.throwIfAborted();
-          if (args.marker_type && args.marker_type !== 'ai_marker') continue;
-          if (!await edtPath(root, m.fullPath).catch(() => undefined)) continue;
-          markers.push({ id: m.id, path: m.fullPath, type: 'ai_marker', start_line: m.line,
-            message: m.message, severity: m.severity });
+        if (name === 'Skill') return skillResponse(skills, args);
+        try {
+          return await edtSkills(skills, args, ctx.workspaceRoot);
+        } catch (error) {
+          return { status: 'error', content: 'Error: "' + (error instanceof Error ? error.message : String(error)) + '"' };
         }
-        const start = Math.max(0, Number(args.first_index) || 0);
-        const count = Math.max(1, Math.min(3000, Number(args.max_count) || 100));
-        // Only ai_marker is backed by a complete local store. Other EDT
-        // categories may require Eclipse validation. Unknown filters match nothing.
-        const incomplete = !args.marker_type || ['marker', 'task', 'problem', 'text', 'bookmark', '1c', 'unknown']
-          .includes(String(args.marker_type));
-        return ok({ total_markers: markers.length, markers_incomplete: incomplete,
-          markers: markers.slice(start, start + count) });
+      };
+    } else if (['GetMarkers', 'SetMarkers', 'DeleteMarkers'].includes(name)) {
+      const manager = host.aiMarkers;
+      if (!manager || !tool || (name === 'SetMarkers' && (!base.has('read_file') || !allowedEdtTool('Read', allowed)))) continue;
+      execute = async (args, ctx) => {
+        if (ctx.workspaceRoot !== host.root || vscode.workspace.isTrusted === false) throw Error('Недоступная рабочая область.');
+        const project = projectInfo(ctx.workspaceRoot, host.identity)?.name;
+        if (ctx.workspaceRoot) checkProject(args, project);
+        return edtMarkers(name, args, ctx, manager, project ?? '');
       };
     } else if (name === 'GetCommandCategories' || name === 'GetCommands') {
       if (!vscode.commands?.getCommands) continue;
@@ -304,12 +249,17 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
         const plan = name === 'EnterPlanMode';
         const label = plan ? 'Перейти к планированию' : 'Перейти к исполнению';
         const draft = !plan && host.dialog?.state.plan.text;
-        const detail = [String(args.reason ?? args.review_reason ?? ''), draft].filter(Boolean).join('\n\n');
+        const instruction = planInstruction(plan ? 'plan' : 'build', host.dialog?.language ?? 'ru');
+        const detail = [String(args.reason ?? args.review_reason ?? ''), draft, instruction].filter(Boolean).join('\n\n');
         const decision = await vscode.window.showWarningMessage(label + '?', { modal: true, detail }, label);
         ctx.signal?.throwIfAborted();
-        if (decision !== label) return { status: 'rejected', content: 'User declined to switch mode.' };
+        if (decision !== label) return { status: 'rejected', content: plan
+          ? 'The user declined to enter plan mode. Continue with the task as is.'
+          : 'User declined to switch to BuildMode. Please continue refining the plan and call PlanExit again when ready.' };
         host.changeMode?.(plan ? 'plan' : 'build');
-        return ok(plan ? 'Switched to PlanMode.' : 'Plan has been approved. Switching to BuildMode.');
+        return ok(plan
+          ? 'Entered plan mode. Explore the codebase and design an implementation approach; do not modify files until the user approves the plan via PlanExit.'
+          : 'Plan has been approved. Switching to BuildMode.');
       };
     } else {
       if (!tool) continue;
@@ -326,7 +276,7 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
           const out = await readEdtFile(ctx.workspaceRoot, args, host.fileTracker);
           return { ...ok(out.json), plain_content: out.text };
         }
-        return adapt(name, args, ctx, tool);
+        return adapt(name, args, ctx, tool, host.dialog);
       };
     }
     const interactive = ['AskUser', 'MetaDataEdit', 'FormEdit', 'EnterPlanMode', 'PlanExit'].includes(name);

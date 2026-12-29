@@ -5,6 +5,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const live = require('../../test/fixtures/edt-chat/reference/live-summary.json');
 const batches = require('../../test/fixtures/edt-chat/reference/handlers.json');
+const webScenarios = require('../../test/fixtures/edt-chat/reference/web-tools.json');
 const catalog = require('../../test/fixtures/edt-chat/reference/catalog.json');
 const base = path.resolve('builds/edt111/harness');
 fs.mkdirSync(base, { recursive: true });
@@ -28,7 +29,24 @@ const groups = Object.fromEntries(batches.map(({ group }) => [group, read('handl
 const streams = { empty: read('sse-empty'), project: read('sse-project'), mixed: read('sse-mixed'), integrated: read('sse-integrated') };
 const probes = Object.values(groups).flatMap(group => group?.handlers ?? []);
 const byName = Map.groupBy(probes, row => row.name);
-const unchecked = catalog.map(t => t.name).filter(n => !byName.has(n));
+const web = Object.fromEntries(webScenarios.map(({ key }) => [key, read('web-' + key)]));
+const webNames = new Set(Object.values(web).flatMap(s => s?.names ?? []));
+const covered = new Set([...byName.keys(), ...webNames]);
+const unchecked = catalog.map(t => t.name).filter(n => !covered.has(n));
+const success = new Set(probes.filter(r => r.status === 'ok').map(r => r.name));
+for (const scenario of webScenarios) {
+  if (!web[scenario.key]) continue;
+  for (const r of scenario.requests) {
+    if (r.body?.role !== 'tool') continue;
+    for (const t of r.body.content) {
+      if (!['ok', 'accepted'].includes(t.status)) continue;
+      const call = scenario.sse.flatMap(chunk => chunk.flatMap(event => event.content?.tool_calls ?? []))
+        .find(c => c.id === t.tool_call_id);
+      if (call) success.add(call.function.name);
+    }
+  }
+}
+const onlyErrors = [...covered].filter(name => !success.has(name));
 const lines = [];
 const add = (...text) => lines.push(...text, '');
 const table = (heads, rows) => add(...[heads, heads.map(() => '---'), ...rows].map(row =>
@@ -67,6 +85,10 @@ if (sessionChanges) {
 }
 
 add('## Выполнение инструментов', '',
+  'Парные пробы затронули ' + covered.size + ' из ' + catalog.length + ' имён. Успешный результат или подтверждение есть для ' +
+    success.size + '. Только отказы и ошибки проверены для ' + onlyErrors.join(', ') + '. Каждый замер относится к указанным входным данным.',
+  ...(unchecked.length ? ['', 'Без измерений остались ' + unchecked.join(', ') + '.'] : []));
+add('### Обработчики Java', '',
   'Прямых сравнений с Java — ' + probes.length + '. Охвачено имён из каталога — ' + byName.size + ' из ' + catalog.length +
   '. В столбце ошибок указано число входов с ожидаемым статусом error. Остальные столбцы после него показывают расхождения.');
 const toolStats = [];
@@ -77,10 +99,24 @@ for (const [name, rows] of byName) {
     diffs.length - fields.reduce((a, b) => a + b, 0)]);
 }
 table(['Инструмент', 'Проверки', 'Ошибки EDT', 'JSON или текст', 'plain_content', 'Markdown', 'Статус', 'Прочие поля'], toolStats);
-table(['Группа', 'Результаты в POST', 'Различия вызовов и подтверждений', 'Различия HTTP'],
-  batches.map(b => [b.group, groups[b.group]?.posted, groups[b.group]?.decisions.length, groups[b.group]?.http.length]));
-add('Для каждой группы сравнивается один POST с результатами. Для неизвестной команды JGit отдельно сравниваются ошибка Java и отказ веб-клиента до исполнения. Пустая команда подтверждается только на стенде.',
-  '', 'Без прямого сравнения обработчика с Java в этой серии остаются ' + unchecked.join(', ') + '. Часть этих инструментов реализована в самом веб-клиенте.');
+table(['Группа', 'POST', 'Результаты', 'Проверки файлов', 'Различия файлов', 'Различия вызовов и подтверждений', 'Различия HTTP'],
+  Object.entries(groups).map(([key, g]) => [key, g?.posts, g?.posted, g?.diskChecks, g?.disk.length, g?.decisions.length, g?.http.length]));
+if (Object.values(groups).every(Boolean)) {
+  const total = key => Object.values(groups).reduce((n, g) => n + g[key], 0);
+  add('В ' + batches.length + ' группах проверено ' + total('posts') + ' POST с результатами и ' +
+    total('diskChecks') + ' состояний файлов. Ожидаемых ошибок Java — ' + probes.filter(p => p.status === 'error').length + '.');
+}
+add('В shell второй пакет использует идентификатор из первого POST. В git неизвестная команда отклоняется веб-клиентом до выполнения. Её ошибка Java сверяется отдельно. В external проверяется валидация без запуска команд и без сети.',
+  '', 'В столбце подтверждений сверяются решения чата. Дополнительные локальные ограничения и диалоги безопасности Кента остаются в силе, в том числе перед вычислением JShell. Они не входят в счётчик подтверждений чата.');
+add('### Решения веб-клиента', '',
+  'Оригинальные сборки и Кент получают одинаковые синтетические события и действия пользователя. В plan-file четыре вызова обёрток передаются в оригинальные Write, Read, Edit и Delete. Эти четыре результата проверяются в составе HTTP и не входят в таблицу Java. Сравниваются запуск инструментов, подтверждения, последнее сообщение и состояние клиента, а также все HTTP-запросы от создания диалога. Отладка проверена в двух состояниях. Здесь показан запрет, в группе ide выше доступ включён.');
+table(['Сценарий', 'Инструменты', 'Вызовы в SSE', 'HTTP', 'Различия решений', 'Различия HTTP'],
+  Object.entries(web).map(([key, s]) => [key, s && [...new Set(s.names)].join(', '), s?.names.length, s?.requests, s?.decisions.length, s?.http.length]));
+if (Object.values(web).every(Boolean)) {
+  const results = Object.values(web);
+  add('Всего сценариев веб-клиента — ' + results.length + ', вызовов в SSE — ' + results.flatMap(r => r.names).length +
+    ', запросов — ' + results.reduce((n, r) => n + r.requests, 0) + '.');
+}
 add('## Повтор записанных SSE', '',
   'В empty и project воспроизводятся живые записи. В mixed одна синтетическая группа объединяет серверный GrepResources и локальный GetProjects. В этих трёх случаях ответы локальных инструментов заданы записью. В integrated повторяется поток project с результатами Java на стороне JS и реальными обработчиками в Кенте. Эту строку не следует суммировать с project. Сравнение начинается после запуска клиента и продолжается до завершения последнего хода.');
 table(['Вход', 'События', 'Потоки', 'Ходы', 'Вызовы', 'Из них локально', 'HTTP', 'Различия решений', 'Различия HTTP'],
@@ -88,8 +124,11 @@ table(['Вход', 'События', 'Потоки', 'Ходы', 'Вызовы',
 
 
 const replayDiff = Object.values(streams).flatMap(t => t ? [...t.decisions, ...t.http] : []);
+const webDiff = Object.values(web).flatMap(t => t ? [...t.decisions, ...t.http] : []);
+const diskDiff = Object.values(groups).flatMap(t => t?.disk ?? []);
 const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t.http, ...t.handlers.flatMap(r => r.diff)] : []);
-const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0), handlers: handlerDiff.length, sse: replayDiff.length };
+const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0), handlers: handlerDiff.length,
+  disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length };
 add('## Живые диалоги NPL-754 от ' + live.date, '',
   'Это наблюдения до последних исправлений запуска чата и обработчиков. При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
 const sessions = [['Кент без папки', live.kent.empty], ['Кент Demo', live.kent.project],
@@ -117,7 +156,7 @@ table(['Завершённые пары', 'Ходы с разными вызов
   Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
 add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
   sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
-const summary = { measured, missing, counts, http, sessionChanges, groups, streams, unchecked, observations, live };
+const summary = { measured, missing, counts, http, sessionChanges, groups, streams, web, unchecked, onlyErrors, observations, live };
 const output = lines.join('\n');
 for (const folder of [dir, base]) {
   fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');

@@ -1,5 +1,9 @@
 import * as path from 'node:path';
 import type { ToolExecutionMeta } from './registry';
+import { planTools, missingPlanPath } from './edtPlan';
+import { missingCode } from './edtCode';
+import { edtSvgResult } from './edtSvg';
+import { edtMutationResult } from './edtMutations';
 import { edtGitResult } from './edtGit';
 import type { ToolContent, UiLanguage } from '../api/types';
 
@@ -125,6 +129,22 @@ function hierarchySummary(entries: HierarchyEntry[], root: string, ru: boolean) 
 
 export function edtResult(name: string, result: ToolContent, durationMs: number, raw = '{}', language: UiLanguage = 'ru',
   meta?: ToolExecutionMeta): ToolContent {
+  if (planTools.has(name)) {
+    if (result.status === 'error' && result.content === missingPlanPath(language)) return { ...result, name };
+    if (meta?.planFile && result.status === 'ok') {
+      // Match the base operation rendered by the IDE before JS returns its receipt.
+      name = name.slice(0, -'PlanFile'.length);
+      raw = JSON.stringify({ ...JSON.parse(raw.trim() || '{}'), path: meta.planFile });
+    }
+  }
+  if (name === 'Code' && result.status === 'error' && result.content === missingCode) {
+    return { ...result, name, details: {
+      code_mode: true, language: 'js', duration_ms: 0, tool_calls: [], console: [],
+      stats: { tool_calls: 0, return_chars: 0, interrupt_overshoot_ms: 0 },
+      limits: { timeoutMs: 60000, maxToolCalls: 20, maxOutputChars: 8000 },
+      truncated: false, error: { kind: 'syntax', message: missingCode },
+    } };
+  }
   if (name === 'NoCall' && result.status === 'ok') {
     return { tool_call_id: result.tool_call_id, name, status: 'accepted', content: null, details: { auto_call: true } };
   }
@@ -133,15 +153,29 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
   }
   const ru = language === 'ru';
   if (name === 'JGit') return edtGitResult(result, raw, durationMs, ru);
-  const details: Record<string, unknown> = { auto_call: !['Write', 'Edit', 'Delete', 'Svg'].includes(name), duration_ms: durationMs };
-  if (['GetProjects', 'GetVisualContext', 'Skills', 'DeleteMarkers', 'GetCommands', 'ZipCreate'].includes(name)) details.hide_after = true;
+  if (['Write', 'Edit', 'Delete'].includes(name)) return edtMutationResult(name, result, raw, durationMs, ru, meta);
+  if (name === 'Svg') return edtSvgResult(result, raw, durationMs, ru, meta);
+  const details: Record<string, unknown> = { auto_call: true, duration_ms: durationMs };
+  if (['GetProjects', 'GetVisualContext', 'DeleteMarkers', 'GetCommands'].includes(name)) details.hide_after = true;
   if (name === 'GetCallHierarchy') details.hide_after = false;
   let content = result.content;
   let plain = result.plain_content;
+  if (name === 'Skills') {
+    details.response_markdown = '🚀 Skills';
+    if (result.status === 'error') {
+      delete details.auto_call;
+      details.response_markdown += '\r\n\r\n\r\n\r\n<span style="color: red; font-weight: normal; opacity: 0.3">❌</span>' +
+        '<span style="font-weight: normal; opacity: 0.3"> ' + (ru ? 'Ошибка' : 'Error') + '</span>';
+    } else details.hide_after = true;
+  }
   if (result.status === 'error' && ['Read', 'Glob', 'NavigationHistory', 'SearchText', 'ZipList', 'ZipRead',
-    'GetMarkers', 'GetProfilingHistory', 'LocalHistory', 'LocalChanges', 'GetCallHierarchy',
-    'JShellManual', 'JShellSession'].includes(name)) {
-    if ((['ZipList', 'ZipRead'].includes(name) && /^(?:The (?:file|archive|entry) |Cannot read )/.test(content ?? '')) ||
+    'SetMarkers', 'DeleteMarkers', 'GetMarkers', 'ImportProjects', 'ZipCreate', 'ZipExtract', 'GetProfilingHistory', 'LocalHistory', 'LocalChanges', 'GetCallHierarchy',
+    'JShellManual', 'JShellSession', 'JShell', 'Fetch', 'Execute', '1C_Find', '1C_GetObject', '1C_EditMetadata'].includes(name)) {
+    if ((name === 'Fetch' && content?.startsWith('Web search is not available in this environment.')) ||
+        (name === '1C_GetObject' && /^(?:Project name is required\.|Object not found: )/.test(content ?? '')) ||
+        (name === '1C_Find' && /^(?:At least one project must|Invalid values for parameter )/.test(content ?? '')) ||
+        (['ZipCreate', 'ZipExtract'].includes(name) && !/^\x60(?:path|paths|destination)\x60 is required/.test(content ?? '')) ||
+        (['ZipList', 'ZipRead'].includes(name) && /^(?:The (?:file|archive|entry) |Cannot read )/.test(content ?? '')) ||
         (name === 'Read' && content?.startsWith('The file "')) || (name === 'Glob' &&
         (content?.startsWith('Unknown sort "') || content === 'The "path" parameter is required and must be a valid directory path.'))) {
       details.response_markdown = content;
@@ -183,6 +217,22 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       const root = JSON.parse(raw.trim() || '{}').method_signature ?? 'method';
       details.request_markdown = (ru ? 'Иерархия вызовов для ' : 'Call hierarchy for ') + escape(root);
       details.response_markdown = hierarchySummary(JSON.parse(content).entries, root, ru);
+    } else if (name === '1C_Find') {
+      const json = content.replace(/^(?:\x60project_names\x60 was not given;[^\n]*\n)?(?:Showing \d+ of [^\n]*\n)?/, '');
+      if (json.startsWith('[')) {
+        const n = JSON.parse(json).length;
+        details.hide_after = !n;
+        details.response_markdown = (ru ? 'Найдено объектов 1С: ' : 'Found 1C objects: ') + count(n);
+      }
+    } else if (name === '1C_EditMetadata') {
+      details.response_markdown = '1C metadata operation completed';
+    } else if (name === '1c_debug') {
+      const command = JSON.parse(raw).command;
+      details.response_markdown = ru ? 'Команда отладки ' + command + ' выполнена' : 'Debug command ' + command + ' executed';
+    } else if (name === 'JShell') {
+      const args = JSON.parse(raw);
+      details.auto_call = false;
+      details.response_markdown = args.response_description + '\n\n**Details**\n\n\x60\x60\x60java\n' + args.code + '\n\x60\x60\x60';
     } else if (name === 'JShellManual' || name === 'JShellSession') {
       details.auto_call = false;
       details.response_markdown = name === 'JShellManual' ? (ru ? 'API выбран' : 'API selected')
@@ -208,14 +258,31 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
         details.response_markdown = link(header[1], start - 1, 0, end, header[3] ? Math.max(0, last.length - 8) : 0) +
           (ru ? ' прочитано ' : ' read ') + count((end - start + 1) + '/' + header[4]);
       }
+    } else if (name === 'ImportProjects') {
+      const data = JSON.parse(content);
+      if (data.operation === 'scan') details.response_markdown = (ru ? 'Найдено проектов: ' : 'Projects found: ') +
+        data.projects.length + (ru ? ' в ' : ' in ') + '\x60' + escape(data.root) + '\x60';
+    } else if (name === 'SetMarkers') {
+      details.response_markdown = ru ? 'Маркеры успешно созданы' : 'Markers created successfully';
+    } else if (name === 'DeleteMarkers') {
+      details.response_markdown = ru ? 'Маркеры успешно удалены' : 'Markers deleted successfully';
     } else if (name === 'GetMarkers') {
       const { markers, total_markers } = JSON.parse(content);
       details.hide_after = !markers.length;
       details.response_markdown = (ru ? 'Загружено маркеров ' : 'Markers loaded ') + count(markers.length + '/' + total_markers);
     } else if (name === 'LocalHistory') details.response_markdown = historySummary(content, raw, ru);
     else if (name === 'LocalChanges') details.response_markdown = changesSummary(content, ru);
-    else if (name === 'ZipExtract') details.hide_after = !JSON.parse(content).files.length;
-    else if (name === 'ZipList') {
+    else if (name === 'ZipCreate') {
+      const data = JSON.parse(content);
+      details.hide_after = true;
+      details.response_markdown = (ru ? 'Архив создан, элементов: ' + data.entries + ': ' :
+        'Archive created with ' + data.entries + ' entries: ') + escape(data.path);
+    } else if (name === 'ZipExtract') {
+      const data = JSON.parse(content);
+      const n = data.files.length;
+      details.hide_after = !n;
+      details.response_markdown = (ru ? 'Распаковано ' + n + ' файлов в ' : 'Extracted ' + n + ' files to ') + escape(data.destination);
+    } else if (name === 'ZipList') {
       const n = JSON.parse(content).entries.length;
       details.hide_after = !n;
       details.response_markdown = (ru ? 'Элементов архива получено ' : 'Archive entries listed ') + n;

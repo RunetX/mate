@@ -25,7 +25,9 @@ if (!(Test-Path -LiteralPath "$Bundles/index.43aaebaf.js") -or !(Test-Path -Lite
 # Prefer the installed 1.1.1 bundles to the stock plugin bundled with EDT.
 $runtime = Get-ChildItem "$Plugins/org.eclipse.compare*.jar", "$Plugins/com.google.guava*.jar",
     "$Plugins/org.eclipse.core*.jar", "$Plugins/org.eclipse.equinox*.jar", "$Plugins/org.eclipse.osgi_*.jar"
-$cp = ($ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
+# TextSearcher needs the current Guava Predicate before older copies in the distribution.
+$guava = Get-Item -LiteralPath "$Plugins/com.google.guava_33.5.0.jre.jar"
+$cp = (@($guava.FullName) + $ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
 & $Java -cp $cp "$PSScriptRoot/EdtBridge.java" "$work/bridge.json"
 if ($LASTEXITCODE -ne 0) { throw 'EDT Java probe failed.' }
 if ($Replay -or $WriteReplay) {

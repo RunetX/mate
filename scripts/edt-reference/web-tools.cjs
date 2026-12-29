@@ -1,0 +1,112 @@
+// Replay native chat UI callbacks on the original web client with a synthetic IDE.
+const assert = require('node:assert/strict');
+const { capture } = require('./record.cjs');
+const first = { id: 'scope', text: 'Где искать?', options: [
+  { label: 'Модуль', description: 'Проверить BSL' }, { label: 'Везде' },
+] };
+const second = { id: 'files', label: 'Файлы', text: 'Какие файлы?', multiSelect: true,
+  options: [{ label: 'BSL' }, { label: 'XML', description: 'Метаданные' }] };
+const one = { questions: [first] }, many = { questions: [first, second] };
+const plan = { reason: 'Проверить изменения', plan_need: 'clear' };
+const exit = { plan_severity: 'normal', review_reason: 'Проверить план' };
+const edit = { description: 'Добавить поле' };
+const cases = [
+  ['question', [['AskUser', one, { questionText: first.text, answer: 'Модуль', details: [first.options[0]] }]]],
+  ['custom', [['AskUser', one, { questionText: first.text, answer: 'Только в формах' }]]],
+  ['multiple', [['AskUser', many, { answers: { [first.text]: 'Везде', [second.label]: ['BSL', 'XML'] },
+    details: [{ ...first.options[1], questionKey: first.text },
+      ...second.options.map(o => ({ ...o, questionKey: second.label }))] }]]],
+  ['manual', [['MetaDataEdit', edit, { answer: 'done' }], ['FormEdit', edit, { answer: 'done' }]]],
+  ['decline', [['AskUser', one, { declined: true, questionText: first.text }]]],
+  ['decline-many', [['AskUser', many, { declined: true, questionKeys: [first.text, second.label] }]]],
+  ['decline-manual', [['FormEdit', edit, { declined: true }]]],
+  ['plan', [['EnterPlanMode', plan, { approved: true }], ['PlanExit', exit, { approved: true }]]],
+  ['decline-enter', [['EnterPlanMode', plan, { approved: false }]]],
+  ['decline-exit', [['EnterPlanMode', plan, { approved: true }], ['PlanExit', exit, { approved: false }]]],
+  ['no-path', [['ReadPlanFile', {}], ['WritePlanFile', { content: 'План' }],
+    ['EditPlanFile', { old_content: 'План', new_content: 'Итог' }], ['DeletePlanFile', {}]]],
+  ['skill', [['Skill', { name: 'review' }], ['NoCall', {}]]],
+  ['decline-delete', [['Delete', { path: 'src/CommonModules/Trace/Module.bsl' }, { reject: true }]]],
+  ['decline-execute', [['Execute', {}, { reject: true }]]],
+  ['amend-delete', [['Delete', { path: 'src/CommonModules/Trace/Module.bsl' }, { reject: true, comment: 'Сохранить модуль' }]]],
+  ['debug-disabled', [['1c_debug', { command: 'listBreakpoints', params: {} }]]],
+  ['validate', [['ValidateQuery', {}], ['ValidateQuery', { query: '   ' }]]],
+  ['code', [['Code', {}], ['Code', { language: 'ts', code: ' ' }]]],
+  ['unknown-skill', [['Skill', { name: 'missing' }]]],
+];
+
+async function scenario(key, inputs, receipts = []) {
+  const calls = inputs.map(([name, args], i) => ({
+    id: key + '-' + i, function: { name, arguments: JSON.stringify(args) },
+  }));
+  const sse = calls.map((call, i) => [
+    ...i ? [] : [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true }],
+    { role: 'assistant', uuid: 'a' + (i + 1), parent_uuid: i ? 'a' + i : 'user1',
+      finished: true, content: { content: null, tool_calls: [call] } },
+  ]);
+  sse.push([{ role: 'assistant', uuid: 'end', parent_uuid: 'a' + calls.length,
+    finished: true, content: { content: 'Готово.' } }]);
+  const choices = [];
+  async function drive(page, until, step, confirmations) {
+    for (const [i, [name, , action]] of inputs.entries()) {
+      if (!action) continue;
+      const tc = page.tc;
+      const id = calls[i].id;
+      await until(() => step() > i + 1 || tc.currentPendingEval || tc.pendingPlanEnter || tc.pendingPlanExit ||
+        tc.interactive.pendingToolIds?.has(id), key + ' UI');
+      assert.equal(step(), i + 1, 'Unexpected automatic decision ' + id);
+      if (action.confirm) {
+        assert.equal(tc.currentPendingEval.toolCallId, id);
+        assert.equal(tc.currentConfirmOptions[0].kind, 'allow-this');
+        confirmations.push(id);
+        await tc.selectOptionByIndex(0);
+        continue;
+      }
+      choices.push({ id, action });
+      if (action.reject) {
+        assert.equal(tc.currentPendingEval.toolCallId, id);
+        await tc.rejectCurrentTool(action.comment);
+      } else if (name === 'EnterPlanMode') tc.resolvePlanEnter(action);
+      else if (name === 'PlanExit') tc.resolvePlanExit({ ...action, planFilePath: tc.pendingPlanExit.planFilePath });
+      else await tc.handleInteractiveAnswer(tc.interactive.pendingMessage, id, name, action);
+    }
+  }
+  const { trace } = await capture(true, { replay: { turns: [sse.length], sse: structuredClone(sse), results: receipts, drive, confirm: calls.map(c => c.id) } });
+  const posts = trace.requests.filter(r => r.body?.role === 'tool');
+  assert.equal(posts.length, calls.length);
+  assert.deepEqual(trace.sse, sse);
+  // UI results are produced in JS. For IDE calls, count actual bridge dispatches.
+  const ide = new Set(['1c_debug', 'Execute', 'Delete']);
+  const executed = posts.flatMap(post => post.body.content.filter(r => !ide.has(r.name) ||
+    trace.calls.some(c => c.id === r.tool_call_id)).map(r => r.tool_call_id));
+  return { key, sse, choices, executed, ...(receipts.length && { bridge: trace.calls }), requests: trace.requests, confirmations: trace.confirmations, outcome: trace.outcomes[0] };
+}
+
+async function planFiles(samples) {
+  // Give the Java probe's private directory the same virtual home as the JS host.
+  const dir = 'C:/Home/.workmate/plans/';
+  const rows = JSON.parse(JSON.stringify(samples), (_, v) => typeof v === 'string'
+    ? v.replaceAll('C:\\Demo\\', dir).replaceAll('C%3A/Demo/', dir.replace(':', '%3A')) : v);
+  const inputs = [['EnterPlanMode', plan, { approved: true }]];
+  for (const [index, row] of rows.entries()) {
+    const { path, ...args } = row.args;
+    assert.equal(row.id, 'plan-file-' + (index + 1));
+    inputs.push([row.name + 'PlanFile', args, row.name === 'Delete' ? { confirm: true } : undefined]);
+  }
+  inputs.push(['PlanExit', exit, { approved: true }]);
+  const output = await scenario('plan-file', inputs, rows.map(r => r.result));
+  assert.deepEqual(output.bridge.map(call => ({ id: call.id, name: call.function.name, args: JSON.parse(call.function.arguments) })),
+    rows.map(({ id, name, args }) => ({ id, name, args })));
+  return output;
+}
+
+module.exports = { cases, scenario, planFiles };
+if (require.main === module) (async () => {
+  for (const [key, inputs] of cases) {
+    if (process.argv.length > 3 && !process.argv.slice(3).includes(key)) continue;
+    try {
+      const out = await scenario(key, inputs);
+      console.log(key, JSON.stringify([out.requests.map(p => [p.url, p.body]), out.confirmations, out.outcome]).slice(0, 2600));
+    } catch (e) { console.log(key, e.message.slice(0, 480)); process.exitCode = 1; }
+  }
+})();

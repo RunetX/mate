@@ -362,9 +362,10 @@ it('checks, saves and previews passive SVG, rejects scripts, entities and extern
   }
   expect((await run('Svg', input)).status).toBe('ok');
   expect((await run('Svg', input)).status).toBe('error');
-  expect(await fs.readFile(target, 'utf8')).toBe(input.content);
+  const saved = '<?xml version="1.0" encoding="UTF-8"?>\n' + input.content + '\n';
+  expect(await fs.readFile(target, 'utf8')).toBe(saved);
   expect((await run('Svg', { path: target, action: 'preview' })).status).toBe('ok');
-  expect(host.panel.webview.html).toContain('data:image/svg+xml;base64,' + Buffer.from(input.content).toString('base64'));
+  expect(host.panel.webview.html).toContain('data:image/svg+xml;base64,' + Buffer.from(saved).toString('base64'));
   expect(host.panel.webview.html).not.toContain('<svg');
   expect((await stack.rollbackLast()).ok).toBe(true);
 });

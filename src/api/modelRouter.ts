@@ -239,6 +239,14 @@ export class ModelRouter {
     return this.server.likeMessage(id, messageId, score, this.scoped());
   }
 
+  async getConversationToolNames(id: string, cancel: AbortSignal) {
+    const signal = this.scoped(cancel);
+    const thread = await this.store.get(id);
+    signal.throwIfAborted();
+    if (thread?.local) return [];
+    return this.server.getConversationToolNames(id, signal);
+  }
+
   getContextTokens(id: string, branch: string, cancel?: AbortSignal, source?: ConversationSource) {
     return this.server.getContextTokens(id, branch, this.scoped(cancel), source);
   }

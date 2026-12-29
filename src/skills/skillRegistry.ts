@@ -23,8 +23,8 @@ async function loadSkillsFromDir(baseDir: string, source: SkillSource, root?: st
     try {
       if (root) await safe(root, path.relative(root, filePath));
       if (model) {
-        const stat = await fs.stat(filePath);
-        if (!stat.isFile() || stat.size > 512 * 1024) continue;
+        const stat = await fs.lstat(filePath);
+        if (!stat.isFile() || stat.nlink > 1 || stat.size > 512 * 1024) continue;
       }
       const raw = await fs.readFile(filePath, 'utf8');
       const skill = parseSkillMd(model ? raw.replaceAll('\r\n', '\n') : raw, { id: entry.name, dirPath, filePath, source });

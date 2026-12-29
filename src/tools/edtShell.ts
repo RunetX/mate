@@ -99,14 +99,24 @@ export class ShellSessions {
       this.sessions.set(id, { history: [], tail: Promise.resolve() });
       return ok({ repl_session_id: id, available_bindings: shellBindings });
     }
+    for (const key of ['repl_session_id', 'code', 'scope', 'request_description', 'response_description']) {
+      const value = args[key];
+      if (typeof value === 'string' && value.trim()) continue;
+      const hint = key === 'scope' ? ' Allowed values: eclipse.'
+        : key === 'repl_session_id' ? ' Use JShellSession tool to create a session first.' : '';
+      throw Error('Missing required parameter \x60' + key + '\x60.' + hint);
+    }
+    if (String(args.scope).toLowerCase().trim() !== 'eclipse') {
+      throw Error('Unsupported \x60scope\x60: ' + args.scope + '. Allowed values: eclipse.');
+    }
+    if (!Array.isArray(args.manual_ids) || !args.manual_ids.length) {
+      throw Error('Missing required parameter \x60manual_ids\x60. Call JShellManual first and pass back the \x60manual_id\x60 value(s) you received. This parameter forces you to load the scenario-specific guide before any EDT metadata or project CRUD via JShell.');
+    }
     const id = String(args.repl_session_id);
     const state = this.sessions.get(id);
-    if (!state) throw Error('Unknown JShell session.');
-    const code = args.code;
-    if (typeof code !== 'string' || !code.trim() || code.length > 4096 || args.scope !== 'eclipse' ||
-        !Array.isArray(args.manual_ids) || !args.manual_ids.length ||
-        args.manual_ids.some(v => !manuals.some(m => m.manual_id === v)) ||
-        ![args.request_description, args.response_description].every(s => typeof s === 'string' && s.trim())) {
+    if (!state) throw Error('Session not found. Use JShellSession tool to create a session first.');
+    const code = args.code as string;
+    if (code.length > 4096 || args.manual_ids.some(v => !manuals.some(m => m.manual_id === v))) {
       throw Error('Invalid JShell request. Load a supported eclipse manual first.');
     }
     // Serialize calls per session, including parallel calls in one tool batch.

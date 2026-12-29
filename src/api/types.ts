@@ -188,7 +188,7 @@ export interface TalksUserFields {
 export interface SendMessageRequest extends TalksUserFields {
   /** Confirmed server anchors in this branch, for talks 404 recovery only. */
   previousParents?: string[];
-  user_content?: TalksUserFields & { content: string; tools?: ClientTool[]; mode?: ChatWorkMode };
+  user_content?: TalksUserFields & { content: string; tools?: ClientTool[]; mode?: ChatWorkMode; modeSwitch?: boolean };
   parent_uuid: string | null;
   /** Text for the timeline, excluding injected rules and attachment bodies. */
   displayText?: string;

@@ -1,0 +1,89 @@
+[
+  {
+    "operation": "addObjectAttribute",
+    "description": "Adds an attribute directly to a top-level object; never use it for a tabular-section attribute. A few owners keep several attribute-like collections, selected with field_kind: addressing_attribute for the attribute a Task is routed by, and accounting_flag or ext_dimension_accounting_flag for a ChartOfAccounts. Omitting field_kind means an ordinary attribute, so pass it when you mean one of those - otherwise the attribute is created in the wrong collection. A register dimension or resource uses addRegisterField.",
+    "required_parameters": [
+      "project_name",
+      "object_name",
+      "name",
+      "type"
+    ],
+    "optional_parameters": [
+      "length",
+      "precision",
+      "date_fractions",
+      "non_negative",
+      "field_kind",
+      "title",
+      "dry_run"
+    ],
+    "example": "{\"operation\":\"addObjectAttribute\",\"project_name\":\"MyProject\",\"object_name\":\"Catalog.Products\",\"name\":\"Article\",\"type\":\"String\",\"length\":20}"
+  },
+  {
+    "operation": "addTabularSection",
+    "description": "Adds a tabular section to an object.",
+    "required_parameters": [
+      "project_name",
+      "object_name",
+      "name"
+    ],
+    "optional_parameters": [
+      "title",
+      "dry_run"
+    ],
+    "example": "{\"operation\":\"addTabularSection\",\"project_name\":\"MyProject\",\"object_name\":\"Document.Order\",\"name\":\"Lines\"}"
+  },
+  {
+    "operation": "addTabularSectionAttribute",
+    "description": "Adds an attribute inside an existing tabular section; object_name must be Type.Object.TabularSection.",
+    "required_parameters": [
+      "project_name",
+      "object_name",
+      "name",
+      "type"
+    ],
+    "optional_parameters": [
+      "length",
+      "precision",
+      "date_fractions",
+      "non_negative",
+      "title",
+      "dry_run"
+    ],
+    "example": "{\"operation\":\"addTabularSectionAttribute\",\"project_name\":\"MyProject\",\"object_name\":\"Document.Order.Lines\",\"name\":\"Article\",\"type\":\"String\",\"length\":20}"
+  },
+  {
+    "operation": "addEnumValue",
+    "description": "Adds a value to an enum.",
+    "required_parameters": [
+      "project_name",
+      "object_name",
+      "name"
+    ],
+    "optional_parameters": [
+      "title",
+      "dry_run"
+    ],
+    "example": "{\"operation\":\"addEnumValue\",\"project_name\":\"MyProject\",\"object_name\":\"Enum.Status\",\"name\":\"New\"}"
+  },
+  {
+    "operation": "addRegisterField",
+    "description": "Adds a dimension, resource, or attribute to a register.",
+    "required_parameters": [
+      "project_name",
+      "object_name",
+      "name",
+      "field_kind",
+      "type"
+    ],
+    "optional_parameters": [
+      "length",
+      "precision",
+      "date_fractions",
+      "non_negative",
+      "title",
+      "dry_run"
+    ],
+    "example": "{\"operation\":\"addRegisterField\",\"project_name\":\"MyProject\",\"object_name\":\"InformationRegister.Prices\",\"name\":\"Price\",\"field_kind\":\"resource\",\"type\":\"Number\",\"length\":15,\"precision\":2}"
+  }
+]

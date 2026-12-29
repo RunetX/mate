@@ -1,0 +1,3717 @@
+[
+  {
+    "key": "question",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "question-0",
+                "function": {
+                  "name": "AskUser",
+                  "arguments": "{\"questions\":[{\"id\":\"scope\",\"text\":\"Где искать?\",\"options\":[{\"label\":\"Модуль\",\"description\":\"Проверить BSL\"},{\"label\":\"Везде\"}]}]}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "question-0",
+        "action": {
+          "questionText": "Где искать?",
+          "answer": "Модуль",
+          "details": [
+            {
+              "label": "Модуль",
+              "description": "Проверить BSL"
+            }
+          ]
+        }
+      }
+    ],
+    "executed": [
+      "question-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User selected: `Где искать?` - Модуль (Description: Проверить BSL)",
+              "tool_call_id": "question-0",
+              "name": "AskUser",
+              "status": "ok"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "custom",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "custom-0",
+                "function": {
+                  "name": "AskUser",
+                  "arguments": "{\"questions\":[{\"id\":\"scope\",\"text\":\"Где искать?\",\"options\":[{\"label\":\"Модуль\",\"description\":\"Проверить BSL\"},{\"label\":\"Везде\"}]}]}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "custom-0",
+        "action": {
+          "questionText": "Где искать?",
+          "answer": "Только в формах"
+        }
+      }
+    ],
+    "executed": [
+      "custom-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User selected: `Где искать?` - Только в формах",
+              "tool_call_id": "custom-0",
+              "name": "AskUser",
+              "status": "ok"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "multiple",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "multiple-0",
+                "function": {
+                  "name": "AskUser",
+                  "arguments": "{\"questions\":[{\"id\":\"scope\",\"text\":\"Где искать?\",\"options\":[{\"label\":\"Модуль\",\"description\":\"Проверить BSL\"},{\"label\":\"Везде\"}]},{\"id\":\"files\",\"label\":\"Файлы\",\"text\":\"Какие файлы?\",\"multiSelect\":true,\"options\":[{\"label\":\"BSL\"},{\"label\":\"XML\",\"description\":\"Метаданные\"}]}]}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "multiple-0",
+        "action": {
+          "answers": {
+            "Где искать?": "Везде",
+            "Файлы": [
+              "BSL",
+              "XML"
+            ]
+          },
+          "details": [
+            {
+              "label": "Везде",
+              "questionKey": "Где искать?"
+            },
+            {
+              "label": "BSL",
+              "questionKey": "Файлы"
+            },
+            {
+              "label": "XML",
+              "description": "Метаданные",
+              "questionKey": "Файлы"
+            }
+          ]
+        }
+      }
+    ],
+    "executed": [
+      "multiple-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User answered:\n - `Где искать?`: Везде\n - `Файлы`: BSL, XML (Description: Метаданные)",
+              "tool_call_id": "multiple-0",
+              "name": "AskUser",
+              "status": "ok"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "manual",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "manual-0",
+                "function": {
+                  "name": "MetaDataEdit",
+                  "arguments": "{\"description\":\"Добавить поле\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "manual-1",
+                "function": {
+                  "name": "FormEdit",
+                  "arguments": "{\"description\":\"Добавить поле\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "manual-0",
+        "action": {
+          "answer": "done"
+        }
+      },
+      {
+        "id": "manual-1",
+        "action": {
+          "answer": "done"
+        }
+      }
+    ],
+    "executed": [
+      "manual-0",
+      "manual-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User selected: `?` - done",
+              "tool_call_id": "manual-0",
+              "name": "MetaDataEdit",
+              "status": "ok"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User selected: `?` - done",
+              "tool_call_id": "manual-1",
+              "name": "FormEdit",
+              "status": "ok"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-0",
+                "function": {
+                  "name": "AskUser",
+                  "arguments": "{\"questions\":[{\"id\":\"scope\",\"text\":\"Где искать?\",\"options\":[{\"label\":\"Модуль\",\"description\":\"Проверить BSL\"},{\"label\":\"Везде\"}]}]}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-0",
+        "action": {
+          "declined": true,
+          "questionText": "Где искать?"
+        }
+      }
+    ],
+    "executed": [
+      "decline-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User rejected: `Где искать?` - (no answer)",
+              "tool_call_id": "decline-0",
+              "name": "AskUser",
+              "status": "rejected"
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "a1",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-many",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-many-0",
+                "function": {
+                  "name": "AskUser",
+                  "arguments": "{\"questions\":[{\"id\":\"scope\",\"text\":\"Где искать?\",\"options\":[{\"label\":\"Модуль\",\"description\":\"Проверить BSL\"},{\"label\":\"Везде\"}]},{\"id\":\"files\",\"label\":\"Файлы\",\"text\":\"Какие файлы?\",\"multiSelect\":true,\"options\":[{\"label\":\"BSL\"},{\"label\":\"XML\",\"description\":\"Метаданные\"}]}]}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-many-0",
+        "action": {
+          "declined": true,
+          "questionKeys": [
+            "Где искать?",
+            "Файлы"
+          ]
+        }
+      }
+    ],
+    "executed": [
+      "decline-many-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User rejected:\n - `Где искать?`: (no answer)\n - `Файлы`: (no answer)",
+              "tool_call_id": "decline-many-0",
+              "name": "AskUser",
+              "status": "rejected"
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "a1",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-manual",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-manual-0",
+                "function": {
+                  "name": "FormEdit",
+                  "arguments": "{\"description\":\"Добавить поле\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-manual-0",
+        "action": {
+          "declined": true
+        }
+      }
+    ],
+    "executed": [
+      "decline-manual-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "User rejected: `?` - (no answer)",
+              "tool_call_id": "decline-manual-0",
+              "name": "FormEdit",
+              "status": "rejected"
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "a1",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "plan",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-0",
+                "function": {
+                  "name": "EnterPlanMode",
+                  "arguments": "{\"reason\":\"Проверить изменения\",\"plan_need\":\"clear\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-1",
+                "function": {
+                  "name": "PlanExit",
+                  "arguments": "{\"plan_severity\":\"normal\",\"review_reason\":\"Проверить план\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "plan-0",
+        "action": {
+          "approved": true
+        }
+      },
+      {
+        "id": "plan-1",
+        "action": {
+          "approved": true
+        }
+      }
+    ],
+    "executed": [
+      "plan-0",
+      "plan-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-0",
+              "name": "EnterPlanMode",
+              "status": "ok",
+              "content": "Entered plan mode. Explore the codebase and design an implementation approach; do not modify files until the user approves the plan via PlanExit."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "Составь план реализации этой задачи и покажи его мне — приступать к изменениям пока не нужно"
+            },
+            "mode": "plan",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-1",
+              "name": "PlanExit",
+              "status": "ok",
+              "content": "Plan has been approved. Switching to BuildMode."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "План одобрен — приступай к выполнению"
+            },
+            "mode": "build",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-enter",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-enter-0",
+                "function": {
+                  "name": "EnterPlanMode",
+                  "arguments": "{\"reason\":\"Проверить изменения\",\"plan_need\":\"clear\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-enter-0",
+        "action": {
+          "approved": false
+        }
+      }
+    ],
+    "executed": [
+      "decline-enter-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "decline-enter-0",
+              "name": "EnterPlanMode",
+              "status": "rejected",
+              "content": "The user declined to enter plan mode. Continue with the task as is."
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-exit",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-exit-0",
+                "function": {
+                  "name": "EnterPlanMode",
+                  "arguments": "{\"reason\":\"Проверить изменения\",\"plan_need\":\"clear\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-exit-1",
+                "function": {
+                  "name": "PlanExit",
+                  "arguments": "{\"plan_severity\":\"normal\",\"review_reason\":\"Проверить план\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-exit-0",
+        "action": {
+          "approved": true
+        }
+      },
+      {
+        "id": "decline-exit-1",
+        "action": {
+          "approved": false
+        }
+      }
+    ],
+    "executed": [
+      "decline-exit-0",
+      "decline-exit-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "decline-exit-0",
+              "name": "EnterPlanMode",
+              "status": "ok",
+              "content": "Entered plan mode. Explore the codebase and design an implementation approach; do not modify files until the user approves the plan via PlanExit."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "Составь план реализации этой задачи и покажи его мне — приступать к изменениям пока не нужно"
+            },
+            "mode": "plan",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "decline-exit-1",
+              "name": "PlanExit",
+              "status": "rejected",
+              "content": "User declined to switch to BuildMode. Please continue refining the plan and call PlanExit again when ready."
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "a2",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "no-path",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "no-path-0",
+                "function": {
+                  "name": "ReadPlanFile",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "no-path-1",
+                "function": {
+                  "name": "WritePlanFile",
+                  "arguments": "{\"content\":\"План\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a3",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "no-path-2",
+                "function": {
+                  "name": "EditPlanFile",
+                  "arguments": "{\"old_content\":\"План\",\"new_content\":\"Итог\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a4",
+          "parent_uuid": "a3",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "no-path-3",
+                "function": {
+                  "name": "DeletePlanFile",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a4",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "no-path-0",
+      "no-path-1",
+      "no-path-2",
+      "no-path-3"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Файл плана в этом диалоге недоступен: IDE не передала путь. Не вызывай ReadPlanFile/WritePlanFile/EditPlanFile. Изложи план прямо в ответе и заверши вызовом PlanExit.",
+              "tool_call_id": "no-path-0",
+              "name": "ReadPlanFile",
+              "status": "error"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Файл плана в этом диалоге недоступен: IDE не передала путь. Не вызывай ReadPlanFile/WritePlanFile/EditPlanFile. Изложи план прямо в ответе и заверши вызовом PlanExit.",
+              "tool_call_id": "no-path-1",
+              "name": "WritePlanFile",
+              "status": "error"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a3",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Файл плана в этом диалоге недоступен: IDE не передала путь. Не вызывай ReadPlanFile/WritePlanFile/EditPlanFile. Изложи план прямо в ответе и заверши вызовом PlanExit.",
+              "tool_call_id": "no-path-2",
+              "name": "EditPlanFile",
+              "status": "error"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a4",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Файл плана в этом диалоге недоступен: IDE не передала путь. Не вызывай ReadPlanFile/WritePlanFile/EditPlanFile. Изложи план прямо в ответе и заверши вызовом PlanExit.",
+              "tool_call_id": "no-path-3",
+              "name": "DeletePlanFile",
+              "status": "error"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [
+      "no-path-3"
+    ],
+    "outcome": {
+      "step": 5,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "skill",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "skill-0",
+                "function": {
+                  "name": "Skill",
+                  "arguments": "{\"name\":\"review\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "skill-1",
+                "function": {
+                  "name": "NoCall",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "skill-0",
+      "skill-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "skill-0",
+              "name": "Skill",
+              "status": "ok",
+              "content": "[Skill path: C:/Home/.workmate/skills/review]\n\nRead the file."
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "content": null,
+              "tool_call_id": "skill-1",
+              "name": "NoCall",
+              "status": "accepted",
+              "details": {
+                "auto_call": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-delete",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-delete-0",
+                "function": {
+                  "name": "Delete",
+                  "arguments": "{\"path\":\"src/CommonModules/Trace/Module.bsl\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-delete-0",
+        "action": {
+          "reject": true
+        }
+      }
+    ],
+    "executed": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Пользователь отменил выполнение инструмента \"Delete\". Следует запросить у пользователя что делать дальше.",
+              "tool_call_id": "decline-delete-0",
+              "name": "Delete",
+              "status": "rejected"
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "a1",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "decline-execute",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "decline-execute-0",
+                "function": {
+                  "name": "Execute",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "decline-execute-0",
+        "action": {
+          "reject": true
+        }
+      }
+    ],
+    "executed": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Пользователь отменил выполнение инструмента \"Execute\". Следует запросить у пользователя что делать дальше.",
+              "tool_call_id": "decline-execute-0",
+              "name": "Execute",
+              "status": "rejected"
+            }
+          ],
+          "no_generate": true
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "a1",
+      "text": "",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "amend-delete",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "amend-delete-0",
+                "function": {
+                  "name": "Delete",
+                  "arguments": "{\"path\":\"src/CommonModules/Trace/Module.bsl\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "amend-delete-0",
+        "action": {
+          "reject": true,
+          "comment": "Сохранить модуль"
+        }
+      }
+    ],
+    "executed": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Сохранить модуль",
+              "tool_call_id": "amend-delete-0",
+              "name": "Delete",
+              "status": "rejected"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "debug-disabled",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "debug-disabled-0",
+                "function": {
+                  "name": "1c_debug",
+                  "arguments": "{\"command\":\"listBreakpoints\",\"params\":{}}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "content": "Tool \"1c_debug\" (command: \"listBreakpoints\") is blocked: debugging access is disabled in Settings → Advanced → Debugging (in the Russian UI: «Настройки → Расширенные → Отладка»). When you tell the user where to enable it, quote that path and the menu labels exactly as written above — do not paraphrase or re-translate them. While it is off, breakpoint management, call-stack and variable inspection, expression evaluation, stepping, waiting for a suspended thread, and launching with mode=\"debug\" are unavailable. The restriction exists because at a breakpoint variable values and the call stack can be read and arbitrary expressions in the 1C:Enterprise built-in language evaluated — i.e. infobase data becomes visible; breakpoint conditions are expressions in the built-in language too. Allowed while it is off: status, terminate, application/configuration/runtime listing, infobase creation and update, launching without mode=\"debug\". Do not retry this call. Ask the user to enable \"Debugging\" in Settings → Advanced if debugging is really required.",
+              "tool_call_id": "debug-disabled-0",
+              "name": "1c_debug",
+              "status": "error"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "validate",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-0",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-1",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"   \"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "validate-0",
+      "validate-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-0",
+              "name": "ValidateQuery",
+              "status": "error",
+              "content": "ValidateQuery: parameter `query` is required and must be non-empty."
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-1",
+              "name": "ValidateQuery",
+              "status": "error",
+              "content": "ValidateQuery: parameter `query` is required and must be non-empty."
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "code",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-0",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-1",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"language\":\"ts\",\"code\":\" \"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "code-0",
+      "code-1"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-0",
+              "name": "Code",
+              "status": "error",
+              "content": "Code: `code` parameter is required.",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 0,
+                "tool_calls": [],
+                "console": [],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 0,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false,
+                "error": {
+                  "kind": "syntax",
+                  "message": "Code: `code` parameter is required."
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-1",
+              "name": "Code",
+              "status": "error",
+              "content": "Code: `code` parameter is required.",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 0,
+                "tool_calls": [],
+                "console": [],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 0,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false,
+                "error": {
+                  "kind": "syntax",
+                  "message": "Code: `code` parameter is required."
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "unknown-skill",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "unknown-skill-0",
+                "function": {
+                  "name": "Skill",
+                  "arguments": "{\"name\":\"missing\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "unknown-skill-0"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "unknown-skill-0",
+              "name": "Skill",
+              "status": "error",
+              "content": "Skill \"missing\" not found."
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 2,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "plan-file",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-0",
+                "function": {
+                  "name": "EnterPlanMode",
+                  "arguments": "{\"reason\":\"Проверить изменения\",\"plan_need\":\"clear\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-1",
+                "function": {
+                  "name": "WritePlanFile",
+                  "arguments": "{\"content\":\"План\\nШаг один\\n\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a3",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-2",
+                "function": {
+                  "name": "ReadPlanFile",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a4",
+          "parent_uuid": "a3",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-3",
+                "function": {
+                  "name": "EditPlanFile",
+                  "arguments": "{\"new_content\":\"два\",\"old_content\":\"один\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a5",
+          "parent_uuid": "a4",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-4",
+                "function": {
+                  "name": "DeletePlanFile",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a6",
+          "parent_uuid": "a5",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "plan-file-5",
+                "function": {
+                  "name": "PlanExit",
+                  "arguments": "{\"plan_severity\":\"normal\",\"review_reason\":\"Проверить план\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a6",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [
+      {
+        "id": "plan-file-0",
+        "action": {
+          "approved": true
+        }
+      },
+      {
+        "id": "plan-file-5",
+        "action": {
+          "approved": true
+        }
+      }
+    ],
+    "executed": [
+      "plan-file-0",
+      "plan-file-1",
+      "plan-file-2",
+      "plan-file-3",
+      "plan-file-4",
+      "plan-file-5"
+    ],
+    "bridge": [
+      {
+        "messageId": "a2",
+        "id": "plan-file-1",
+        "function": {
+          "name": "Write",
+          "arguments": "{\"content\":\"План\\nШаг один\\n\",\"path\":\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\"}"
+        },
+        "originalWrapperName": "WritePlanFile"
+      },
+      {
+        "messageId": "a3",
+        "id": "plan-file-2",
+        "function": {
+          "name": "Read",
+          "arguments": "{\"path\":\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\"}"
+        },
+        "originalWrapperName": "ReadPlanFile"
+      },
+      {
+        "messageId": "a4",
+        "id": "plan-file-3",
+        "function": {
+          "name": "Edit",
+          "arguments": "{\"new_content\":\"два\",\"old_content\":\"один\",\"path\":\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\"}"
+        },
+        "originalWrapperName": "EditPlanFile"
+      },
+      {
+        "messageId": "a5",
+        "id": "plan-file-4",
+        "function": {
+          "name": "Delete",
+          "arguments": "{\"path\":\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\"}"
+        },
+        "originalWrapperName": "DeletePlanFile"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-file-0",
+              "name": "EnterPlanMode",
+              "status": "ok",
+              "content": "Entered plan mode. Explore the codebase and design an implementation approach; do not modify files until the user approves the plan via PlanExit."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "Составь план реализации этой задачи и покажи его мне — приступать к изменениям пока не нужно"
+            },
+            "mode": "plan",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "File written: \"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\".\n",
+              "durationMs": 3,
+              "tool_call_id": "plan-file-1",
+              "status": "ok",
+              "details": {
+                "auto_call": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md\" title=\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\">2026_01_01_03_00_00.md</a> записано <span style=\"color: green; font-weight: bold\">+3</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:1:1\">1</a> <span style=\"color: green\">+План</span>\n <a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:2:1\">2</a> <span style=\"color: green\">+Шаг один</span>\n <a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:3:1\">3</a> <span style=\"color: green\">+</span>\n</code></pre>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a3",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "path: C:/Home/.workmate/plans/2026_01_01_03_00_00.md\ncharset: UTF-8\nline_endings: LF\nlines: 1-2 of 2\n---\n      1:План\n      2:Шаг один\n",
+              "plain_content": "path: C:/Home/.workmate/plans/2026_01_01_03_00_00.md\ncharset: UTF-8\nline_endings: LF\nlines: 1-2 of 2\n---\n      1:План\n      2:Шаг один\n",
+              "durationMs": 3,
+              "tool_call_id": "plan-file-2",
+              "status": "ok",
+              "details": {
+                "auto_call": true,
+                "hide_after": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:0:0:2:8\" title=\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\">2026_01_01_03_00_00.md</a> прочитано <span style=\"color: green; font-weight: bold\">2/2</span>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a4",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "File updated: \"2026_01_01_03_00_00.md\".",
+              "durationMs": 3,
+              "tool_call_id": "plan-file-3",
+              "status": "ok",
+              "details": {
+                "auto_call": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:2:5:2:9\" title=\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\">2026_01_01_03_00_00.md 2</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:2:1\">2</a> <span style=\"color: red\">-один</span>\n <a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md:2:1\">2</a> <span style=\"color: green\">+два</span>\n</code></pre>\n\n<a href=\"edt-diff://plan-file-3\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a5",
+          "role": "tool",
+          "content": [
+            {
+              "role": "tool",
+              "content": "File deleted: \"2026_01_01_03_00_00.md\".",
+              "durationMs": 3,
+              "tool_call_id": "plan-file-4",
+              "status": "ok",
+              "details": {
+                "auto_call": false,
+                "response_markdown": "<a href=\"edt-file://C%3A/Home/.workmate/plans/2026_01_01_03_00_00.md\" title=\"C:/Home/.workmate/plans/2026_01_01_03_00_00.md\">2026_01_01_03_00_00.md</a> удалено <span style=\"color: red; font-weight: bold\">-3</span>",
+                "duration_ms": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a6",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "plan-file-5",
+              "name": "PlanExit",
+              "status": "ok",
+              "content": "Plan has been approved. Switching to BuildMode."
+            }
+          ],
+          "user_content": {
+            "content": {
+              "instruction": "План одобрен — приступай к выполнению"
+            },
+            "mode": "build",
+            "plan_file_path": "C:/Home/.workmate/plans/2026_01_01_03_00_00.md",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      }
+    ],
+    "confirmations": [
+      "plan-file-4"
+    ],
+    "outcome": {
+      "step": 7,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  }
+]

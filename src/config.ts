@@ -11,6 +11,7 @@ export interface NaparnikConfig {
   scriptLanguage: ScriptLanguage;
   programmingLanguage: string;
   enableTools: boolean;
+  debugAccess: boolean;
   toolApprovalMode: ToolApprovalMode;
   autoApproveReadOnlyTools: boolean;
   autoApproveAllTools: boolean;
@@ -57,6 +58,7 @@ export function getConfig(): NaparnikConfig {
     scriptLanguage: scriptLang === 'en' ? 'en' : 'ru',
     programmingLanguage: cfg.get<string>('programmingLanguage', '1c') || '1c',
     enableTools: cfg.get<boolean>('enableTools', true),
+    debugAccess: cfg.get<boolean>('debugAccess', false) === true,
     toolApprovalMode,
     autoApproveReadOnlyTools: autoApproveReadOnly,
     autoApproveAllTools: toolApprovalMode === 'auto',

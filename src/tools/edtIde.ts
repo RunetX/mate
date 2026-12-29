@@ -114,6 +114,6 @@ export async function manualEdit(form: boolean, args: Args, ctx: ToolExecutionCo
     form ? 'Вручную измените форму 1С' : 'Вручную измените состав метаданных 1С',
     { modal: true, detail: args.description }, done);
   ctx.signal?.throwIfAborted();
-  return choice === done ? { status: 'ok' as const, content: 'done' }
-    : { status: 'rejected' as const, content: 'User declined the question' };
+  return choice === done ? { status: 'ok' as const, content: 'User selected: \x60?\x60 - done' }
+    : { status: 'rejected' as const, content: 'User rejected: \x60?\x60 - (no answer)' };
 }

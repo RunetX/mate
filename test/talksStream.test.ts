@@ -127,6 +127,15 @@ it('accepts an echo without generation and omits unused fields', async () => {
   expect(c.events).toEqual([{ type: 'echo', role: 'tool', uuid: 'result', parentUuid: 'a' }]);
 });
 
+it('ignores assistant calls following a no_generate decision and retains the receipt', async () => {
+  const echo = { uuid: 'result', role: 'tool', parent_uuid: 'a', finished: true };
+  const call = { id: 'next', function: { name: 'Delete', arguments: '{}' } };
+  const c = setup(sse(echo, { ...response, uuid: 'after', content: { content: null, tool_calls: [call] } }));
+  await c.run({ ...tool, no_generate: true });
+  expect(c.requests).toHaveLength(1);
+  expect(c.events).toEqual([{ type: 'echo', role: 'tool', uuid: 'result', parentUuid: 'a' }]);
+});
+
 it('moves a missing parent only to a known branch ancestor', async () => {
   const c = setup(new Response('', { status: 404 }), Response.json({}), sse(response));
   await c.run({ ...user, previousParents: ['older'] });

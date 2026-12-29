@@ -795,21 +795,24 @@
         "coverage": "McpTools + JShellManualMcpTool, original EclipsePlatformBindingProvider and EclipseManualCatalog"
       },
       {
-        "id": "ide-shell-session",
-        "name": "JShellSession",
-        "args": {},
+        "id": "ide-breakpoints",
+        "name": "1c_debug",
+        "args": {
+          "command": "listBreakpoints",
+          "params": {}
+        },
         "result": {
           "role": "tool",
-          "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+          "content": "{\"success\":true,\"action\":\"listBreakpoints\",\"breakpoints\":[],\"totalCount\":0}",
           "durationMs": 3,
-          "tool_call_id": "ide-shell-session",
+          "tool_call_id": "ide-breakpoints",
           "status": "ok",
           "details": {
-            "auto_call": false,
-            "response_markdown": "Сеанс выполнения кода создан"
+            "auto_call": true,
+            "response_markdown": "Команда отладки listBreakpoints выполнена"
           }
         },
-        "coverage": "McpTools + JShellSessionMcpTool + JShellSession, fixed session id, synthetic workbench without IHandlerService, no evaluation"
+        "coverage": "Original DebugMcpTool and ListBreakpointsCommand with empty IBreakpointManager"
       }
     ],
     "confirmations": [],
@@ -844,7 +847,7 @@
       "ide-manual-miss",
       "ide-manual-scope",
       "ide-manual-invalid",
-      "ide-shell-session"
+      "ide-breakpoints"
     ],
     "post": {
       "method": "POST",
@@ -1245,13 +1248,13 @@
           },
           {
             "role": "tool",
-            "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+            "content": "{\"success\":true,\"action\":\"listBreakpoints\",\"breakpoints\":[],\"totalCount\":0}",
             "durationMs": 3,
-            "tool_call_id": "ide-shell-session",
+            "tool_call_id": "ide-breakpoints",
             "status": "ok",
             "details": {
-              "auto_call": false,
-              "response_markdown": "Сеанс выполнения кода создан",
+              "auto_call": true,
+              "response_markdown": "Команда отладки listBreakpoints выполнена",
               "duration_ms": 3
             }
           }
@@ -3463,6 +3466,4165 @@
             "details": {
               "auto_call": true,
               "response_markdown": "Ошибка: No Git command specified\\.",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "archive",
+    "rows": [
+      {
+        "id": "archive-error-create-path",
+        "name": "ZipCreate",
+        "args": {
+          "paths": [
+            "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+            "C:\\Demo\\src"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-create-paths",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": []
+        },
+        "result": {
+          "role": "tool",
+          "content": "`paths` is required and must name at least one file or directory.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-paths",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-create-blank",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": [
+            " "
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "Every entry of `paths` must be a non-empty path.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Every entry of `paths` must be a non-empty path."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-create-missing",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": [
+            "C:\\Demo\\missing.bsl"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "The path \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The path \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-create-duplicate",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": [
+            "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+            "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "Two selected paths produce the same archive entry \"Module.bsl\". Pack them separately.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-duplicate",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Two selected paths produce the same archive entry \"Module.bsl\". Pack them separately."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-create",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": [
+            "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+            "C:\\Demo\\src"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"entries\": 2,\n  \"bytes\": 170,\n  \"compressed_bytes\": 444,\n  \"overwritten\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "archive-create",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Архив создан, элементов: 2: C:\\\\Demo\\\\zip\\-test\\\\bundle\\.zip"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-create-existing",
+        "name": "ZipCreate",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "paths": [
+            "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+            "C:\\Demo\\src"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\zip-test\\bundle.zip\" already exists. Pass \"overwrite\": true to replace it.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-create-existing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\zip-test\\bundle.zip\" already exists. Pass \"overwrite\": true to replace it."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-extract-path",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\unpacked"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-extract-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-extract-destination",
+        "name": "ZipExtract",
+        "args": {
+          "path": "C:\\Demo\\zip-test\\bundle.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`destination` is required.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-extract-destination",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-extract-missing",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\unpacked",
+          "path": "C:\\Demo\\zip-test\\missing.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\zip-test\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-extract-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\zip-test\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-extract-pattern",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\unpacked",
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "pattern": "src/**/[Mm]odule.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\unpacked\",\n  \"files\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\unpacked\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"bytes\": 85\n    }\n  ],\n  \"skipped\": 1,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "archive-extract-pattern",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Распаковано 1 файлов в C:\\\\Demo\\\\zip\\-test\\\\unpacked"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-error-extract-existing",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\unpacked",
+          "path": "C:\\Demo\\zip-test\\bundle.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\zip-test\\unpacked\\src\\CommonModules\\Trace\\Module.bsl\" already exists. Pass \"overwrite\": true to replace it, or extract into another destination.",
+          "durationMs": 3,
+          "tool_call_id": "archive-error-extract-existing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\zip-test\\unpacked\\src\\CommonModules\\Trace\\Module.bsl\" already exists. Pass \"overwrite\": true to replace it, or extract into another destination."
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-extract-miss",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\miss",
+          "path": "C:\\Demo\\zip-test\\bundle.zip",
+          "pattern": "*.xml"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\miss\",\n  \"files\": [],\n  \"skipped\": 2,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "archive-extract-miss",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Распаковано 0 файлов в C:\\\\Demo\\\\zip\\-test\\\\miss"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      },
+      {
+        "id": "archive-extract",
+        "name": "ZipExtract",
+        "args": {
+          "destination": "C:\\Demo\\zip-test\\complete",
+          "path": "C:\\Demo\\zip-test\\bundle.zip"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\complete\",\n  \"files\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\complete\\\\Module.bsl\",\n      \"bytes\": 85\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\complete\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"bytes\": 85\n    }\n  ],\n  \"skipped\": 0,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+          "durationMs": 3,
+          "tool_call_id": "archive-extract",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Распаковано 2 файлов в C:\\\\Demo\\\\zip\\-test\\\\complete"
+          }
+        },
+        "coverage": "Original McpTools.callTools, synthetic writable Eclipse project, verified ZIP entries and extracted bytes"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "archive-error-create-path",
+      "archive-error-create-paths",
+      "archive-error-create-blank",
+      "archive-error-create-missing",
+      "archive-error-create-duplicate",
+      "archive-create",
+      "archive-error-create-existing",
+      "archive-error-extract-path",
+      "archive-error-extract-destination",
+      "archive-error-extract-missing",
+      "archive-extract-pattern",
+      "archive-error-extract-existing",
+      "archive-extract-miss",
+      "archive-extract"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`paths` is required and must name at least one file or directory.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-paths",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Every entry of `paths` must be a non-empty path.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Every entry of `paths` must be a non-empty path.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The path \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The path \"C:\\Demo\\missing.bsl\" does not exist within the IDE project context.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Two selected paths produce the same archive entry \"Module.bsl\". Pack them separately.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-duplicate",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Two selected paths produce the same archive entry \"Module.bsl\". Pack them separately.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"entries\": 2,\n  \"bytes\": 170,\n  \"compressed_bytes\": 444,\n  \"overwritten\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "archive-create",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Архив создан, элементов: 2: C:\\\\Demo\\\\zip\\-test\\\\bundle\\.zip",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\zip-test\\bundle.zip\" already exists. Pass \"overwrite\": true to replace it.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-create-existing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\zip-test\\bundle.zip\" already exists. Pass \"overwrite\": true to replace it.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-extract-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`destination` is required.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-extract-destination",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\zip-test\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-extract-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\zip-test\\missing.zip\" does not exist within the IDE project context. The file may exist outside the project directory, but IDE tools can only access files within the current project scope.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\unpacked\",\n  \"files\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\unpacked\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"bytes\": 85\n    }\n  ],\n  \"skipped\": 1,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "archive-extract-pattern",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Распаковано 1 файлов в C:\\\\Demo\\\\zip\\-test\\\\unpacked",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\zip-test\\unpacked\\src\\CommonModules\\Trace\\Module.bsl\" already exists. Pass \"overwrite\": true to replace it, or extract into another destination.",
+            "durationMs": 3,
+            "tool_call_id": "archive-error-extract-existing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\zip-test\\unpacked\\src\\CommonModules\\Trace\\Module.bsl\" already exists. Pass \"overwrite\": true to replace it, or extract into another destination.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\miss\",\n  \"files\": [],\n  \"skipped\": 2,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "archive-extract-miss",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Распаковано 0 файлов в C:\\\\Demo\\\\zip\\-test\\\\miss",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"path\": \"C:\\\\Demo\\\\zip-test\\\\bundle.zip\",\n  \"destination\": \"C:\\\\Demo\\\\zip-test\\\\complete\",\n  \"files\": [\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\complete\\\\Module.bsl\",\n      \"bytes\": 85\n    },\n    {\n      \"path\": \"C:\\\\Demo\\\\zip-test\\\\complete\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"bytes\": 85\n    }\n  ],\n  \"skipped\": 0,\n  \"overwrite\": false,\n  \"truncated\": false\n}",
+            "durationMs": 3,
+            "tool_call_id": "archive-extract",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Распаковано 2 файлов в C:\\\\Demo\\\\zip\\-test\\\\complete",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "mutation",
+    "rows": [
+      {
+        "id": "mutation-error-write-path",
+        "name": "Write",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-write-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-error-write-content",
+        "name": "Write",
+        "args": {
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`content` is required.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-write-content",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-error-write-lines",
+        "name": "Write",
+        "args": {
+          "content": "text",
+          "line_endings": "bad",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Unsupported `line_endings`: \"bad\". Use LF, CRLF or CR, or omit it to write `content` as is.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-write-lines",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-error-write-prefix",
+        "name": "Write",
+        "args": {
+          "content": "      1:test",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it from every line and call `Write` again.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-write-prefix",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "`content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it from every line and call `Write` again."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-write",
+        "name": "Write",
+        "args": {
+          "content": "Один\nДва\nДва\n",
+          "line_endings": "CRLF",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File written: \"C:\\Demo\\mutation.txt\".\n",
+          "durationMs": 3,
+          "tool_call_id": "mutation-write",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> записано <span style=\"color: green; font-weight: bold\">+4</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+Один</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:4:1\">4</a> <span style=\"color: green\">+</span>\n</code></pre>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-old",
+        "name": "Edit",
+        "args": {
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`old_content` is required and cannot be null.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-old",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-new",
+        "name": "Edit",
+        "args": {
+          "old_content": "Один",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`new_content` is required.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-new",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-occurrence",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "occurrence": 0,
+          "old_content": "Два",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`occurrence` requires non-empty `old_content`, must be a positive one-based index and cannot be combined with `replace_all=true`.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-occurrence",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-empty",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "old_content": "",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`old_content` is empty, but the file \"C:\\Demo\\mutation.txt\" is not. An empty `old_content` only fills an empty file. To insert text, set `old_content` to the existing text next to the insertion point and repeat it in `new_content` together with the new text.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-empty",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-prefix",
+        "name": "Edit",
+        "args": {
+          "new_content": "      2:Три",
+          "old_content": "Два",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`new_content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it and retry.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-prefix",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-not-found",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "old_content": "XYZ",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Original content not found in file. Verify the `old_content`.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-not-found",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-whole",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "old_content": "Один\nДва\nДва",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`old_content` is the entire content of \"C:\\Demo\\mutation.txt\": that replaces the whole file, which is an overwrite, not an edit. If the user explicitly asked to replace this file's content, use `Write` with \"overwrite\": true. Otherwise put into `old_content` only the fragment that changes.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-whole",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-edit-multiple",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "old_content": "Два",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Multiple matches found for `old_content`: 2.\nMatch locations:\n- occurrence 1: line 2, column 1\n- occurrence 2: line 3, column 1\nRetry with `occurrence` set to the numbered exact match you want, or change `old_content` to a unique fragment with more surrounding lines (minimum 3).",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-edit-multiple",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nДва\r\n"
+        }
+      },
+      {
+        "id": "mutation-edit-occurrence",
+        "name": "Edit",
+        "args": {
+          "new_content": "Три",
+          "occurrence": 2,
+          "old_content": "Два",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File updated: \"mutation.txt\".",
+          "durationMs": 3,
+          "tool_call_id": "mutation-edit-occurrence",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:3:1:3:4\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 3</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: red\">-Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Три</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-occurrence\" title=\"Открыть сравнение\">Открыть сравнение</a>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Один\r\nДва\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-edit",
+        "name": "Edit",
+        "args": {
+          "new_content": "Первый",
+          "old_content": "Один",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File updated: \"mutation.txt\".",
+          "durationMs": 3,
+          "tool_call_id": "mutation-edit",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:1:1:1:5\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 1</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: red\">-Один</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+Первый</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit\" title=\"Открыть сравнение\">Открыть сравнение</a>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Первый\r\nДва\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-edit-prefix",
+        "name": "Edit",
+        "args": {
+          "new_content": "      2:Второй",
+          "old_content": "      2:Два",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File updated: \"mutation.txt\".",
+          "durationMs": 3,
+          "tool_call_id": "mutation-edit-prefix",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:2:1:2:4\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 2</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: red\">-Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+Второй</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-prefix\" title=\"Открыть сравнение\">Открыть сравнение</a>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Первый\r\nВторой\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-edit-fragment",
+        "name": "Edit",
+        "args": {
+          "new_content": "рой2",
+          "old_content": "рой",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File updated: \"mutation.txt\".",
+          "durationMs": 3,
+          "tool_call_id": "mutation-edit-fragment",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:2:4:2:7\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 2</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: red\">-рой</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+рой2</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-fragment\" title=\"Открыть сравнение\">Открыть сравнение</a>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Первый\r\nВторой2\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-write-exists",
+        "name": "Write",
+        "args": {
+          "content": "none",
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\mutation.txt\" already exists and is not empty. Only if the user explicitly asked to replace this existing file's whole content, call `Write` again with \"overwrite\": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-write-exists",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\mutation.txt\" already exists and is not empty. Only if the user explicitly asked to replace this existing file's whole content, call `Write` again with \"overwrite\": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Первый\r\nВторой2\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-error-delete-refused",
+        "name": "Delete",
+        "args": {
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\mutation.txt\" was not deleted: `Write` refused to overwrite it in this conversation, and deleting it to write it anew would lose the same content that refusal protects. Change only the needed fragments with `Edit`, use \"overwrite\": true only if the user asked to replace the whole file, or ask the user.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-delete-refused",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\mutation.txt\" was not deleted: `Write` refused to overwrite it in this conversation, and deleting it to write it anew would lose the same content that refusal protects. Change only the needed fragments with `Edit`, use \"overwrite\": true only if the user asked to replace the whole file, or ask the user."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "Первый\r\nВторой2\r\nТри\r\n"
+        }
+      },
+      {
+        "id": "mutation-overwrite",
+        "name": "Write",
+        "args": {
+          "content": "a < b\nb & c",
+          "overwrite": true,
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File overwritten: \"C:\\Demo\\mutation.txt\".\n",
+          "durationMs": 3,
+          "tool_call_id": "mutation-overwrite",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> записано <span style=\"color: green; font-weight: bold\">+2</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+a &lt; b</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+b &amp; c</span>\n</code></pre>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": true,
+          "content": "a < b\nb & c"
+        }
+      },
+      {
+        "id": "mutation-delete",
+        "name": "Delete",
+        "args": {
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "File deleted: \"mutation.txt\".",
+          "durationMs": 3,
+          "tool_call_id": "mutation-delete",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> удалено <span style=\"color: red; font-weight: bold\">-2</span>"
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-error-delete-missing",
+        "name": "Delete",
+        "args": {
+          "path": "C:\\Demo\\mutation.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\mutation.txt\" does not exist.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-delete-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\mutation.txt\" does not exist."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      },
+      {
+        "id": "mutation-error-delete-path",
+        "name": "Delete",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "mutation-error-delete-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools.callTools and content replacer. Writable synthetic IFile and JFace document, no editor UI.",
+        "disk": {
+          "name": "mutation.txt",
+          "exists": false
+        }
+      }
+    ],
+    "confirmations": [
+      "mutation-error-delete-refused",
+      "mutation-delete",
+      "mutation-error-delete-missing",
+      "mutation-error-delete-path"
+    ],
+    "executed": [
+      "mutation-error-write-path",
+      "mutation-error-write-content",
+      "mutation-error-write-lines",
+      "mutation-error-write-prefix",
+      "mutation-write",
+      "mutation-error-edit-old",
+      "mutation-error-edit-new",
+      "mutation-error-edit-occurrence",
+      "mutation-error-edit-empty",
+      "mutation-error-edit-prefix",
+      "mutation-error-edit-not-found",
+      "mutation-error-edit-whole",
+      "mutation-error-edit-multiple",
+      "mutation-edit-occurrence",
+      "mutation-edit",
+      "mutation-edit-prefix",
+      "mutation-edit-fragment",
+      "mutation-error-write-exists",
+      "mutation-error-delete-refused",
+      "mutation-overwrite",
+      "mutation-delete",
+      "mutation-error-delete-missing",
+      "mutation-error-delete-path"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-write-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`content` is required.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-write-content",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Unsupported `line_endings`: \"bad\". Use LF, CRLF or CR, or omit it to write `content` as is.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-write-lines",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it from every line and call `Write` again.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-write-prefix",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "`content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it from every line and call `Write` again.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File written: \"C:\\Demo\\mutation.txt\".\n",
+            "durationMs": 3,
+            "tool_call_id": "mutation-write",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> записано <span style=\"color: green; font-weight: bold\">+4</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+Один</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:4:1\">4</a> <span style=\"color: green\">+</span>\n</code></pre>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`old_content` is required and cannot be null.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-old",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`new_content` is required.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-new",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`occurrence` requires non-empty `old_content`, must be a positive one-based index and cannot be combined with `replace_all=true`.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-occurrence",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`old_content` is empty, but the file \"C:\\Demo\\mutation.txt\" is not. An empty `old_content` only fills an empty file. To insert text, set `old_content` to the existing text next to the insertion point and repeat it in `new_content` together with the new text.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-empty",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`new_content` starts every line with a `Read` line-number prefix (like `      1:`). The prefix is not part of the file: strip it and retry.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-prefix",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Original content not found in file. Verify the `old_content`.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-not-found",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`old_content` is the entire content of \"C:\\Demo\\mutation.txt\": that replaces the whole file, which is an overwrite, not an edit. If the user explicitly asked to replace this file's content, use `Write` with \"overwrite\": true. Otherwise put into `old_content` only the fragment that changes.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-whole",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Multiple matches found for `old_content`: 2.\nMatch locations:\n- occurrence 1: line 2, column 1\n- occurrence 2: line 3, column 1\nRetry with `occurrence` set to the numbered exact match you want, or change `old_content` to a unique fragment with more surrounding lines (minimum 3).",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-edit-multiple",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File updated: \"mutation.txt\".",
+            "durationMs": 3,
+            "tool_call_id": "mutation-edit-occurrence",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:3:1:3:4\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 3</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: red\">-Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:3:1\">3</a> <span style=\"color: green\">+Три</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-occurrence\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File updated: \"mutation.txt\".",
+            "durationMs": 3,
+            "tool_call_id": "mutation-edit",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:1:1:1:5\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 1</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: red\">-Один</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+Первый</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File updated: \"mutation.txt\".",
+            "durationMs": 3,
+            "tool_call_id": "mutation-edit-prefix",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:2:1:2:4\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 2</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: red\">-Два</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+Второй</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-prefix\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File updated: \"mutation.txt\".",
+            "durationMs": 3,
+            "tool_call_id": "mutation-edit-fragment",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt:2:4:2:7\" title=\"C:\\Demo\\mutation.txt\">mutation.txt 2</a> изменено <span style=\"color: green; font-weight: bold\">+1</span> <span style=\"color: red; font-weight: bold\">-1</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: red\">-рой</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+рой2</span>\n</code></pre>\n\n<a href=\"edt-diff://mutation-edit-fragment\" title=\"Открыть сравнение\">Открыть сравнение</a>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\mutation.txt\" already exists and is not empty. Only if the user explicitly asked to replace this existing file's whole content, call `Write` again with \"overwrite\": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-write-exists",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\mutation.txt\" already exists and is not empty. Only if the user explicitly asked to replace this existing file's whole content, call `Write` again with \"overwrite\": true. Otherwise tell the user the file exists, or, if the task is to change it, change only the needed fragments with `Edit`; do not replace the whole file through `Edit`.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\mutation.txt\" was not deleted: `Write` refused to overwrite it in this conversation, and deleting it to write it anew would lose the same content that refusal protects. Change only the needed fragments with `Edit`, use \"overwrite\": true only if the user asked to replace the whole file, or ask the user.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-delete-refused",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\mutation.txt\" was not deleted: `Write` refused to overwrite it in this conversation, and deleting it to write it anew would lose the same content that refusal protects. Change only the needed fragments with `Edit`, use \"overwrite\": true only if the user asked to replace the whole file, or ask the user.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File overwritten: \"C:\\Demo\\mutation.txt\".\n",
+            "durationMs": 3,
+            "tool_call_id": "mutation-overwrite",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> записано <span style=\"color: green; font-weight: bold\">+2</span>\n\n<pre style=\"background: var(--code-bg); padding: 6px 8px; border-radius: 2px; color: var(--text-color); white-space: pre; overflow: auto;\"><code> <a href=\"edt-file://C%3A/Demo/mutation.txt:1:1\">1</a> <span style=\"color: green\">+a &lt; b</span>\n <a href=\"edt-file://C%3A/Demo/mutation.txt:2:1\">2</a> <span style=\"color: green\">+b &amp; c</span>\n</code></pre>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "File deleted: \"mutation.txt\".",
+            "durationMs": 3,
+            "tool_call_id": "mutation-delete",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/mutation.txt\" title=\"C:\\Demo\\mutation.txt\">mutation.txt</a> удалено <span style=\"color: red; font-weight: bold\">-2</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\mutation.txt\" does not exist.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-delete-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\mutation.txt\" does not exist.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "mutation-error-delete-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "markers",
+    "rows": [
+      {
+        "id": "markers-set",
+        "name": "SetMarkers",
+        "args": {
+          "markers": [
+            {
+              "marker_highlighted_text": "NPL-754",
+              "marker_line": 2,
+              "message": "Trace issue",
+              "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+              "severity": "warning",
+              "type": "ai_marker"
+            }
+          ],
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Successfully created 1 markers",
+          "durationMs": 3,
+          "tool_call_id": "markers-set",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Маркеры успешно созданы"
+          }
+        },
+        "coverage": "McpTools + SetMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-read",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker",
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 1,\n  \"markers_incomplete\": false,\n  \"required_next_step\": \"Markers remain. Inspect and fix all relevant returned markers before reporting success.\",\n  \"markers\": [\n    {\n      \"id\": 1,\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"start_line\": 2,\n      \"message\": \"Trace issue\",\n      \"type\": \"ai_marker\",\n      \"severity\": \"warning\",\n      \"location\": \"Line 2 [4:11]\",\n      \"marker_highlighted_text\": \"NPL-754\"\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-read",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">1/1</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool + CommonMarkersProvider, synthetic IMarker state"
+      },
+      {
+        "id": "markers-delete",
+        "name": "DeleteMarkers",
+        "args": {
+          "id": 1,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Marker with id 1 deleted successfully",
+          "durationMs": 3,
+          "tool_call_id": "markers-delete",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Маркеры успешно удалены"
+          }
+        },
+        "coverage": "McpTools + DeleteMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-after-delete",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker",
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-after-delete",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool + CommonMarkersProvider, synthetic IMarker state"
+      },
+      {
+        "id": "markers-delete-again-invalid",
+        "name": "DeleteMarkers",
+        "args": {
+          "id": 1,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Marker not found with id: 1",
+          "durationMs": 3,
+          "tool_call_id": "markers-delete-again-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + DeleteMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-delete-invalid",
+        "name": "DeleteMarkers",
+        "args": {
+          "id": 1,
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Project name is required",
+          "durationMs": 3,
+          "tool_call_id": "markers-delete-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + DeleteMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-set-invalid",
+        "name": "SetMarkers",
+        "args": {
+          "markers": [],
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "At least one marker is required",
+          "durationMs": 3,
+          "tool_call_id": "markers-set-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + SetMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-rollback-invalid",
+        "name": "SetMarkers",
+        "args": {
+          "markers": [
+            {
+              "marker_highlighted_text": "NPL-754",
+              "marker_line": 2,
+              "message": "Trace issue",
+              "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+              "severity": "warning",
+              "type": "ai_marker"
+            },
+            {
+              "marker_highlighted_text": "MISSING",
+              "marker_line": 2,
+              "message": "Trace issue",
+              "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+              "severity": "warning",
+              "type": "ai_marker"
+            },
+            {
+              "action_title": "Fix",
+              "marker_highlighted_text": "NPL-754",
+              "marker_line": 2,
+              "message": "Trace issue",
+              "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+              "severity": "warning",
+              "type": "ai_marker"
+            }
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "Completed with errors: Marker [1] error: Target content not found in line 2.\nSearch text: \"MISSING\"\nContext around line: Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n; Marker [2] error: action_prompt, action_title, and action_description must be provided together for ai_marker; . Markers set: 1",
+          "durationMs": 3,
+          "tool_call_id": "markers-rollback-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + SetMarkersMcpTool, synthetic IMarker state, JFace Document and SimpleReplacer"
+      },
+      {
+        "id": "markers-after-rollback",
+        "name": "GetMarkers",
+        "args": {
+          "marker_type": "ai_marker",
+          "path": "C:\\Demo\\src\\CommonModules\\Trace\\Module.bsl",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-after-rollback",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>"
+          }
+        },
+        "coverage": "McpTools + GetMarkersMcpTool + CommonMarkersProvider, synthetic IMarker state"
+      },
+      {
+        "id": "markers-list",
+        "name": "Skills",
+        "args": {
+          "action": "list"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"skill_id\": \"trace\",\n    \"name\": \"Trace\",\n    \"source\": \"project\",\n    \"tools\": [],\n    \"description\": \"Read the BSL module\"\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "markers-list",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 Skills"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-read-skill",
+        "name": "Skills",
+        "args": {
+          "action": "read",
+          "skill_id": "trace"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"skill_id\": \"trace\",\n  \"source\": \"project\",\n  \"path\": \"C:\\\\Demo\\\\.workmate\\\\skills\\\\trace\\\\SKILL.md\",\n  \"content\": \"---\\nname: Trace\\ndescription: Read the BSL module\\n---\\nInspect Trace.\\n\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-read-skill",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 Skills"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-read-invalid",
+        "name": "Skills",
+        "args": {
+          "action": "read",
+          "skill_id": "absent"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Error: \"Skill resource not found: skills/absent/SKILL.md\"",
+          "durationMs": 3,
+          "tool_call_id": "markers-read-invalid",
+          "status": "error",
+          "details": {
+            "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-tool-invalid",
+        "name": "Skills",
+        "args": {
+          "action": "read",
+          "skill_id": "trace",
+          "tool_id": "Absent"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Error: \"Skill resource not found: skills/trace/tools/Absent.json\"",
+          "durationMs": 3,
+          "tool_call_id": "markers-tool-invalid",
+          "status": "error",
+          "details": {
+            "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-no-id-invalid",
+        "name": "Skills",
+        "args": {
+          "action": "read"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Error: \"skill_id is required for action 'read'\"",
+          "durationMs": 3,
+          "tool_call_id": "markers-no-id-invalid",
+          "status": "error",
+          "details": {
+            "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-unknown-invalid",
+        "name": "Skills",
+        "args": {
+          "action": "unknown"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Error: \"Unknown action 'unknown'. Expected one of: list, read, create, reset\"",
+          "durationMs": 3,
+          "tool_call_id": "markers-unknown-invalid",
+          "status": "error",
+          "details": {
+            "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-action-invalid",
+        "name": "Skills",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "Error: \"action is required: list, read, create, reset\"",
+          "durationMs": 3,
+          "tool_call_id": "markers-action-invalid",
+          "status": "error",
+          "details": {
+            "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>"
+          }
+        },
+        "coverage": "McpTools + SkillsMcpTool + SkillRegistry + SkillResourceResolver, project skill, no bundles or overrides"
+      },
+      {
+        "id": "markers-scan",
+        "name": "ImportProjects",
+        "args": {
+          "operation": "scan",
+          "path": "C:\\Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"scan\",\n  \"root\": \"C:\\\\Demo\",\n  \"projects\": [\n    {\n      \"name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\",\n      \"kind\": \"eclipse\",\n      \"natures\": []\n    }\n  ],\n  \"warnings\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-scan",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено проектов: 1 в `C:\\\\Demo`"
+          }
+        },
+        "coverage": "McpTools + ImportProjectsMcpTool + WorkspaceProjectImporter.scan + ProjectDescriptionReader, no workspace changes"
+      },
+      {
+        "id": "markers-scan-src",
+        "name": "ImportProjects",
+        "args": {
+          "operation": "scan",
+          "path": "C:\\Demo\\src"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"scan\",\n  \"root\": \"C:\\\\Demo\\\\src\",\n  \"projects\": [],\n  \"warnings\": [\n    \"No project found under C:\\\\Demo\\\\src. Nothing can be imported: the repository has no .project file. Report this instead of claiming the workspace was loaded.\"\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "markers-scan-src",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Найдено проектов: 0 в `C:\\\\Demo\\\\src`"
+          }
+        },
+        "coverage": "McpTools + ImportProjectsMcpTool + WorkspaceProjectImporter.scan + ProjectDescriptionReader, no workspace changes"
+      },
+      {
+        "id": "markers-operation-invalid",
+        "name": "ImportProjects",
+        "args": {
+          "operation": "unknown",
+          "path": "C:\\Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Unknown operation \"unknown\". Use one of: scan, import, remove.",
+          "durationMs": 3,
+          "tool_call_id": "markers-operation-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + ImportProjectsMcpTool + WorkspaceProjectImporter.scan + ProjectDescriptionReader, no workspace changes"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "markers-set",
+      "markers-read",
+      "markers-delete",
+      "markers-after-delete",
+      "markers-delete-again-invalid",
+      "markers-delete-invalid",
+      "markers-set-invalid",
+      "markers-rollback-invalid",
+      "markers-after-rollback",
+      "markers-list",
+      "markers-read-skill",
+      "markers-read-invalid",
+      "markers-tool-invalid",
+      "markers-no-id-invalid",
+      "markers-unknown-invalid",
+      "markers-action-invalid",
+      "markers-scan",
+      "markers-scan-src",
+      "markers-operation-invalid"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "Successfully created 1 markers",
+            "durationMs": 3,
+            "tool_call_id": "markers-set",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Маркеры успешно созданы",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 1,\n  \"markers_incomplete\": false,\n  \"required_next_step\": \"Markers remain. Inspect and fix all relevant returned markers before reporting success.\",\n  \"markers\": [\n    {\n      \"id\": 1,\n      \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n      \"start_line\": 2,\n      \"message\": \"Trace issue\",\n      \"type\": \"ai_marker\",\n      \"severity\": \"warning\",\n      \"location\": \"Line 2 [4:11]\",\n      \"marker_highlighted_text\": \"NPL-754\"\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-read",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">1/1</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Marker with id 1 deleted successfully",
+            "durationMs": 3,
+            "tool_call_id": "markers-delete",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Маркеры успешно удалены",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-after-delete",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Marker not found with id: 1",
+            "durationMs": 3,
+            "tool_call_id": "markers-delete-again-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Project name is required",
+            "durationMs": 3,
+            "tool_call_id": "markers-delete-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "At least one marker is required",
+            "durationMs": 3,
+            "tool_call_id": "markers-set-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Completed with errors: Marker [1] error: Target content not found in line 2.\nSearch text: \"MISSING\"\nContext around line: Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n; Marker [2] error: action_prompt, action_title, and action_description must be provided together for ai_marker; . Markers set: 1",
+            "durationMs": 3,
+            "tool_call_id": "markers-rollback-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"total_markers\": 0,\n  \"markers_incomplete\": false,\n  \"markers\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-after-rollback",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Загружено маркеров <span style=\"color: green; font-weight: bold\">0/0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"skill_id\": \"trace\",\n    \"name\": \"Trace\",\n    \"source\": \"project\",\n    \"tools\": [],\n    \"description\": \"Read the BSL module\"\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "markers-list",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 Skills",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"skill_id\": \"trace\",\n  \"source\": \"project\",\n  \"path\": \"C:\\\\Demo\\\\.workmate\\\\skills\\\\trace\\\\SKILL.md\",\n  \"content\": \"---\\nname: Trace\\ndescription: Read the BSL module\\n---\\nInspect Trace.\\n\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-read-skill",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 Skills",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Error: \"Skill resource not found: skills/absent/SKILL.md\"",
+            "durationMs": 3,
+            "tool_call_id": "markers-read-invalid",
+            "status": "error",
+            "details": {
+              "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Error: \"Skill resource not found: skills/trace/tools/Absent.json\"",
+            "durationMs": 3,
+            "tool_call_id": "markers-tool-invalid",
+            "status": "error",
+            "details": {
+              "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Error: \"skill_id is required for action 'read'\"",
+            "durationMs": 3,
+            "tool_call_id": "markers-no-id-invalid",
+            "status": "error",
+            "details": {
+              "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Error: \"Unknown action 'unknown'. Expected one of: list, read, create, reset\"",
+            "durationMs": 3,
+            "tool_call_id": "markers-unknown-invalid",
+            "status": "error",
+            "details": {
+              "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Error: \"action is required: list, read, create, reset\"",
+            "durationMs": 3,
+            "tool_call_id": "markers-action-invalid",
+            "status": "error",
+            "details": {
+              "response_markdown": "🚀 Skills\r\n\r\n\r\n\r\n<span style=\"color: red; font-weight: normal; opacity: 0.3\">❌</span><span style=\"font-weight: normal; opacity: 0.3\"> Ошибка</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"scan\",\n  \"root\": \"C:\\\\Demo\",\n  \"projects\": [\n    {\n      \"name\": \"Demo\",\n      \"path\": \"C:\\\\Demo\",\n      \"kind\": \"eclipse\",\n      \"natures\": []\n    }\n  ],\n  \"warnings\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-scan",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено проектов: 1 в `C:\\\\Demo`",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"scan\",\n  \"root\": \"C:\\\\Demo\\\\src\",\n  \"projects\": [],\n  \"warnings\": [\n    \"No project found under C:\\\\Demo\\\\src. Nothing can be imported: the repository has no .project file. Report this instead of claiming the workspace was loaded.\"\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "markers-scan-src",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Найдено проектов: 0 в `C:\\\\Demo\\\\src`",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Unknown operation \"unknown\". Use one of: scan, import, remove.",
+            "durationMs": 3,
+            "tool_call_id": "markers-operation-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "shell",
+    "rows": [
+      {
+        "id": "ide-shell-session",
+        "name": "JShellSession",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-session",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "Сеанс выполнения кода создан"
+          }
+        },
+        "coverage": "McpTools + JShellSessionMcpTool + JShellSession, fixed session id, synthetic workbench without IHandlerService, no evaluation"
+      },
+      {
+        "id": "ide-shell-repl_session_id-invalid",
+        "name": "JShell",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `repl_session_id`. Use JShellSession tool to create a session first.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-repl_session_id-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell-code-invalid",
+        "name": "JShell",
+        "args": {
+          "repl_session_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `code`.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-code-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell-scope-invalid",
+        "name": "JShell",
+        "args": {
+          "code": "int total = 2 + 3;",
+          "repl_session_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `scope`. Allowed values: eclipse.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-scope-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell-request_description-invalid",
+        "name": "JShell",
+        "args": {
+          "code": "int total = 2 + 3;",
+          "repl_session_id": "00000000-0000-4000-8000-000000000001",
+          "scope": "eclipse"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `request_description`.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-request_description-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell-response_description-invalid",
+        "name": "JShell",
+        "args": {
+          "code": "int total = 2 + 3;",
+          "repl_session_id": "00000000-0000-4000-8000-000000000001",
+          "request_description": "Calculate total",
+          "scope": "eclipse"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `response_description`.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-response_description-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell-manual_ids-invalid",
+        "name": "JShell",
+        "args": {
+          "code": "int total = 2 + 3;",
+          "repl_session_id": "00000000-0000-4000-8000-000000000001",
+          "request_description": "Calculate total",
+          "response_description": "Calculated total",
+          "scope": "eclipse"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `manual_ids`. Call JShellManual first and pass back the `manual_id` value(s) you received. This parameter forces you to load the scenario-specific guide before any EDT metadata or project CRUD via JShell.",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell-manual_ids-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      },
+      {
+        "id": "ide-shell",
+        "name": "JShell",
+        "args": {
+          "code": "int total = 2 + 3;",
+          "manual_ids": [
+            "workspace_projects"
+          ],
+          "repl_session_id": "00000000-0000-4000-8000-000000000001",
+          "request_description": "Calculate total",
+          "response_description": "Calculated total",
+          "scope": "eclipse"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ],\n  \"std_out\": \"\",\n  \"std_err\": \"\",\n  \"compilation_errors\": [],\n  \"runtime_errors\": []\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-shell",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "Calculated total\n\n**Details**\n\n```java\nint total = 2 + 3;\n```"
+          }
+        },
+        "coverage": "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "ide-shell-session",
+      "ide-shell-repl_session_id-invalid",
+      "ide-shell-code-invalid",
+      "ide-shell-scope-invalid",
+      "ide-shell-request_description-invalid",
+      "ide-shell-response_description-invalid",
+      "ide-shell-manual_ids-invalid",
+      "ide-shell"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-session",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "Сеанс выполнения кода создан",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    },
+    "continuation": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a2",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "Missing required parameter `repl_session_id`. Use JShellSession tool to create a session first.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-repl_session_id-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `code`.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-code-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `scope`. Allowed values: eclipse.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-scope-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `request_description`.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-request_description-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `response_description`.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-response_description-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `manual_ids`. Call JShellManual first and pass back the `manual_id` value(s) you received. This parameter forces you to load the scenario-specific guide before any EDT metadata or project CRUD via JShell.",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell-manual_ids-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"repl_session_id\": \"00000000-0000-4000-8000-000000000001\",\n  \"available_bindings\": [\n    \"workspaceRoot\",\n    \"workbench\",\n    \"commandService\"\n  ],\n  \"std_out\": \"\",\n  \"std_err\": \"\",\n  \"compilation_errors\": [],\n  \"runtime_errors\": []\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-shell",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "Calculated total\n\n**Details**\n\n```java\nint total = 2 + 3;\n```",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "visual",
+    "rows": [
+      {
+        "id": "visual-error-path",
+        "name": "Svg",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`path` is required.",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-path",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-extension",
+        "name": "Svg",
+        "args": {
+          "path": "C:\\Demo\\visual.txt"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`path` must end with \".svg\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-extension",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-action",
+        "name": "Svg",
+        "args": {
+          "action": "other",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`action` must be one of \"save\", \"check\", \"preview\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-action",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-save",
+        "name": "Svg",
+        "args": {
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`content` is required for action \"save\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-save",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-check",
+        "name": "Svg",
+        "args": {
+          "action": "check",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`content` is required for action \"check\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-check",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-missing",
+        "name": "Svg",
+        "args": {
+          "action": "preview",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "The file \"C:\\Demo\\visual.svg\" does not exist.",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "The file \"C:\\Demo\\visual.svg\" does not exist."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-check",
+        "name": "Svg",
+        "args": {
+          "action": "check",
+          "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect y=\"2\" x=\"1\" width=\"4\" height=\"5\"/><text>Тест &amp; текст</text></svg>",
+          "path": "C:\\Demo\\visual.svg",
+          "title": "Тест & <текст>"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG is valid. 3 elements, viewBox \"0 0 20 10\", no fixed width/height, <style>: no.\nTop-level elements: rect (1), text (1).\nNothing needed fixing. Nothing was written to disk.",
+          "durationMs": 3,
+          "tool_call_id": "visual-check",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<div style=\"font-weight:600;margin-bottom:4px;\">Тест &amp; &lt;текст&gt;</div>\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-check-dimensions",
+        "name": "Svg",
+        "args": {
+          "action": " CHECK ",
+          "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" height=\"50\" width=\"100\"><g><circle/></g><g/></svg>",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG is valid. 4 elements, no viewBox, width 100, height 50, <style>: no.\nTop-level elements: g (2).\n1 issue(s) would be fixed automatically:\n- NO_VIEWBOX: Root <svg> has no viewBox; the picture may not scale cleanly in the chat or in an editor.\nApply these fixes to your markup, then call Svg with action \"save\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-check-dimensions",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNTAiIHdpZHRoPSIxMDAiPjxnPjxjaXJjbGUvPjwvZz48Zy8+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">no viewBox &middot; 4 elements &middot; 130 B</span>\n\n<div style=\"color:#b06000;font-weight:600;\">Fixed automatically</div>\n<ul><li>Root &lt;svg&gt; has no viewBox; the picture may not scale cleanly in the chat or in an editor.</li></ul>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-check-empty",
+        "name": "Svg",
+        "args": {
+          "action": "check",
+          "content": "<svg/>",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG is valid. 1 element, no viewBox, no fixed width/height, <style>: no.\n2 issue(s) would be fixed automatically:\n- MISSING_XMLNS_FIXED line 1: The root <svg> had no xmlns; \"http://www.w3.org/2000/svg\" was added.\n- NO_VIEWBOX: Root <svg> has no viewBox; the picture may not scale cleanly in the chat or in an editor.\nApply these fixes to your markup, then call Svg with action \"save\".",
+          "durationMs": 3,
+          "tool_call_id": "visual-check-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4K\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">no viewBox &middot; 1 element &middot; 81 B</span>\n\n<div style=\"color:#b06000;font-weight:600;\">Fixed automatically</div>\n<ul><li>The root &lt;svg&gt; had no xmlns; &quot;http://www.w3.org/2000/svg&quot; was added.</li><li>Root &lt;svg&gt; has no viewBox; the picture may not scale cleanly in the chat or in an editor.</li></ul>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-check-invalid",
+        "name": "Svg",
+        "args": {
+          "action": "check",
+          "content": "<rect/>",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG is not well-formed XML and cannot be saved.\nNo <svg> root element was found.\nNothing was written to disk. Fix the markup and call Svg again.",
+          "durationMs": 3,
+          "tool_call_id": "visual-check-invalid",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-error-save-invalid",
+        "name": "Svg",
+        "args": {
+          "action": "save",
+          "content": "<rect/>",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG is not well-formed XML and cannot be saved.\nNo <svg> root element was found.\nNothing was written to disk. Fix the markup and call Svg again.",
+          "durationMs": 3,
+          "tool_call_id": "visual-error-save-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI."
+      },
+      {
+        "id": "visual-save",
+        "name": "Svg",
+        "args": {
+          "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect y=\"2\" x=\"1\" width=\"4\" height=\"5\"/><text>Тест &amp; текст</text></svg>",
+          "path": "C:\\Demo\\visual.svg"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG saved: \"C:\\Demo\\visual.svg\" (184 B, 3 elements, viewBox \"0 0 20 10\").\nPreview is displayed in the chat.",
+          "durationMs": 3,
+          "tool_call_id": "visual-save",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/visual.svg\" title=\"C:\\Demo\\visual.svg\">visual.svg</a> сохранён <span style=\"color: green; font-weight: bold\">184 B</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI.",
+        "saved": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect height=\"5\" width=\"4\" x=\"1\" y=\"2\"/><text>Тест &amp; текст</text></svg>\n"
+      },
+      {
+        "id": "visual-preview",
+        "name": "Svg",
+        "args": {
+          "action": "preview",
+          "path": "C:\\Demo\\visual.svg",
+          "title": "Preview"
+        },
+        "result": {
+          "role": "tool",
+          "content": "SVG preview displayed: \"C:\\Demo\\visual.svg\" (184 B, 3 elements, viewBox \"0 0 20 10\").",
+          "durationMs": 3,
+          "tool_call_id": "visual-preview",
+          "status": "ok",
+          "details": {
+            "auto_call": false,
+            "response_markdown": "<a href=\"edt-file://C%3A/Demo/visual.svg\" title=\"C:\\Demo\\visual.svg\">visual.svg</a>\n\n<div style=\"font-weight:600;margin-bottom:4px;\">Preview</div>\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>"
+          }
+        },
+        "coverage": "Original SvgMcpTool and SvgSanitizer. In-memory project file only, no UI.",
+        "saved": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect height=\"5\" width=\"4\" x=\"1\" y=\"2\"/><text>Тест &amp; текст</text></svg>\n"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "visual-error-path",
+      "visual-error-extension",
+      "visual-error-action",
+      "visual-error-save",
+      "visual-error-check",
+      "visual-error-missing",
+      "visual-check",
+      "visual-check-dimensions",
+      "visual-check-empty",
+      "visual-check-invalid",
+      "visual-error-save-invalid",
+      "visual-save",
+      "visual-preview"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "`path` is required.",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-path",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`path` must end with \".svg\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-extension",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`action` must be one of \"save\", \"check\", \"preview\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-action",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`content` is required for action \"save\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-save",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`content` is required for action \"check\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-check",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "The file \"C:\\Demo\\visual.svg\" does not exist.",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "The file \"C:\\Demo\\visual.svg\" does not exist.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG is valid. 3 elements, viewBox \"0 0 20 10\", no fixed width/height, <style>: no.\nTop-level elements: rect (1), text (1).\nNothing needed fixing. Nothing was written to disk.",
+            "durationMs": 3,
+            "tool_call_id": "visual-check",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<div style=\"font-weight:600;margin-bottom:4px;\">Тест &amp; &lt;текст&gt;</div>\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG is valid. 4 elements, no viewBox, width 100, height 50, <style>: no.\nTop-level elements: g (2).\n1 issue(s) would be fixed automatically:\n- NO_VIEWBOX: Root <svg> has no viewBox; the picture may not scale cleanly in the chat or in an editor.\nApply these fixes to your markup, then call Svg with action \"save\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-check-dimensions",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNTAiIHdpZHRoPSIxMDAiPjxnPjxjaXJjbGUvPjwvZz48Zy8+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">no viewBox &middot; 4 elements &middot; 130 B</span>\n\n<div style=\"color:#b06000;font-weight:600;\">Fixed automatically</div>\n<ul><li>Root &lt;svg&gt; has no viewBox; the picture may not scale cleanly in the chat or in an editor.</li></ul>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG is valid. 1 element, no viewBox, no fixed width/height, <style>: no.\n2 issue(s) would be fixed automatically:\n- MISSING_XMLNS_FIXED line 1: The root <svg> had no xmlns; \"http://www.w3.org/2000/svg\" was added.\n- NO_VIEWBOX: Root <svg> has no viewBox; the picture may not scale cleanly in the chat or in an editor.\nApply these fixes to your markup, then call Svg with action \"save\".",
+            "durationMs": 3,
+            "tool_call_id": "visual-check-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4K\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">no viewBox &middot; 1 element &middot; 81 B</span>\n\n<div style=\"color:#b06000;font-weight:600;\">Fixed automatically</div>\n<ul><li>The root &lt;svg&gt; had no xmlns; &quot;http://www.w3.org/2000/svg&quot; was added.</li><li>Root &lt;svg&gt; has no viewBox; the picture may not scale cleanly in the chat or in an editor.</li></ul>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG is not well-formed XML and cannot be saved.\nNo <svg> root element was found.\nNothing was written to disk. Fix the markup and call Svg again.",
+            "durationMs": 3,
+            "tool_call_id": "visual-check-invalid",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<span style=\"color: gray; font-weight: bold\">Проверить SVG</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG is not well-formed XML and cannot be saved.\nNo <svg> root element was found.\nNothing was written to disk. Fix the markup and call Svg again.",
+            "durationMs": 3,
+            "tool_call_id": "visual-error-save-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG saved: \"C:\\Demo\\visual.svg\" (184 B, 3 elements, viewBox \"0 0 20 10\").\nPreview is displayed in the chat.",
+            "durationMs": 3,
+            "tool_call_id": "visual-save",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/visual.svg\" title=\"C:\\Demo\\visual.svg\">visual.svg</a> сохранён <span style=\"color: green; font-weight: bold\">184 B</span>\n\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "SVG preview displayed: \"C:\\Demo\\visual.svg\" (184 B, 3 elements, viewBox \"0 0 20 10\").",
+            "durationMs": 3,
+            "tool_call_id": "visual-preview",
+            "status": "ok",
+            "details": {
+              "auto_call": false,
+              "response_markdown": "<a href=\"edt-file://C%3A/Demo/visual.svg\" title=\"C:\\Demo\\visual.svg\">visual.svg</a>\n\n<div style=\"font-weight:600;margin-bottom:4px;\">Preview</div>\n<img alt=\"SVG preview\" style=\"max-width:100%;max-height:480px;height:auto;background:#ffffff;border:1px solid rgba(128,128,128,0.35);border-radius:4px;padding:4px;\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAxMCI+PHJlY3QgaGVpZ2h0PSI1IiB3aWR0aD0iNCIgeD0iMSIgeT0iMiIvPjx0ZXh0PtCi0LXRgdGCICZhbXA7INGC0LXQutGB0YI8L3RleHQ+PC9zdmc+Cg==\" />\n\n<span style=\"color:gray;opacity:0.7;font-size:0.85em;\">viewBox &quot;0 0 20 10&quot; &middot; 3 elements &middot; 184 B</span>",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "external",
+    "rows": [
+      {
+        "id": "external-fetch-required",
+        "name": "Fetch",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`url` is required.",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-required",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-blank",
+        "name": "Fetch",
+        "args": {
+          "url": "  "
+        },
+        "result": {
+          "role": "tool",
+          "content": "`url` is required.",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-relative",
+        "name": "Fetch",
+        "args": {
+          "url": "docs/page"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`url` must be an absolute URL, for example \"https://example.com\". Got: \"docs/page\".",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-relative",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-invalid",
+        "name": "Fetch",
+        "args": {
+          "url": "https://example.test/bad path"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`url` is not a valid URI: \"https://example.test/bad path\".",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-invalid",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-escape",
+        "name": "Fetch",
+        "args": {
+          "url": "https://example.test/%zz"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`url` is not a valid URI: \"https://example.test/%zz\".",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-escape",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-scheme",
+        "name": "Fetch",
+        "args": {
+          "url": "ftp://example.test/doc"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Only `http` and `https` URLs are supported, got scheme \"ftp\".",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-scheme",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-user",
+        "name": "Fetch",
+        "args": {
+          "url": "https://demo@example.test/page"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`url` must not contain user credentials.",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-user",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-search",
+        "name": "Fetch",
+        "args": {
+          "url": "https://docs.google.test/"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Web search is not available in this environment.https://docs.google.test/\" points at the google search service, and requests to search engines are blocked. Do not call this tool for web search and do not look for a workaround: do not retry with another search engine, do not use a mirror, a cache or a proxy, and do not try to pass a search query as a plain URL. Tell the user that web search is unavailable here and continue with the sources you already have: the project files, the IDE context and the workspace. If a specific page is needed, ask the user for its exact URL instead of searching for it.",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-search",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Web search is not available in this environment.https://docs.google.test/\" points at the google search service, and requests to search engines are blocked. Do not call this tool for web search and do not look for a workaround: do not retry with another search engine, do not use a mirror, a cache or a proxy, and do not try to pass a search query as a plain URL. Tell the user that web search is unavailable here and continue with the sources you already have: the project files, the IDE context and the workspace. If a specific page is needed, ask the user for its exact URL instead of searching for it."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-fetch-type",
+        "name": "Fetch",
+        "args": {
+          "url": []
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. Use this example: {\"url\":\"https://example.com\"}",
+          "durationMs": 3,
+          "tool_call_id": "external-fetch-type",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and FetchMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-execute-required",
+        "name": "Execute",
+        "args": {},
+        "result": {
+          "role": "tool",
+          "content": "`executable` cannot be empty.",
+          "durationMs": 3,
+          "tool_call_id": "external-execute-required",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and ExecuteMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-execute-blank",
+        "name": "Execute",
+        "args": {
+          "executable": "  "
+        },
+        "result": {
+          "role": "tool",
+          "content": "`executable` cannot be empty.",
+          "durationMs": 3,
+          "tool_call_id": "external-execute-blank",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and ExecuteMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-execute-args",
+        "name": "Execute",
+        "args": {
+          "args": "invalid"
+        },
+        "result": {
+          "role": "tool",
+          "content": "`executable` cannot be empty.",
+          "durationMs": 3,
+          "tool_call_id": "external-execute-args",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and ExecuteMcpTool argument validation only. No HTTP or process execution."
+      },
+      {
+        "id": "external-execute-timeout",
+        "name": "Execute",
+        "args": {
+          "timeout": "invalid"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\"executable\":\"cmd\",\"working_directory\":\"C:\\\\\",\"args\":[\"/c\",\"whoami\"],\"timeout\":3}",
+          "durationMs": 3,
+          "tool_call_id": "external-execute-timeout",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "Original McpTools and ExecuteMcpTool argument validation only. No HTTP or process execution."
+      }
+    ],
+    "confirmations": [
+      "external-execute-required",
+      "external-execute-blank",
+      "external-execute-args",
+      "external-execute-timeout"
+    ],
+    "executed": [
+      "external-fetch-required",
+      "external-fetch-blank",
+      "external-fetch-relative",
+      "external-fetch-invalid",
+      "external-fetch-escape",
+      "external-fetch-scheme",
+      "external-fetch-user",
+      "external-fetch-search",
+      "external-fetch-type",
+      "external-execute-required",
+      "external-execute-blank",
+      "external-execute-args",
+      "external-execute-timeout"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "`url` is required.",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-required",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`url` is required.",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`url` must be an absolute URL, for example \"https://example.com\". Got: \"docs/page\".",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-relative",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`url` is not a valid URI: \"https://example.test/bad path\".",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-invalid",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`url` is not a valid URI: \"https://example.test/%zz\".",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-escape",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Only `http` and `https` URLs are supported, got scheme \"ftp\".",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-scheme",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`url` must not contain user credentials.",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-user",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Web search is not available in this environment.https://docs.google.test/\" points at the google search service, and requests to search engines are blocked. Do not call this tool for web search and do not look for a workaround: do not retry with another search engine, do not use a mirror, a cache or a proxy, and do not try to pass a search query as a plain URL. Tell the user that web search is unavailable here and continue with the sources you already have: the project files, the IDE context and the workspace. If a specific page is needed, ask the user for its exact URL instead of searching for it.",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-search",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Web search is not available in this environment.https://docs.google.test/\" points at the google search service, and requests to search engines are blocked. Do not call this tool for web search and do not look for a workaround: do not retry with another search engine, do not use a mirror, a cache or a proxy, and do not try to pass a search query as a plain URL. Tell the user that web search is unavailable here and continue with the sources you already have: the project files, the IDE context and the workspace. If a specific page is needed, ask the user for its exact URL instead of searching for it.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. Use this example: {\"url\":\"https://example.com\"}",
+            "durationMs": 3,
+            "tool_call_id": "external-fetch-type",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`executable` cannot be empty.",
+            "durationMs": 3,
+            "tool_call_id": "external-execute-required",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`executable` cannot be empty.",
+            "durationMs": 3,
+            "tool_call_id": "external-execute-blank",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`executable` cannot be empty.",
+            "durationMs": 3,
+            "tool_call_id": "external-execute-args",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\"executable\":\"cmd\",\"working_directory\":\"C:\\\\\",\"args\":[\"/c\",\"whoami\"],\"timeout\":3}",
+            "durationMs": 3,
+            "tool_call_id": "external-execute-timeout",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "group": "metadata",
+    "rows": [
+      {
+        "id": "metadata-error-no-project",
+        "name": "1C_GetObject",
+        "args": {
+          "object_id": 754
+        },
+        "result": {
+          "role": "tool",
+          "content": "Project name is required. No 1C project is open in the workspace.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-no-project",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Project name is required. No 1C project is open in the workspace."
+          }
+        },
+        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+      },
+      {
+        "id": "metadata-error-no-id",
+        "name": "1C_GetObject",
+        "args": {
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Object id is required.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-no-id",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+      },
+      {
+        "id": "metadata-error-id-type",
+        "name": "1C_GetObject",
+        "args": {
+          "object_id": "Catalog.Products",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Cannot deserialize arguments. Use this example: {\n  \"project_name\": \"MyProject\",\n  \"object_id\": 17239405821723\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-id-type",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+      },
+      {
+        "id": "metadata-error-missing",
+        "name": "1C_GetObject",
+        "args": {
+          "object_id": 754,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Object not found: 754 in project Demo.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-missing",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Object not found: 754 in project Demo."
+          }
+        },
+        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+      },
+      {
+        "id": "metadata-error-no-query",
+        "name": "1C_Find",
+        "args": {
+          "project_names": [
+            "Demo"
+          ]
+        },
+        "result": {
+          "role": "tool",
+          "content": "`search_query` cannot be empty.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-no-query",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-error-no-projects",
+        "name": "1C_Find",
+        "args": {
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "At least one project must be specified in `project_names`. No 1C project is open in the workspace.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-no-projects",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "At least one project must be specified in `project_names`. No 1C project is open in the workspace."
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-error-invalid-area",
+        "name": "1C_Find",
+        "args": {
+          "in": [
+            "bad"
+          ],
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Invalid values for parameter `in`: bad. Valid values: metadata, addressing_attributes, attributes, columns, commands, dcs, dimensions, forms, dynamic_list_query, tabular_sections, resources, templates, values, modules, recalculations, fields, restriction_template, rls_condition.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-invalid-area",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Invalid values for parameter `in`: bad. Valid values: metadata, addressing_attributes, attributes, columns, commands, dcs, dimensions, forms, dynamic_list_query, tabular_sections, resources, templates, values, modules, recalculations, fields, restriction_template, rls_condition."
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-error-invalid-for",
+        "name": "1C_Find",
+        "args": {
+          "for": [
+            "bad"
+          ],
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Invalid values for parameter `for`: bad. Valid values: language_elements, ui_strings, comments.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-invalid-for",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Invalid values for parameter `for`: bad. Valid values: language_elements, ui_strings, comments."
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-error-invalid-scope",
+        "name": "1C_Find",
+        "args": {
+          "project_names": [
+            "Demo"
+          ],
+          "scopes": [
+            "bad"
+          ],
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Invalid values for parameter `scopes`: bad. Valid values: configurations, subsystems, common_modules, session_parameters, roles, common_attributes, exchange_plans, filter_criteria, event_subscriptions, scheduled_jobs, bots, functional_options, functional_option_parameters, defined_types, settings_storages, common_forms, common_commands, command_groups, common_templates, common_pictures, xdto_packages, web_services, web_socket_clients, http_services, ws_references, integration_services, palette_colors, style_items, styles, languages, constants, catalogs, documents, document_numerators, sequences, document_journals, enums, reports, external_reports, data_processors, external_data_processors, charts_of_characteristic_types, charts_of_accounts, charts_of_calculation_types, information_registers, accumulation_registers, accounting_registers, calculation_registers, business_processes, tasks, external_data_sources.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-invalid-scope",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Invalid values for parameter `scopes`: bad. Valid values: configurations, subsystems, common_modules, session_parameters, roles, common_attributes, exchange_plans, filter_criteria, event_subscriptions, scheduled_jobs, bots, functional_options, functional_option_parameters, defined_types, settings_storages, common_forms, common_commands, command_groups, common_templates, common_pictures, xdto_packages, web_services, web_socket_clients, http_services, ws_references, integration_services, palette_colors, style_items, styles, languages, constants, catalogs, documents, document_numerators, sequences, document_journals, enums, reports, external_reports, data_processors, external_data_processors, charts_of_characteristic_types, charts_of_accounts, charts_of_calculation_types, information_registers, accumulation_registers, accounting_registers, calculation_registers, business_processes, tasks, external_data_sources."
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-error-batch",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operations": []
+        },
+        "result": {
+          "role": "tool",
+          "content": "`operations` must be a non-empty array of operation objects, each holding the arguments of one call, for example {\"operations\":[{\"operation\":\"addFormAttribute\", ...}, {\"operation\":\"addFormField\", ...}]}.",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-batch",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-error-params",
+        "name": "1C_EditMetadata",
+        "args": {
+          "dry_run": true,
+          "operation": "addObjectAttribute",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `object_name` for operation `addObjectAttribute`.\nMissing required parameter `name` for operation `addObjectAttribute`.\nMissing required parameter `type` for operation `addObjectAttribute`.\nCorrect example for operation `addObjectAttribute`: {\"operation\":\"addObjectAttribute\",\"project_name\":\"MyProject\",\"object_name\":\"Catalog.Products\",\"name\":\"Article\",\"type\":\"String\",\"length\":20}\nExample using recognized arguments (replace any example values): {\"operation\":\"addObjectAttribute\",\"project_name\":\"Demo\",\"object_name\":\"Catalog.Products\",\"name\":\"Article\",\"type\":\"String\",\"length\":20,\"dry_run\":true}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-params",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-error-no-name",
+        "name": "1C_EditMetadata",
+        "args": {
+          "dry_run": true,
+          "object_name": "Enum.Status",
+          "operation": "addEnumValue",
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "Missing required parameter `name` for operation `addEnumValue`.\nCorrect example for operation `addEnumValue`: {\"operation\":\"addEnumValue\",\"project_name\":\"MyProject\",\"object_name\":\"Enum.Status\",\"name\":\"New\"}\nExample using recognized arguments (replace any example values): {\"operation\":\"addEnumValue\",\"project_name\":\"Demo\",\"object_name\":\"Enum.Status\",\"name\":\"New\",\"dry_run\":true}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-error-no-name",
+          "status": "error",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Попробуем другой способ ..."
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-help-addObjectAttribute",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operation": "help",
+          "topic": "addObjectAttribute"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"addObjectAttribute\",\n  \"description\": \"Adds an attribute directly to a top-level object; never use it for a tabular-section attribute. A few owners keep several attribute-like collections, selected with field_kind: addressing_attribute for the attribute a Task is routed by, and accounting_flag or ext_dimension_accounting_flag for a ChartOfAccounts. Omitting field_kind means an ordinary attribute, so pass it when you mean one of those - otherwise the attribute is created in the wrong collection. A register dimension or resource uses addRegisterField.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"field_kind\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addObjectAttribute\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Catalog.Products\\\",\\\"name\\\":\\\"Article\\\",\\\"type\\\":\\\"String\\\",\\\"length\\\":20}\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-help-addObjectAttribute",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "1C metadata operation completed"
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-help-addTabularSection",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operation": "help",
+          "topic": "addTabularSection"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"addTabularSection\",\n  \"description\": \"Adds a tabular section to an object.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\"\n  ],\n  \"optional_parameters\": [\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addTabularSection\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Document.Order\\\",\\\"name\\\":\\\"Lines\\\"}\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-help-addTabularSection",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "1C metadata operation completed"
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-help-addTabularSectionAttribute",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operation": "help",
+          "topic": "addTabularSectionAttribute"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"addTabularSectionAttribute\",\n  \"description\": \"Adds an attribute inside an existing tabular section; object_name must be Type.Object.TabularSection.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addTabularSectionAttribute\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Document.Order.Lines\\\",\\\"name\\\":\\\"Article\\\",\\\"type\\\":\\\"String\\\",\\\"length\\\":20}\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-help-addTabularSectionAttribute",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "1C metadata operation completed"
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-help-addEnumValue",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operation": "help",
+          "topic": "addEnumValue"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"addEnumValue\",\n  \"description\": \"Adds a value to an enum.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\"\n  ],\n  \"optional_parameters\": [\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addEnumValue\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Enum.Status\\\",\\\"name\\\":\\\"New\\\"}\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-help-addEnumValue",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "1C metadata operation completed"
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-help-addRegisterField",
+        "name": "1C_EditMetadata",
+        "args": {
+          "operation": "help",
+          "topic": "addRegisterField"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"operation\": \"addRegisterField\",\n  \"description\": \"Adds a dimension, resource, or attribute to a register.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"field_kind\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addRegisterField\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"InformationRegister.Prices\\\",\\\"name\\\":\\\"Price\\\",\\\"field_kind\\\":\\\"resource\\\",\\\"type\\\":\\\"Number\\\",\\\"length\\\":15,\\\"precision\\\":2}\"\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-help-addRegisterField",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "1C metadata operation completed"
+          }
+        },
+        "coverage": "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only"
+      },
+      {
+        "id": "metadata-find",
+        "name": "1C_Find",
+        "args": {
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "ABSENT"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[]",
+          "durationMs": 3,
+          "tool_call_id": "metadata-find",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">0</span>"
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-find-area",
+        "name": "1C_Find",
+        "args": {
+          "in": [
+            "metadata"
+          ],
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "*Catalog*"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[]",
+          "durationMs": 3,
+          "tool_call_id": "metadata-find-area",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">0</span>"
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-find-file",
+        "name": "1C_Find",
+        "args": {
+          "in": [
+            "modules"
+          ],
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "Тест"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n    \"fragment_offset\": 10,\n    \"match_length\": 4,\n    \"file_offset\": 10,\n    \"line_number\": 1,\n    \"text_fragment\": \"Процедура Тест()\",\n    \"type\": \"Text file\",\n    \"project_name\": \"Demo\"\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "metadata-find-file",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">1</span>"
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-find-comment",
+        "name": "1C_Find",
+        "args": {
+          "project_names": [
+            "Demo"
+          ],
+          "search_query": "NPL-754"
+        },
+        "result": {
+          "role": "tool",
+          "content": "[\n  {\n    \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n    \"fragment_offset\": 3,\n    \"match_length\": 7,\n    \"file_offset\": 20,\n    \"line_number\": 2,\n    \"text_fragment\": \"// NPL-754 TRACE_BSL_2f19\",\n    \"type\": \"Text file\",\n    \"project_name\": \"Demo\"\n  }\n]",
+          "durationMs": 3,
+          "tool_call_id": "metadata-find-comment",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": false,
+            "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">1</span>"
+          }
+        },
+        "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      }
+    ],
+    "confirmations": [],
+    "executed": [
+      "metadata-error-no-project",
+      "metadata-error-no-id",
+      "metadata-error-id-type",
+      "metadata-error-missing",
+      "metadata-error-no-query",
+      "metadata-error-no-projects",
+      "metadata-error-invalid-area",
+      "metadata-error-invalid-for",
+      "metadata-error-invalid-scope",
+      "metadata-error-batch",
+      "metadata-error-params",
+      "metadata-error-no-name",
+      "metadata-help-addObjectAttribute",
+      "metadata-help-addTabularSection",
+      "metadata-help-addTabularSectionAttribute",
+      "metadata-help-addEnumValue",
+      "metadata-help-addRegisterField",
+      "metadata-find",
+      "metadata-find-area",
+      "metadata-find-file",
+      "metadata-find-comment"
+    ],
+    "post": {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "Project name is required. No 1C project is open in the workspace.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-no-project",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Project name is required. No 1C project is open in the workspace.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Object id is required.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-no-id",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Cannot deserialize arguments. Use this example: {\n  \"project_name\": \"MyProject\",\n  \"object_id\": 17239405821723\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-id-type",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Object not found: 754 in project Demo.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-missing",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Object not found: 754 in project Demo.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`search_query` cannot be empty.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-no-query",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "At least one project must be specified in `project_names`. No 1C project is open in the workspace.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-no-projects",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "At least one project must be specified in `project_names`. No 1C project is open in the workspace.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Invalid values for parameter `in`: bad. Valid values: metadata, addressing_attributes, attributes, columns, commands, dcs, dimensions, forms, dynamic_list_query, tabular_sections, resources, templates, values, modules, recalculations, fields, restriction_template, rls_condition.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-invalid-area",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Invalid values for parameter `in`: bad. Valid values: metadata, addressing_attributes, attributes, columns, commands, dcs, dimensions, forms, dynamic_list_query, tabular_sections, resources, templates, values, modules, recalculations, fields, restriction_template, rls_condition.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Invalid values for parameter `for`: bad. Valid values: language_elements, ui_strings, comments.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-invalid-for",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Invalid values for parameter `for`: bad. Valid values: language_elements, ui_strings, comments.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Invalid values for parameter `scopes`: bad. Valid values: configurations, subsystems, common_modules, session_parameters, roles, common_attributes, exchange_plans, filter_criteria, event_subscriptions, scheduled_jobs, bots, functional_options, functional_option_parameters, defined_types, settings_storages, common_forms, common_commands, command_groups, common_templates, common_pictures, xdto_packages, web_services, web_socket_clients, http_services, ws_references, integration_services, palette_colors, style_items, styles, languages, constants, catalogs, documents, document_numerators, sequences, document_journals, enums, reports, external_reports, data_processors, external_data_processors, charts_of_characteristic_types, charts_of_accounts, charts_of_calculation_types, information_registers, accumulation_registers, accounting_registers, calculation_registers, business_processes, tasks, external_data_sources.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-invalid-scope",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Invalid values for parameter `scopes`: bad. Valid values: configurations, subsystems, common_modules, session_parameters, roles, common_attributes, exchange_plans, filter_criteria, event_subscriptions, scheduled_jobs, bots, functional_options, functional_option_parameters, defined_types, settings_storages, common_forms, common_commands, command_groups, common_templates, common_pictures, xdto_packages, web_services, web_socket_clients, http_services, ws_references, integration_services, palette_colors, style_items, styles, languages, constants, catalogs, documents, document_numerators, sequences, document_journals, enums, reports, external_reports, data_processors, external_data_processors, charts_of_characteristic_types, charts_of_accounts, charts_of_calculation_types, information_registers, accumulation_registers, accounting_registers, calculation_registers, business_processes, tasks, external_data_sources.",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "`operations` must be a non-empty array of operation objects, each holding the arguments of one call, for example {\"operations\":[{\"operation\":\"addFormAttribute\", ...}, {\"operation\":\"addFormField\", ...}]}.",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-batch",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `object_name` for operation `addObjectAttribute`.\nMissing required parameter `name` for operation `addObjectAttribute`.\nMissing required parameter `type` for operation `addObjectAttribute`.\nCorrect example for operation `addObjectAttribute`: {\"operation\":\"addObjectAttribute\",\"project_name\":\"MyProject\",\"object_name\":\"Catalog.Products\",\"name\":\"Article\",\"type\":\"String\",\"length\":20}\nExample using recognized arguments (replace any example values): {\"operation\":\"addObjectAttribute\",\"project_name\":\"Demo\",\"object_name\":\"Catalog.Products\",\"name\":\"Article\",\"type\":\"String\",\"length\":20,\"dry_run\":true}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-params",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "Missing required parameter `name` for operation `addEnumValue`.\nCorrect example for operation `addEnumValue`: {\"operation\":\"addEnumValue\",\"project_name\":\"MyProject\",\"object_name\":\"Enum.Status\",\"name\":\"New\"}\nExample using recognized arguments (replace any example values): {\"operation\":\"addEnumValue\",\"project_name\":\"Demo\",\"object_name\":\"Enum.Status\",\"name\":\"New\",\"dry_run\":true}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-error-no-name",
+            "status": "error",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"addObjectAttribute\",\n  \"description\": \"Adds an attribute directly to a top-level object; never use it for a tabular-section attribute. A few owners keep several attribute-like collections, selected with field_kind: addressing_attribute for the attribute a Task is routed by, and accounting_flag or ext_dimension_accounting_flag for a ChartOfAccounts. Omitting field_kind means an ordinary attribute, so pass it when you mean one of those - otherwise the attribute is created in the wrong collection. A register dimension or resource uses addRegisterField.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"field_kind\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addObjectAttribute\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Catalog.Products\\\",\\\"name\\\":\\\"Article\\\",\\\"type\\\":\\\"String\\\",\\\"length\\\":20}\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-help-addObjectAttribute",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "1C metadata operation completed",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"addTabularSection\",\n  \"description\": \"Adds a tabular section to an object.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\"\n  ],\n  \"optional_parameters\": [\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addTabularSection\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Document.Order\\\",\\\"name\\\":\\\"Lines\\\"}\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-help-addTabularSection",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "1C metadata operation completed",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"addTabularSectionAttribute\",\n  \"description\": \"Adds an attribute inside an existing tabular section; object_name must be Type.Object.TabularSection.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addTabularSectionAttribute\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Document.Order.Lines\\\",\\\"name\\\":\\\"Article\\\",\\\"type\\\":\\\"String\\\",\\\"length\\\":20}\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-help-addTabularSectionAttribute",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "1C metadata operation completed",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"addEnumValue\",\n  \"description\": \"Adds a value to an enum.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\"\n  ],\n  \"optional_parameters\": [\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addEnumValue\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"Enum.Status\\\",\\\"name\\\":\\\"New\\\"}\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-help-addEnumValue",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "1C metadata operation completed",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"operation\": \"addRegisterField\",\n  \"description\": \"Adds a dimension, resource, or attribute to a register.\",\n  \"required_parameters\": [\n    \"project_name\",\n    \"object_name\",\n    \"name\",\n    \"field_kind\",\n    \"type\"\n  ],\n  \"optional_parameters\": [\n    \"length\",\n    \"precision\",\n    \"date_fractions\",\n    \"non_negative\",\n    \"title\",\n    \"dry_run\"\n  ],\n  \"example\": \"{\\\"operation\\\":\\\"addRegisterField\\\",\\\"project_name\\\":\\\"MyProject\\\",\\\"object_name\\\":\\\"InformationRegister.Prices\\\",\\\"name\\\":\\\"Price\\\",\\\"field_kind\\\":\\\"resource\\\",\\\"type\\\":\\\"Number\\\",\\\"length\\\":15,\\\"precision\\\":2}\"\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-help-addRegisterField",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "1C metadata operation completed",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[]",
+            "durationMs": 3,
+            "tool_call_id": "metadata-find",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[]",
+            "durationMs": 3,
+            "tool_call_id": "metadata-find-area",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">0</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n    \"fragment_offset\": 10,\n    \"match_length\": 4,\n    \"file_offset\": 10,\n    \"line_number\": 1,\n    \"text_fragment\": \"Процедура Тест()\",\n    \"type\": \"Text file\",\n    \"project_name\": \"Demo\"\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "metadata-find-file",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">1</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "[\n  {\n    \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Module.bsl\",\n    \"fragment_offset\": 3,\n    \"match_length\": 7,\n    \"file_offset\": 20,\n    \"line_number\": 2,\n    \"text_fragment\": \"// NPL-754 TRACE_BSL_2f19\",\n    \"type\": \"Text file\",\n    \"project_name\": \"Demo\"\n  }\n]",
+            "durationMs": 3,
+            "tool_call_id": "metadata-find-comment",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": false,
+              "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">1</span>",
               "duration_ms": 3
             }
           }

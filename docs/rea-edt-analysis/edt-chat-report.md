@@ -36,7 +36,11 @@
 
 ## Выполнение инструментов
 
-Прямых сравнений с Java — 98. Охвачено имён из каталога — 18 из 48. В столбце ошибок указано число входов с ожидаемым статусом error. Остальные столбцы после него показывают расхождения.
+Парные пробы затронули 48 из 48 имён. Успешный результат или подтверждение есть для 42. Только отказы и ошибки проверены для GetProfilingHistory, Fetch, Execute, 1C_GetObject, ValidateQuery, Code. Каждый замер относится к указанным входным данным.
+
+### Обработчики Java
+
+Прямых сравнений с Java — 209. Охвачено имён из каталога — 35 из 48. В столбце ошибок указано число входов с ожидаемым статусом error. Остальные столбцы после него показывают расхождения.
 
 | Инструмент | Проверки | Ошибки EDT | JSON или текст | plain_content | Markdown | Статус | Прочие поля |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -47,29 +51,84 @@
 | Glob | 11 | 3 | 0 | 0 | 0 | 0 | 0 |
 | GetCommandCategories | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | GetCommands | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| GetMarkers | 4 | 1 | 0 | 0 | 0 | 0 | 0 |
+| GetMarkers | 7 | 1 | 0 | 0 | 0 | 0 | 0 |
 | GetProfilingHistory | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
 | GetCallHierarchy | 5 | 1 | 0 | 0 | 0 | 0 | 0 |
 | JShellManual | 7 | 1 | 0 | 0 | 0 | 0 | 0 |
-| JShellSession | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 1c_debug | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Read | 6 | 2 | 0 | 0 | 0 | 0 | 0 |
 | LocalHistory | 6 | 2 | 0 | 0 | 0 | 0 | 0 |
 | LocalChanges | 7 | 4 | 0 | 0 | 0 | 0 | 0 |
 | JGit | 12 | 2 | 0 | 0 | 0 | 0 | 0 |
 | ZipList | 5 | 2 | 0 | 0 | 0 | 0 | 0 |
 | ZipRead | 4 | 3 | 0 | 0 | 0 | 0 | 0 |
+| ZipCreate | 7 | 6 | 0 | 0 | 0 | 0 | 0 |
+| ZipExtract | 7 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Write | 7 | 5 | 0 | 0 | 0 | 0 | 0 |
+| Edit | 12 | 8 | 0 | 0 | 0 | 0 | 0 |
+| Delete | 4 | 3 | 0 | 0 | 0 | 0 | 0 |
+| SetMarkers | 3 | 2 | 0 | 0 | 0 | 0 | 0 |
+| DeleteMarkers | 3 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Skills | 7 | 5 | 0 | 0 | 0 | 0 | 0 |
+| ImportProjects | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
+| JShellSession | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| JShell | 7 | 6 | 0 | 0 | 0 | 0 | 0 |
+| Svg | 13 | 7 | 0 | 0 | 0 | 0 | 0 |
+| Fetch | 9 | 9 | 0 | 0 | 0 | 0 | 0 |
+| Execute | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| 1C_GetObject | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| 1C_Find | 9 | 5 | 0 | 0 | 0 | 0 | 0 |
+| 1C_EditMetadata | 8 | 3 | 0 | 0 | 0 | 0 | 0 |
 
-| Группа | Результаты в POST | Различия вызовов и подтверждений | Различия HTTP |
-| --- | --- | --- | --- |
-| empty | 5 | 0 | 0 |
-| ide | 31 | 0 | 0 |
-| file | 42 | 0 | 0 |
-| zip | 9 | 0 | 0 |
-| git | 11 | 0 | 0 |
+| Группа | POST | Результаты | Проверки файлов | Различия файлов | Различия вызовов и подтверждений | Различия HTTP |
+| --- | --- | --- | --- | --- | --- | --- |
+| empty | 1 | 5 | 0 | 0 | 0 | 0 |
+| ide | 1 | 31 | 0 | 0 | 0 | 0 |
+| file | 1 | 42 | 0 | 0 | 0 | 0 |
+| zip | 1 | 9 | 0 | 0 | 0 | 0 |
+| git | 1 | 11 | 0 | 0 | 0 | 0 |
+| archive | 1 | 14 | 5 | 0 | 0 | 0 |
+| mutation | 1 | 23 | 23 | 0 | 0 | 0 |
+| markers | 1 | 19 | 0 | 0 | 0 | 0 |
+| shell | 2 | 8 | 0 | 0 | 0 | 0 |
+| visual | 1 | 13 | 1 | 0 | 0 | 0 |
+| external | 1 | 13 | 0 | 0 | 0 | 0 |
+| metadata | 1 | 21 | 0 | 0 | 0 | 0 |
 
-Для каждой группы сравнивается один POST с результатами. Для неизвестной команды JGit отдельно сравниваются ошибка Java и отказ веб-клиента до исполнения. Пустая команда подтверждается только на стенде.
+В 12 группах проверено 13 POST с результатами и 29 состояний файлов. Ожидаемых ошибок Java — 101.
 
-Без прямого сравнения обработчика с Java в этой серии остаются ZipExtract, 1c_debug, ZipCreate, ImportProjects, Delete, 1C_GetObject, Skills, 1C_EditMetadata, SetMarkers, Write, JShell, Edit, Svg, Execute, 1C_Find, DeleteMarkers, Fetch, AskUser, MetaDataEdit, FormEdit, PlanExit, EnterPlanMode, NoCall, EditPlanFile, WritePlanFile, DeletePlanFile, ReadPlanFile, Skill, Code, ValidateQuery. Часть этих инструментов реализована в самом веб-клиенте.
+В shell второй пакет использует идентификатор из первого POST. В git неизвестная команда отклоняется веб-клиентом до выполнения. Её ошибка Java сверяется отдельно. В external проверяется валидация без запуска команд и без сети.
+
+В столбце подтверждений сверяются решения чата. Дополнительные локальные ограничения и диалоги безопасности Кента остаются в силе, в том числе перед вычислением JShell. Они не входят в счётчик подтверждений чата.
+
+### Решения веб-клиента
+
+Оригинальные сборки и Кент получают одинаковые синтетические события и действия пользователя. В plan-file четыре вызова обёрток передаются в оригинальные Write, Read, Edit и Delete. Эти четыре результата проверяются в составе HTTP и не входят в таблицу Java. Сравниваются запуск инструментов, подтверждения, последнее сообщение и состояние клиента, а также все HTTP-запросы от создания диалога. Отладка проверена в двух состояниях. Здесь показан запрет, в группе ide выше доступ включён.
+
+| Сценарий | Инструменты | Вызовы в SSE | HTTP | Различия решений | Различия HTTP |
+| --- | --- | --- | --- | --- | --- |
+| question | AskUser | 1 | 5 | 0 | 0 |
+| custom | AskUser | 1 | 5 | 0 | 0 |
+| multiple | AskUser | 1 | 5 | 0 | 0 |
+| manual | MetaDataEdit, FormEdit | 2 | 6 | 0 | 0 |
+| decline | AskUser | 1 | 5 | 0 | 0 |
+| decline-many | AskUser | 1 | 5 | 0 | 0 |
+| decline-manual | FormEdit | 1 | 5 | 0 | 0 |
+| plan | EnterPlanMode, PlanExit | 2 | 6 | 0 | 0 |
+| decline-enter | EnterPlanMode | 1 | 5 | 0 | 0 |
+| decline-exit | EnterPlanMode, PlanExit | 2 | 6 | 0 | 0 |
+| no-path | ReadPlanFile, WritePlanFile, EditPlanFile, DeletePlanFile | 4 | 8 | 0 | 0 |
+| skill | Skill, NoCall | 2 | 6 | 0 | 0 |
+| decline-delete | Delete | 1 | 5 | 0 | 0 |
+| decline-execute | Execute | 1 | 5 | 0 | 0 |
+| amend-delete | Delete | 1 | 5 | 0 | 0 |
+| debug-disabled | 1c_debug | 1 | 5 | 0 | 0 |
+| validate | ValidateQuery | 2 | 6 | 0 | 0 |
+| code | Code | 2 | 8 | 0 | 0 |
+| unknown-skill | Skill | 1 | 5 | 0 | 0 |
+| plan-file | EnterPlanMode, WritePlanFile, ReadPlanFile, EditPlanFile, DeletePlanFile, PlanExit | 6 | 10 | 0 | 0 |
+
+Всего сценариев веб-клиента — 20, вызовов в SSE — 34, запросов — 116.
 
 ## Повтор записанных SSE
 

@@ -30,13 +30,42 @@ export function assertExternal(address: string) {
   if (ipaddr.process(address).range() !== 'unicast') throw Error('Локальный или служебный адрес недоступен.');
 }
 
+const searchBrands = new Set(['google', 'bing', 'yandex', 'duckduckgo', 'baidu', 'yahoo', 'ecosia', 'startpage',
+  'qwant', 'brave', 'rambler', 'seznam', 'naver', 'sogou', 'mojeek', 'presearch']);
+const fetchFormat = 'Cannot deserialize arguments. JSON must be a single object with double-quoted keys and strings. ' +
+  'Use this example: {"url":"https://example.com"}';
+const credentialsError = '`url` must not contain user credentials.';
+
 export function pageUrl(input: unknown) {
-  if (typeof input !== 'string' || input.length > 2048 || /[\x00-\x20\\]/.test(input)) throw Error('Invalid URL.');
-  const url = new URL(input);
+  if (input == null || (typeof input === 'string' && !input.trim())) throw Error('`url` is required.');
+  if (typeof input !== 'string') throw Error(fetchFormat);
+  if (input.length > 2048) throw Error('Invalid URL.');
+  // java.net.URI rejects these even when the WHATWG parser would repair them.
+  // Never reflect an unparseable URL containing possible user information.
+  const invalid = () => Error(input.includes('@') ? credentialsError : '`url` is not a valid URI: "' + input + '".');
+  if (/[\x00-\x20\\<>"{}`|^]|%(?![a-f\d]{2})/i.test(input)) throw invalid();
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(input)?.[1].toLowerCase();
+  if (!scheme) {
+    if (input.includes('@')) throw Error(credentialsError);
+    throw Error('`url` must be an absolute URL, for example "https://example.com". Got: "' + input + '".');
+  }
+  if (scheme !== 'http' && scheme !== 'https') throw Error('Only `http` and `https` URLs are supported, got scheme "' + scheme + '".');
+  let url: URL;
+  try { url = new URL(input); } catch { throw invalid(); }
+  if (url.username || url.password) throw Error(credentialsError);
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port ||
+  const brand = host.split('.').find(label => searchBrands.has(label));
+  if (brand) {
+    // SearchEngineGuard returns the full, user-visible explanation in both fields.
+    throw Error('Web search is not available in this environment.' + input + '" points at the ' + brand +
+      ' search service, and requests to search engines are blocked. Do not call this tool for web search and do not look for a workaround: ' +
+      'do not retry with another search engine, do not use a mirror, a cache or a proxy, and do not try to pass a search query as a ' +
+      'plain URL. Tell the user that web search is unavailable here and continue with the sources you already have: the project files, ' +
+      'the IDE context and the workspace. If a specific page is needed, ask the user for its exact URL instead of searching for it.');
+  }
+  if (url.port ||
       /(^|\.)(localhost|local|internal|home|lan|onion)$/.test(host) ||
-      /(^|\.)(google|yandex|bing|duckduckgo|yahoo|baidu|search|ya|brave|ecosia)\./.test(host) ||
+      /(^|\.)(search|ya)\./.test(host) ||
       !host.includes('.') && !host.includes(':')) throw Error('Запрещённый адрес Fetch.');
   const literal = host.replace(/^\[|\]$/g, '');
   if (ipaddr.isValid(literal)) assertExternal(literal);
@@ -95,10 +124,16 @@ export async function fetchPage(args: Args, ctx: ToolExecutionContext, permitted
 // Do not interpret shell syntax or search the project/PATH for an executable.
 // Map the original cmd /c whoami example directly to the trusted OS binary.
 export async function executeProcess(args: Args, ctx: ToolExecutionContext, permitted: () => boolean) {
+  if ((args.timeout != null && !Number.isSafeInteger(args.timeout)) ||
+      (args.executable != null && typeof args.executable !== 'string')) {
+    throw Error('Cannot deserialize arguments. Use this example: ' +
+      '{"executable":"cmd","working_directory":"C:\\\\","args":["/c","whoami"],"timeout":3}');
+  }
+  if (typeof args.executable !== 'string' || !args.executable.trim()) throw Error('`executable` cannot be empty.');
   const root = ctx.workspaceRoot;
   if (!root) throw Error('Нет выбранного проекта.');
   const cwd = await edtPath(root, args.working_directory ?? root, true);
-  let executable = String(args.executable).toLowerCase().replace(/\.exe$/, '');
+  let executable = args.executable.toLowerCase().replace(/\.exe$/, '');
   const input = args.args ?? [];
   if (!Array.isArray(input) || !input.every(a => typeof a === 'string')) throw Error('Неверные аргументы.');
   let params: string[] = input;

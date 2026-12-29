@@ -1,14 +1,16 @@
 import * as vscode from 'vscode';
-import type { ChatWorkMode } from '../api/types';
+import type { ChatWorkMode, UiLanguage } from '../api/types';
 import type { RegisteredTool, ToolRegistry } from './registry';
 import { profiling, validateQuery } from './edtAnalysis';
 import { multiTool } from './edtCode';
 import { executeProcess, fetchPage } from './edtExternal';
 import { planTools, PlanDraft } from './edtPlan';
 import { debug1C, importProjects, readDebug } from './edtProjectTools';
+import { WriteRefusals } from './edtMutations';
 import { ShellSessions } from './edtShell';
 
 export class EdtDialog {
+  constructor(readonly refusal: (file: string) => ReturnType<WriteRefusals['forDialog']>) {}
   readonly plan = new PlanDraft();
   readonly shell = new ShellSessions();
 }
@@ -16,10 +18,11 @@ export class EdtDialog {
 // Drafts and REPL state never cross accounts, workspace roots or chat ids.
 export class EdtDialogs {
   private readonly open = new Map<string, EdtDialog>();
-  clear() { this.open.clear(); }
+  private readonly refusals = new WriteRefusals();
+  clear() { this.open.clear(); this.refusals.clear(); }
   get(uuid: string, root?: string) {
     const key = JSON.stringify([uuid, root]);
-    const dialog = this.open.get(key) ?? new EdtDialog();
+    const dialog = this.open.get(key) ?? new EdtDialog(file => this.refusals.forDialog(uuid, file));
     this.open.delete(key);
     if (this.open.size >= 32) this.open.delete(this.open.keys().next().value!);
     this.open.set(key, dialog);
@@ -29,6 +32,10 @@ export class EdtDialogs {
 
 export interface DialogContext {
   state: EdtDialog;
+  instruction?: string;
+  planPath?: () => string | undefined;
+  language?: UiLanguage;
+  conversationTools?: () => Promise<string[]>;
   mode: () => ChatWorkMode;
   permitExternal: () => boolean;
   permitNested: () => boolean;
@@ -40,7 +47,7 @@ export function dialogTools(dialog: DialogContext, registry: ToolRegistry, proje
   const { state, mode, permitExternal, permitNested } = dialog;
   const interactive = typeof vscode.window?.showWarningMessage === 'function';
   for (const name of planTools) actions.set(name, {
-    execute: state.plan.action(name, mode), readOnly: name === 'ReadPlanFile',
+    execute: state.plan.action(name, mode, dialog.planPath, dialog.language), readOnly: name === 'ReadPlanFile',
   });
   // NoCall has no IDE action. The web client acknowledges this specific test
   // tool as accepted after the Java bridge returns it in unknownCalls.
@@ -52,7 +59,7 @@ export function dialogTools(dialog: DialogContext, registry: ToolRegistry, proje
     ({ status: 'ok', content: JSON.stringify(await profiling(args, ctx)) }) });
   actions.set('ValidateQuery', { readOnly: true, execute: async (args, ctx) =>
     ({ status: 'ok', content: JSON.stringify(await validateQuery(args, ctx, project ?? '')) }) });
-  actions.set('Code', { readOnly: true, timeoutMs: 62000, execute: multiTool(registry, permitNested) });
+  actions.set('Code', { readOnly: true, timeoutMs: 62000, execute: multiTool(registry, permitNested, dialog.conversationTools) });
   if (!interactive) return actions;
   const external = { readOnly: false, selfConfirming: true, timeoutMs: 300000 };
   actions.set('Fetch', { ...external, execute: (args, ctx) => fetchPage(args, ctx, permitExternal) });

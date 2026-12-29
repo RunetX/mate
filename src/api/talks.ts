@@ -23,16 +23,16 @@ export function createTalksBody(req: CreateConversationRequest, language: UiLang
   };
 }
 
-function userContent(req: Omit<SendMessageRequest, 'parent_uuid'>) {
+function userContent(req: Omit<SendMessageRequest, 'parent_uuid'>, modeSwitch = false) {
   return {
     content: {
       instruction: typeof req.content === 'string' ? req.content : '',
       ...(req.code?.length && { code: req.code }),
     },
-    tools: req.tools ?? [],
+    ...(!modeSwitch && { tools: req.tools ?? [] }),
     ...(req.attachments?.length && { attachments: req.attachments }),
     ...(req.mode && { mode: req.mode }),
-    send_method: req.send_method ?? 'text',
+    ...(!modeSwitch && { send_method: req.send_method ?? 'text' }),
     ...(req.command_name && { command_name: req.command_name }),
     ...(req.command_args !== undefined && { command_args: req.command_args }),
     ...(req.plan_file_path && { plan_file_path: req.plan_file_path }),
@@ -66,7 +66,7 @@ export function talksMessage(req: SendMessageRequest) {
   if (req.role !== 'tool') return { parent_uuid, role: 'user', content: userContent(req) };
   return {
     parent_uuid, role: 'tool', content: Array.isArray(req.content) ? req.content.map(plainResult) : req.content,
-    ...(req.user_content && { user_content: userContent(req.user_content) }),
+    ...(req.user_content && { user_content: userContent(req.user_content, req.user_content.modeSwitch) }),
     ...(req.no_generate !== undefined && { no_generate: req.no_generate }),
   };
 }
