@@ -2,7 +2,6 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { edtJson } from './edtJson';
-import { normalize1CKind } from '../context/metadataParser';
 import { slash } from '../project/model';
 import { edtPath, source, walk } from './edtWorkspace';
 import type { ToolExecutionContext } from './registry';
@@ -240,67 +239,4 @@ export async function profiling(args: Args, ctx: ToolExecutionContext) {
 // Gson preserves the fractional part of integral double fields.
 export function profileJson(profile: Awaited<ReturnType<typeof profiling>>) {
   return edtJson(profile).replace(/^([ ]*"(?:durationMs|minPercentile)": \d+)(,?)$/gm, '$1.0$2');
-}
-
-// Conservative, read-only subset. Do not give a successful QL verdict for
-// expressions or plans the local metadata reader cannot actually check.
-export async function validateQuery(args: Args, ctx: ToolExecutionContext, project: string) {
-  if (typeof args.query !== 'string' || !args.query.trim()) {
-    throw Error('ValidateQuery: parameter \x60query\x60 is required and must be non-empty.');
-  }
-  const root = ctx.workspaceRoot;
-  if (!root || args.project_name && args.project_name !== project) throw Error('Нет выбранного проекта 1С.');
-  if (args.query.length > 32768) throw Error('Неверный текст запроса.');
-  const query = args.query.replace(/\/\/[^\r\n]*/g, '').trim().replace(/;\s*$/, '');
-  const unsupported = 'Локальная проверка не поддерживает эту конструкцию. Требуется валидатор QL EDT.';
-  const issues: {severity: string; line: number; message: string}[] = [];
-  const error = (text: string, message: string) => issues.push({ severity: 'error',
-    line: query.slice(0, Math.max(0, query.indexOf(text))).split('\n').length, message });
-  const dcs = args.dcs_mode === true;
-  const literal = /^(?:выбрать|select)\s+\d{1,15}\s+(?:как|as)\s+([\p{L}_][\p{L}\p{N}_]*)(?:\s+((?:итоги\s+по|totals\s+by)\s+([\p{L}_][\p{L}\p{N}_]*)))?$/iu.exec(query);
-  const match = /^(?:выбрать|select)\s+([\s\S]+?)\s+(?:из|from)\s+([\p{L}_][\p{L}\p{N}_]*)\.([\p{L}_][\p{L}\p{N}_]*)(?:\s+(?:как|as)\s+([\p{L}_][\p{L}\p{N}_]*))?$/iu.exec(query);
-  if (literal) {
-    if (literal[2]) {
-      if (literal[1].toLowerCase() !== literal[3].toLowerCase()) throw Error(unsupported);
-      if (dcs) error(literal[2], 'Для компоновки данных нельзя указывать итоги');
-    }
-  } else if (!match || dcs) throw Error(unsupported);
-  else {
-    const [, fields, alias, name, table] = match;
-    const kind = normalize1CKind(alias);
-    if (!kind || !['Catalogs', 'Documents', 'InformationRegisters', 'AccumulationRegisters'].includes(kind)) throw Error(unsupported);
-    const candidates = ['src/' + kind + '/' + name + '/' + name + '.mdo', kind + '/' + name + '.xml',
-      'src/cf/' + kind + '/' + name + '.xml'];
-    let xml: string | undefined;
-    for (const rel of candidates) {
-      const file = await edtPath(root, rel);
-      try { xml = (await source(file)).text; break; }
-      catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
-    }
-    if (!xml) {
-      const configured = await Promise.all(['src/Configuration/Configuration.mdo', 'Configuration.xml', 'src/cf/Configuration.xml',
-        ...(args.project_name === project ? ['.project'] : [])]
-        .map(async rel => fs.stat(await edtPath(root, rel)).then(s => s.isFile(), () => false)));
-      if (!configured.some(Boolean)) throw Error('Нет метаданных конфигурации для проверки запроса.');
-      error(alias + '.' + name, "Таблица с именем '" + alias + '.' + name + "' не найдена");
-    }
-    const names = new Set<string>();
-    if (xml) {
-      const common = kind === 'Catalogs' ? 'Ссылка Ref Код Code Наименование Description ПометкаУдаления DeletionMark'
-        : kind === 'Documents' ? 'Ссылка Ref Дата Date Номер Number Проведен Posted ПометкаУдаления DeletionMark' : 'Период Period';
-      for (const n of common.split(' ')) names.add(n.toLowerCase());
-      for (const m of xml.matchAll(/<(?:name|Name)>([^<]+)<\//g)) names.add(m[1].toLowerCase());
-    }
-    for (const field of fields.split(',')) {
-      ctx.signal?.throwIfAborted();
-      const expr = field.trim().replace(/\s+(?:как|as)\s+[\p{L}_][\p{L}\d_]*$/iu, '');
-      if (expr === '*') continue;
-      const id = /^(?:([\p{L}_][\p{L}\d_]*)\.)?([\p{L}_][\p{L}\d_]*)$/u.exec(expr);
-      if (!id) throw Error(unsupported);
-      if (id[1] && id[1].toLowerCase() !== (table || name).toLowerCase()) error(expr, 'Неизвестный псевдоним ' + id[1]);
-      if (!names.has(id[2].toLowerCase())) error(expr, "Поле '" + expr + "' не найдено");
-    }
-  }
-  return { ok: true, project, errors: issues.length, warnings: 0, issue_count: issues.length, issues: issues.slice(0, 100),
-    environment: { validator: 'Kent local metadata subset', dcs } };
 }

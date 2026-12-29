@@ -65,7 +65,8 @@ function requestName(q) {
   return routeNames.get(endpoint(q)) || 'other';
 }
 
-function compare(edt, kent, java = [], roots = {}) {
+function compare(edt, kent, java = [], roots = {}, startupOnly = false) {
+  const turns = startupOnly ? 0 : 3;
   // Plain paths are redacted by the recorders. The encoded drive in an
   // edt-file link needs the two explicit paths of the synthetic copies.
   if (!!roots.edt !== !!roots.kent) throw new Error('Both roots are required');
@@ -123,12 +124,14 @@ function compare(edt, kent, java = [], roots = {}) {
     for (const row of list('invalid')) issue('incomplete', 'jsonl', row);
     for (const row of list('request')) if (!present(row.path) || !present(row.method) || !row.headers)
       issue('incomplete', 'request', row);
-    if (!list('done').some(d => d.turns === 3)) issue('incomplete', 'end');
+    if (!list('done').some(d => d.turns === turns)) issue('incomplete', 'end');
     if (list('stopped').length || list('guard').length) issue('incomplete', 'stopped');
-    if (users.length !== 3) issue('incomplete', 'questions');
+    if (users.length !== turns) issue('incomplete', 'questions');
     if (!startup.some(q => route(q) === '/api/v1/info') || !startup.some(q => route(q) === chat && q.method === 'GET'))
       issue('incomplete', 'opening');
-    if (requests.filter(create).length !== 1) issue('incomplete', 'creation');
+    if (requests.filter(create).length !== Number(!startupOnly)) issue('incomplete', 'creation');
+    if (startupOnly && (requests.some(q => q.turn || message(q)) || !startup.some(q => route(q) === chat + 'folders')))
+      issue('incomplete', 'startup');
     const calls = [], seen = new Set(), completed = new Set();
     let conversation, currentSession, workspaceSession, parent = null, expected = [], turn = 0;
     const pairs = [];
@@ -271,7 +274,7 @@ function compare(edt, kent, java = [], roots = {}) {
     }
     if (expected.length) issue('incomplete', 'unansweredCalls');
     stats.answered = completed.size;
-    if (stats.answered !== 3) issue('incomplete', 'answers');
+    if (stats.answered !== turns) issue('incomplete', 'answers');
     return { stats, calls, pairs, requests, project: !!currentSession || list('start').some(r => r.project) };
   }
 
@@ -415,7 +418,20 @@ function compare(edt, kent, java = [], roots = {}) {
     const r = remaining.splice(index, 1)[0];
     matchedResults.push({ turn: p.turn, name: toolName(p.call.function.name), edt: number(p.q.n), kent: number(r.q.n) });
     const prefix = 'result.' + toolName(p.call.function.name);
-    diff('toolResults', prefix, normalizedResult(p.result, rootLinks.edt), normalizedResult(r.result, rootLinks.kent), p.q, r.q);
+    const leftResult = normalizedResult(p.result, rootLinks.edt);
+    const rightResult = normalizedResult(r.result, rootLinks.kent);
+    // Glob embeds its own timer inside JSON text. Account for it separately
+    // only for two compact receipts. toolPosts still compares the raw text.
+    if (p.call.function.name === 'Glob') {
+      const x = globReceipt(leftResult), y = globReceipt(rightResult);
+      if (x && y) {
+        diff('timings', prefix + '.content.stats.duration_ms', x.stats.duration_ms, y.stats.duration_ms, p.q, r.q);
+        x.stats.duration_ms = y.stats.duration_ms = 0;
+        leftResult.content = JSON.stringify(x);
+        rightResult.content = JSON.stringify(y);
+      }
+    }
+    diff('toolResults', prefix, leftResult, rightResult, p.q, r.q);
     diff('timings', prefix + '.durationMs', p.result.durationMs, r.result.durationMs, p.q, r.q);
     diff('timings', prefix + '.details.duration_ms', p.result.details?.duration_ms, r.result.details?.duration_ms, p.q, r.q);
   }
@@ -423,7 +439,7 @@ function compare(edt, kent, java = [], roots = {}) {
   first.promptTokens = { edt: firstTokens(a), kent: firstTokens(b) };
   const paths = [...details.values()].flat();
   return {
-    complete: counts.incomplete === 0, projectLinksRebased: !!rootLinks.edt,
+    complete: counts.incomplete === 0, projectLinksRebased: !!rootLinks.edt, ...(startupOnly && { startupOnly }),
     edt: a.stats, kent: b.stats, first, session: sessionReport,
     compared: { requests: matched, userTurns, results: matchedResults.length, matchedResults,
       unmatchedEdtResults: a.pairs.length - matchedResults.length,
@@ -435,6 +451,13 @@ function compare(edt, kent, java = [], roots = {}) {
 
 function reference(data, key) {
   return present(data[key]) ? { ...data, [key]: '<ref>' } : data;
+}
+function globReceipt(result) {
+  if (result?.status !== 'ok' || typeof result.content !== 'string') return;
+  let data;
+  try { data = JSON.parse(result.content); } catch { return; }
+  if (Array.isArray(data?.items) && number(data.stats?.duration_ms) !== null &&
+      JSON.stringify(data) === result.content) return data;
 }
 function normalizedResult(result, rootLink) {
   const r = reference({ ...result }, 'tool_call_id');
@@ -468,16 +491,16 @@ function read(file) {
 
 if (require.main === module) {
   try {
-    const { values: args } = parseArgs({ options: Object.fromEntries(
-      ['edt', 'kent', 'session', 'out', 'edt-root', 'kent-root'].map(k => [k, { type: 'string' }])) });
+    const { values: args } = parseArgs({ options: { 'startup-only': { type: 'boolean' }, ...Object.fromEntries(
+      ['edt', 'kent', 'session', 'out', 'edt-root', 'kent-root'].map(k => [k, { type: 'string' }])) } });
     const report = compare(read(args.edt), read(args.kent), args.session ? read(args.session) : [],
-      { edt: args['edt-root'], kent: args['kent-root'] });
+      { edt: args['edt-root'], kent: args['kent-root'] }, args['startup-only']);
     if (args.out) fs.writeFileSync(args.out, JSON.stringify(report, null, 2) + '\n');
     const { paths, ...summary } = report;
     console.log(JSON.stringify(args.out ? summary : report, null, 2));
     if (!report.complete) process.exitCode = 2;
   } catch {
-    console.error('Invalid capture. Use --edt FILE --kent FILE [--session FILE] [--edt-root DIR --kent-root DIR] [--out FILE].');
+    console.error('Invalid capture. Use --edt FILE --kent FILE [--session FILE] [--startup-only] [--edt-root DIR --kent-root DIR] [--out FILE].');
     process.exitCode = 1;
   }
 }

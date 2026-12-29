@@ -128,6 +128,7 @@ export function activate(context: vscode.ExtensionContext): void {
       aiMarkers,
       skillRegistry,
       infobases,
+      historyFilters: context.globalState,
     },
   );
   const chatViewProvider = new ChatViewProvider(context.extensionUri, chatController);

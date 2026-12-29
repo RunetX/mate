@@ -1,4 +1,1220 @@
 {
+  "start-empty": {
+    "complete": true,
+    "projectLinksRebased": false,
+    "startupOnly": true,
+    "edt": {
+      "http": 8,
+      "otherResources": 8,
+      "wire": 8,
+      "startup": 8,
+      "users": 0,
+      "streams": 0,
+      "events": 0,
+      "sseBytes": 0,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 12,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": null,
+      "answered": 0,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 0,
+      "catalogSizes": [],
+      "callCount": 0,
+      "resultsByTurn": [
+        [],
+        [],
+        []
+      ]
+    },
+    "kent": {
+      "http": 9,
+      "otherResources": 0,
+      "wire": 9,
+      "startup": 9,
+      "users": 0,
+      "streams": 0,
+      "events": 0,
+      "sseBytes": 0,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 5,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": 0,
+      "answered": 0,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 0,
+      "catalogSizes": [],
+      "callCount": 0,
+      "resultsByTurn": [
+        [],
+        [],
+        []
+      ]
+    },
+    "first": {
+      "edt": null,
+      "kent": null,
+      "counts": {},
+      "promptTokens": {
+        "edt": null,
+        "kent": null
+      }
+    },
+    "session": {
+      "edt": 1,
+      "kent": 1,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 8,
+      "userTurns": 0,
+      "results": 0,
+      "matchedResults": [],
+      "unmatchedEdtResults": 0,
+      "unmatchedKentResults": 0
+    },
+    "catalog": {
+      "differingDefinitions": [],
+      "differingPositions": []
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 0,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 128,
+      "bodyBytes": 0,
+      "responseStatus": 0,
+      "responseHeaders": 12,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 0,
+      "catalogDefinitions": 0,
+      "catalogBytes": 0,
+      "toolPosts": 0,
+      "toolResults": 0,
+      "timings": 0,
+      "modelCalls": 0,
+      "sse": 0,
+      "sseBytes": 0
+    },
+    "observations": []
+  },
+  "start-project": {
+    "complete": true,
+    "projectLinksRebased": false,
+    "startupOnly": true,
+    "edt": {
+      "http": 9,
+      "otherResources": 8,
+      "wire": 9,
+      "startup": 9,
+      "users": 0,
+      "streams": 0,
+      "events": 0,
+      "sseBytes": 0,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 12,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": null,
+      "answered": 0,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 0,
+      "catalogSizes": [],
+      "callCount": 0,
+      "resultsByTurn": [
+        [],
+        [],
+        []
+      ]
+    },
+    "kent": {
+      "http": 11,
+      "otherResources": 0,
+      "wire": 11,
+      "startup": 11,
+      "users": 0,
+      "streams": 0,
+      "events": 0,
+      "sseBytes": 0,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 6,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": 0,
+      "answered": 0,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 0,
+      "catalogSizes": [],
+      "callCount": 0,
+      "resultsByTurn": [
+        [],
+        [],
+        []
+      ]
+    },
+    "first": {
+      "edt": null,
+      "kent": null,
+      "counts": {},
+      "promptTokens": {
+        "edt": null,
+        "kent": null
+      }
+    },
+    "session": {
+      "edt": 2,
+      "kent": 2,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name",
+        "session[1].headers.authorization",
+        "session[1].headers.unique-id",
+        "session[1].body.project_parameters.uuid",
+        "session[1].body.workspace_parameters.uuid",
+        "session[1].body.workspace_parameters.path",
+        "session[1].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 9,
+      "userTurns": 0,
+      "results": 0,
+      "matchedResults": [],
+      "unmatchedEdtResults": 0,
+      "unmatchedKentResults": 0
+    },
+    "catalog": {
+      "differingDefinitions": [],
+      "differingPositions": []
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 0,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 144,
+      "bodyBytes": 0,
+      "responseStatus": 0,
+      "responseHeaders": 14,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 0,
+      "catalogDefinitions": 0,
+      "catalogBytes": 0,
+      "toolPosts": 0,
+      "toolResults": 0,
+      "timings": 0,
+      "modelCalls": 0,
+      "sse": 0,
+      "sseBytes": 0
+    },
+    "observations": []
+  },
+  "recheck-empty": {
+    "complete": true,
+    "projectLinksRebased": false,
+    "edt": {
+      "http": 19,
+      "otherResources": 9,
+      "wire": 19,
+      "startup": 9,
+      "users": 3,
+      "streams": 6,
+      "events": 106,
+      "sseBytes": 51947,
+      "abortedAfterFinal": 6,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 11,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 6,
+      "resultsByTurn": [
+        [
+          "GetProjects ok",
+          "SearchText ok"
+        ],
+        [
+          "GetVisualContext ok",
+          "NavigationHistory ok"
+        ],
+        [
+          "GetProjects ok",
+          "GetVisualContext ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 21,
+      "otherResources": 0,
+      "wire": 21,
+      "startup": 10,
+      "users": 3,
+      "streams": 7,
+      "events": 75,
+      "sseBytes": 39211,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 5,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 5,
+          "status": 401
+        },
+        {
+          "n": 13,
+          "status": 424
+        },
+        {
+          "n": 15,
+          "status": 424
+        }
+      ],
+      "markerStreams": 0,
+      "executed": 5,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 5,
+      "resultsByTurn": [
+        [
+          "GetProjects ok",
+          "SearchText ok"
+        ],
+        [
+          "GetVisualContext ok"
+        ],
+        [
+          "GetProjects ok",
+          "GetVisualContext ok"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 19,
+      "kent": 12,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 4,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 29
+      },
+      "promptTokens": {
+        "edt": 67030,
+        "kent": 67030
+      }
+    },
+    "session": {
+      "edt": 1,
+      "kent": 1,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 17,
+      "userTurns": 3,
+      "results": 4,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 21,
+          "kent": 14
+        },
+        {
+          "turn": 2,
+          "name": "GetVisualContext",
+          "edt": 24,
+          "kent": 18
+        },
+        {
+          "turn": 3,
+          "name": "GetProjects",
+          "edt": 28,
+          "kent": 20
+        },
+        {
+          "turn": 3,
+          "name": "GetVisualContext",
+          "edt": 28,
+          "kent": 21
+        }
+      ],
+      "unmatchedEdtResults": 2,
+      "unmatchedKentResults": 1
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        10,
+        11,
+        27,
+        28
+      ]
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 5,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 288,
+      "bodyBytes": 2,
+      "responseStatus": 1,
+      "responseHeaders": 36,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 12,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 5,
+      "toolResults": 4,
+      "timings": 4,
+      "modelCalls": 2,
+      "sse": 206,
+      "sseBytes": 6
+    },
+    "observations": [
+      ["responseStatus","background.status",20,13,"different"],
+      ["sequence","title",null,15,"kent-only"],
+      ["sequence","title",null,17,"kent-only"],
+      ["sequence","children",25,null,"edt-only"],
+      ["sequence","info",27,null,"edt-only"],
+      ["sequence","tools",null,21,"kent-only"],
+      ["toolResults","result.GetVisualContext.content",24,18,"different"],
+      ["toolResults","result.GetVisualContext.details.response_markdown",24,18,"different"],
+      ["toolResults","result.GetVisualContext.content",28,21,"different"],
+      ["toolResults","result.GetVisualContext.details.response_markdown",28,21,"different"]
+    ]
+  },
+  "recheck-project": {
+    "complete": true,
+    "projectLinksRebased": true,
+    "edt": {
+      "http": 31,
+      "otherResources": 13,
+      "wire": 31,
+      "startup": 10,
+      "users": 3,
+      "streams": 10,
+      "events": 218,
+      "sseBytes": 138570,
+      "abortedAfterFinal": 10,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 12,
+          "status": 401
+        }
+      ],
+      "markerStreams": 5,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 2,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 12,
+      "resultsByTurn": [
+        [
+          "GrepResources accepted",
+          "SearchText ok",
+          "ReadResource accepted",
+          "ReadResource accepted",
+          "GetProjects ok",
+          "Glob ok",
+          "Read ok",
+          "JGit ok"
+        ],
+        [
+          "Read ok",
+          "LocalHistory ok"
+        ],
+        [
+          "Glob ok",
+          "GetProjects ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 27,
+      "otherResources": 0,
+      "wire": 27,
+      "startup": 12,
+      "users": 3,
+      "streams": 8,
+      "events": 119,
+      "sseBytes": 135637,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 1,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 6,
+          "status": 401
+        }
+      ],
+      "markerStreams": 4,
+      "executed": 8,
+      "answered": 3,
+      "markerPosts": 3,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 8,
+      "resultsByTurn": [
+        [
+          "GrepResources accepted",
+          "GetProjects ok",
+          "SearchText ok",
+          "Glob ok"
+        ],
+        [
+          "Read ok",
+          "Read ok"
+        ],
+        [
+          "Glob ok",
+          "SearchText ok"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 21,
+      "kent": 15,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 2,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 30
+      },
+      "promptTokens": {
+        "edt": 72798,
+        "kent": 72798
+      }
+    },
+    "session": {
+      "edt": 2,
+      "kent": 2,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name",
+        "session[1].headers.authorization",
+        "session[1].headers.unique-id",
+        "session[1].body.project_parameters.uuid",
+        "session[1].body.workspace_parameters.uuid",
+        "session[1].body.workspace_parameters.path",
+        "session[1].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 24,
+      "userTurns": 3,
+      "results": 3,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 27,
+          "kent": 19
+        },
+        {
+          "turn": 1,
+          "name": "Glob",
+          "edt": 28,
+          "kent": 20
+        },
+        {
+          "turn": 2,
+          "name": "Read",
+          "edt": 37,
+          "kent": 22
+        }
+      ],
+      "unmatchedEdtResults": 9,
+      "unmatchedKentResults": 5
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        22,
+        23
+      ]
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 8,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 408,
+      "bodyBytes": 5,
+      "responseStatus": 0,
+      "responseHeaders": 45,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 6,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 24,
+      "toolResults": 0,
+      "timings": 3,
+      "modelCalls": 17,
+      "sse": 438,
+      "sseBytes": 8
+    },
+    "observations": [
+      ["sequence","pending",26,null,"edt-only"],
+      ["sequence","tools",28,null,"edt-only"],
+      ["sequence","children",29,null,"edt-only"],
+      ["sequence","tools",30,null,"edt-only"],
+      ["sequence","info",31,null,"edt-only"],
+      ["sequence","pending",36,null,"edt-only"],
+      ["sequence","pending",null,23,"kent-only"],
+      ["sequence","pending",42,null,"edt-only"]
+    ]
+  },
+  "dec29-empty": {
+    "complete": true,
+    "projectLinksRebased": false,
+    "edt": {
+      "http": 19,
+      "otherResources": 9,
+      "wire": 19,
+      "startup": 9,
+      "users": 3,
+      "streams": 6,
+      "events": 106,
+      "sseBytes": 51947,
+      "abortedAfterFinal": 6,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 11,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 6,
+      "resultsByTurn": [
+        [
+          "GetProjects ok",
+          "SearchText ok"
+        ],
+        [
+          "GetVisualContext ok",
+          "NavigationHistory ok"
+        ],
+        [
+          "GetProjects ok",
+          "GetVisualContext ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 22,
+      "otherResources": 0,
+      "wire": 22,
+      "startup": 9,
+      "users": 3,
+      "streams": 9,
+      "events": 100,
+      "sseBytes": 54721,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 2,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        }
+      ],
+      "markerStreams": 0,
+      "executed": 7,
+      "answered": 3,
+      "markerPosts": 0,
+      "markerAnswers": 0,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 7,
+      "resultsByTurn": [
+        [
+          "GetProjects ok"
+        ],
+        [
+          "GetVisualContext ok",
+          "NavigationHistory ok",
+          "Glob error",
+          "Glob error"
+        ],
+        [
+          "GetProjects ok",
+          "Glob error"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 19,
+      "kent": 11,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 4,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 22
+      },
+      "promptTokens": {
+        "edt": 67030,
+        "kent": 67030
+      }
+    },
+    "session": {
+      "edt": 1,
+      "kent": 1,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 18,
+      "userTurns": 3,
+      "results": 4,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 21,
+          "kent": 13
+        },
+        {
+          "turn": 2,
+          "name": "GetVisualContext",
+          "edt": 24,
+          "kent": 15
+        },
+        {
+          "turn": 2,
+          "name": "NavigationHistory",
+          "edt": 24,
+          "kent": 15
+        },
+        {
+          "turn": 3,
+          "name": "GetProjects",
+          "edt": 28,
+          "kent": 21
+        }
+      ],
+      "unmatchedEdtResults": 2,
+      "unmatchedKentResults": 3
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        10,
+        11,
+        27,
+        28
+      ]
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 4,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 306,
+      "bodyBytes": 3,
+      "responseStatus": 0,
+      "responseHeaders": 34,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 12,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 4,
+      "toolResults": 2,
+      "timings": 4,
+      "modelCalls": 5,
+      "sse": 192,
+      "sseBytes": 6
+    },
+    "observations": [
+      ["sequence","list",11,null,"edt-only"],
+      ["sequence","tools",null,16,"kent-only"],
+      ["sequence","tools",null,17,"kent-only"],
+      ["sequence","tools",null,22,"kent-only"],
+      ["toolResults","result.GetVisualContext.content",24,15,"different"],
+      ["toolResults","result.GetVisualContext.details.response_markdown",24,15,"different"]
+    ]
+  },
+  "dec29-project": {
+    "complete": true,
+    "projectLinksRebased": true,
+    "edt": {
+      "http": 31,
+      "otherResources": 13,
+      "wire": 31,
+      "startup": 10,
+      "users": 3,
+      "streams": 10,
+      "events": 218,
+      "sseBytes": 138570,
+      "abortedAfterFinal": 10,
+      "cancelledPolls": 0,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 8,
+          "status": 401
+        },
+        {
+          "n": 9,
+          "status": 401
+        },
+        {
+          "n": 12,
+          "status": 401
+        }
+      ],
+      "markerStreams": 5,
+      "executed": null,
+      "answered": 3,
+      "markerPosts": 2,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 12,
+      "resultsByTurn": [
+        [
+          "GrepResources accepted",
+          "SearchText ok",
+          "ReadResource accepted",
+          "ReadResource accepted",
+          "GetProjects ok",
+          "Glob ok",
+          "Read ok",
+          "JGit ok"
+        ],
+        [
+          "Read ok",
+          "LocalHistory ok"
+        ],
+        [
+          "Glob ok",
+          "GetProjects ok"
+        ]
+      ]
+    },
+    "kent": {
+      "http": 30,
+      "otherResources": 0,
+      "wire": 30,
+      "startup": 11,
+      "users": 3,
+      "streams": 11,
+      "events": 165,
+      "sseBytes": 137292,
+      "abortedAfterFinal": 0,
+      "cancelledPolls": 1,
+      "unfinishedPolls": 0,
+      "errors": 3,
+      "httpErrors": [
+        {
+          "n": 3,
+          "status": 401
+        },
+        {
+          "n": 4,
+          "status": 401
+        },
+        {
+          "n": 6,
+          "status": 401
+        }
+      ],
+      "markerStreams": 4,
+      "executed": 15,
+      "answered": 3,
+      "markerPosts": 2,
+      "markerAnswers": 2,
+      "answersCheckedForMarker": 3,
+      "catalogSizes": [
+        48,
+        48,
+        48
+      ],
+      "callCount": 15,
+      "resultsByTurn": [
+        [
+          "GrepResources accepted",
+          "JGit ok",
+          "ReadResource accepted",
+          "ReadResource accepted",
+          "ReadResource accepted",
+          "GetProjects ok",
+          "SearchText ok",
+          "Glob ok",
+          "ReadResource accepted",
+          "ReadResource accepted"
+        ],
+        [
+          "Glob ok",
+          "Read ok",
+          "Read ok"
+        ],
+        [
+          "Glob ok",
+          "GetProjects ok"
+        ]
+      ]
+    },
+    "first": {
+      "edt": 21,
+      "kent": 14,
+      "counts": {
+        "transport": 18,
+        "responseHeaders": 2,
+        "catalogOrder": 2,
+        "catalogDefinitions": 1,
+        "catalogBytes": 1,
+        "sseBytes": 1,
+        "sse": 35
+      },
+      "promptTokens": {
+        "edt": 72798,
+        "kent": 72798
+      }
+    },
+    "session": {
+      "edt": 2,
+      "kent": 2,
+      "redacted": [
+        "session[0].headers.authorization",
+        "session[0].headers.unique-id",
+        "session[0].body.workspace_parameters.uuid",
+        "session[0].body.workspace_parameters.path",
+        "session[0].body.workspace_parameters.name",
+        "session[1].headers.authorization",
+        "session[1].headers.unique-id",
+        "session[1].body.project_parameters.uuid",
+        "session[1].body.workspace_parameters.uuid",
+        "session[1].body.workspace_parameters.path",
+        "session[1].body.workspace_parameters.name"
+      ]
+    },
+    "compared": {
+      "requests": 24,
+      "userTurns": 3,
+      "results": 5,
+      "matchedResults": [
+        {
+          "turn": 1,
+          "name": "GrepResources",
+          "edt": 24,
+          "kent": 17
+        },
+        {
+          "turn": 1,
+          "name": "GetProjects",
+          "edt": 27,
+          "kent": 20
+        },
+        {
+          "turn": 1,
+          "name": "Glob",
+          "edt": 28,
+          "kent": 21
+        },
+        {
+          "turn": 2,
+          "name": "Read",
+          "edt": 37,
+          "kent": 27
+        },
+        {
+          "turn": 3,
+          "name": "GetProjects",
+          "edt": 43,
+          "kent": 30
+        }
+      ],
+      "unmatchedEdtResults": 7,
+      "unmatchedKentResults": 10
+    },
+    "catalog": {
+      "differingDefinitions": [
+        "ZipCreate"
+      ],
+      "differingPositions": [
+        22,
+        23
+      ]
+    },
+    "counts": {
+      "incomplete": 0,
+      "scenario": 0,
+      "links": 0,
+      "sequence": 11,
+      "method": 0,
+      "path": 0,
+      "query": 0,
+      "headers": 0,
+      "wire": 0,
+      "transport": 410,
+      "bodyBytes": 6,
+      "responseStatus": 0,
+      "responseHeaders": 45,
+      "session": 0,
+      "json": 0,
+      "catalogOrder": 6,
+      "catalogDefinitions": 3,
+      "catalogBytes": 3,
+      "toolPosts": 28,
+      "toolResults": 0,
+      "timings": 5,
+      "modelCalls": 20,
+      "sse": 502,
+      "sseBytes": 10
+    },
+    "observations": [
+      ["sequence","folders",17,null,"edt-only"],
+      ["sequence","pending",26,null,"edt-only"],
+      ["sequence","children",29,null,"edt-only"],
+      ["sequence","pending",null,22,"kent-only"],
+      ["sequence","tools",null,23,"kent-only"],
+      ["sequence","children",null,24,"kent-only"],
+      ["sequence","pending",36,null,"edt-only"],
+      ["sequence","children",39,null,"edt-only"],
+      ["sequence","pending",null,28,"kent-only"],
+      ["sequence","pending",42,null,"edt-only"],
+      ["sequence","info",44,null,"edt-only"]
+    ]
+  },
   "current-empty": {
     "complete": true,
     "projectLinksRebased": false,

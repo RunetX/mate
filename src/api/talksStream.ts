@@ -18,14 +18,28 @@ function accumulate(calls: ToolCall[], delta: ToolCallDelta) {
   call.function.arguments += delta.function?.arguments ?? '';
 }
 
-async function* packets(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
+async function* packets(body: ReadableStream<Uint8Array>, signal: AbortSignal | undefined, started: number, tool: boolean) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   const stop = () => { void reader.cancel().catch(() => undefined); };
+  // ChatClient and the byte reader have separate clocks. Arbitrary bytes
+  // keep the reader alive, only heartbeat comments extend the frame timer.
+  const silence = tool ? 90_000 : 60_000;
+  const deadline = started + 300_000;
+  let expired = false;
+  let frameTimer: ReturnType<typeof setTimeout> | undefined;
+  const expire = () => { expired = true; stop(); };
+  const heartbeat = (until: number) => {
+    clearTimeout(frameTimer);
+    const remaining = until - Date.now();
+    if (remaining <= 0) expire();
+    else frameTimer = setTimeout(expire, remaining);
+  };
+  heartbeat(started + silence);
   signal?.addEventListener('abort', stop, { once: true });
   try {
-    for (;;) {
+    while (!expired) {
       signal?.throwIfAborted();
       const timer = setTimeout(stop, 45000);
       const part = await reader.read().catch(() => undefined).finally(() => clearTimeout(timer));
@@ -34,14 +48,24 @@ async function* packets(body: ReadableStream<Uint8Array>, signal?: AbortSignal) 
       const lines = (buffer + decoder.decode(part.value, { stream: true })).split('\n');
       buffer = lines.pop()!;
       for (const line of lines) {
-        if (!line.startsWith('data:')) continue;
+        if (line.startsWith(': heartbeat')) {
+          heartbeat(Math.min(Date.now() + silence, deadline));
+          if (expired) break;
+          continue;
+        }
+        if (!line.startsWith('data: ')) continue;
         let packet;
-        try { packet = JSON.parse(line.slice(5)); }
+        try { packet = JSON.parse(line.slice(6)); }
         catch { continue; } // heartbeat, malformed data and [DONE] are not messages
-        if (packet && typeof packet === 'object') yield packet as SseRawPacket;
+        if (packet && typeof packet === 'object') {
+          clearTimeout(frameTimer);
+          yield packet as SseRawPacket;
+        }
       }
     }
+    if (expired) throw new NaparnikApiError(408, 'stream_timeout', 'Нет данных для продолжения ответа Напарника.');
   } finally {
+    clearTimeout(frameTimer);
     signal?.removeEventListener('abort', stop);
     stop();
     reader.releaseLock();
@@ -144,9 +168,19 @@ async function recover(options: TalksStreamOptions) {
   throw new NaparnikApiError(503, 'recovery', 'Сервер чата не восстановил соединение.');
 }
 
-function retryDelay(header: string | null, attempt: number) {
-  const seconds = header && Number.isNaN(Number(header)) ? (Date.parse(header) - Date.now()) / 1000 : Number(header);
-  return seconds > 0 ? Math.min(seconds * 1000, 60000) : [5000, 15000, 30000][attempt];
+function retryDelay(header: string | null, attempt: number, message = '') {
+  let seconds: number | undefined;
+  if (header) {
+    const value = Number(header.trim());
+    if (Number.isFinite(value) && value >= 0) seconds = value;
+    else {
+      const remaining = Math.round((Date.parse(header) - Date.now()) / 1000);
+      if (remaining > 0) seconds = remaining;
+    }
+  }
+  const hint = /try again in\s+(\d+(?:\.\d+)?)\s*seconds?/i.exec(message);
+  if (seconds === undefined && hint) seconds = Number(hint[1]);
+  return seconds && Number.isFinite(seconds) ? Math.min(seconds * 1000, 60000) : [5000, 15000, 30000][attempt];
 }
 
 // Retry the serialized request below the router. Echoes and finals are committed
@@ -160,6 +194,7 @@ export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<
   let body = JSON.stringify(payload);
   for (;;) {
     signal?.throwIfAborted();
+    const started = Date.now();
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), 50000);
     let response: Response | undefined;
@@ -178,8 +213,10 @@ export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<
     }
     if (response && !response.ok) {
       if (tool && [408, 429, 500, 502, 503, 504].includes(response.status) && failures < 3) {
-        await response.body?.cancel();
-        await sleep(retryDelay(response.headers.get('retry-after'), failures++), undefined, { signal });
+        const error = (await response.json().catch(() => null))?.error;
+        const message = typeof error === 'string' ? error : error?.message;
+        await sleep(retryDelay(response.headers.get('retry-after'), failures++, typeof message === 'string' ? message : ''),
+          undefined, { signal });
         continue;
       }
       if (response.status === 404 && !tool && !payload.regenerate && payload.parent_uuid &&
@@ -194,7 +231,7 @@ export async function* streamTalks(options: TalksStreamOptions): AsyncGenerator<
     const pending: StreamEvent[] = [];
     let final: Final | undefined;
     if (response?.body) {
-      for await (const event of interpretTalks(packets(response.body, signal), submitted)) {
+      for await (const event of interpretTalks(packets(response.body, signal, started, tool), submitted)) {
         signal?.throwIfAborted();
         // no_generate acknowledges the decision. A stray assistant frame must
         // not start another round of tools after a user refusal.

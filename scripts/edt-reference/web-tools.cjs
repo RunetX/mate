@@ -95,8 +95,17 @@ async function scenario(key, inputs, receipts = []) {
       }
     }
   }
-  if (key === 'validate-query') for (const post of posts)
-    assert.equal(post.body.content[0].status, 'ok', post.body.content[0].content);
+  if (key === 'validate-query') for (const [index, post] of posts.entries()) {
+    // Parse the real stdout through the web client, including the two
+    // diagnostics Xtext can emit for the same syntax error.
+    const [receipt] = post.body.content;
+    assert.equal(receipt.status, 'ok', receipt.content);
+    const result = JSON.parse(receipt.content);
+    const probe = queries[index];
+    assert.equal(result.project, probe.args.project_name);
+    assert.equal(result.issue_count, probe.std_out.match(/^AIISSUE\t/gm)?.length ?? 0);
+    assert.equal(result.issues.length, Math.min(100, result.issue_count));
+  }
   assert.equal(posts.length, calls.length);
   assert.deepEqual(trace.sse, sse);
   // UI results are produced in JS. For IDE calls, count actual bridge dispatches.

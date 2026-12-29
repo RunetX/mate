@@ -26,9 +26,29 @@
         "args": {},
         "result": {
           "role": "tool",
-          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ]\n}",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"kind\": \"tabs\"\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
           "durationMs": 3,
           "tool_call_id": "ide-visual-empty",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-visual-short-empty",
+        "name": "GetVisualContext",
+        "args": {
+          "max_field_length": 2
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"kind\": \"tabs\"\n        },\n        {\n          \"value\": \"Ке\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ],\n          \"is_truncated\": true\n        }\n      ]\n    }\n  ]\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-short-empty",
           "status": "ok",
           "details": {
             "auto_call": true,
@@ -97,6 +117,7 @@
     "executed": [
       "ide-projects-empty",
       "ide-visual-empty",
+      "ide-visual-short-empty",
       "ide-navigation-empty",
       "file-search-empty",
       "file-error-glob-empty"
@@ -129,9 +150,22 @@
           },
           {
             "role": "tool",
-            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ]\n}",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"kind\": \"tabs\"\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ]\n}",
             "durationMs": 3,
             "tool_call_id": "ide-visual-empty",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"kind\": \"tabs\"\n        },\n        {\n          \"value\": \"Ке\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ],\n          \"is_truncated\": true\n        }\n      ]\n    }\n  ]\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-short-empty",
             "status": "ok",
             "details": {
               "auto_call": true,
@@ -208,7 +242,7 @@
         "args": {},
         "result": {
           "role": "tool",
-          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
           "durationMs": 3,
           "tool_call_id": "ide-visual",
           "status": "ok",
@@ -229,9 +263,49 @@
         },
         "result": {
           "role": "tool",
-          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Mod\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ],\n          \"is_truncated\": true\n        },\n        {\n          \"value\": \"Кен\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ],\n          \"is_truncated\": true\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
           "durationMs": 3,
           "tool_call_id": "ide-visual-focused",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-visual-blurred",
+        "name": "GetVisualContext",
+        "args": {
+          "scope": "all"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-blurred",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "response_markdown": "🚀 GetVisualContext"
+          }
+        },
+        "coverage": "McpTools + GetVisualContextMcpTool, synthetic VisualSnapshot without SWT or clipboard"
+      },
+      {
+        "id": "ide-visual-blurred-focused",
+        "name": "GetVisualContext",
+        "args": {
+          "scope": "focused_window"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"windows\": [],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-visual-blurred-focused",
           "status": "ok",
           "details": {
             "auto_call": true,
@@ -887,6 +961,8 @@
       "ide-projects",
       "ide-visual",
       "ide-visual-focused",
+      "ide-visual-blurred",
+      "ide-visual-blurred-focused",
       "ide-navigation",
       "ide-navigation-last",
       "ide-navigation-default",
@@ -947,7 +1023,7 @@
           },
           {
             "role": "tool",
-            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
             "durationMs": 3,
             "tool_call_id": "ide-visual",
             "status": "ok",
@@ -960,9 +1036,35 @@
           },
           {
             "role": "tool",
-            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"title\": \"Visual Studio Code\"\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "content": "{\n  \"windows\": [\n    {\n      \"is_active\": true,\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Mod\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ],\n          \"is_truncated\": true\n        },\n        {\n          \"value\": \"Кен\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ],\n          \"is_truncated\": true\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
             "durationMs": 3,
             "tool_call_id": "ide-visual-focused",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [\n    {\n      \"groups\": [\n        {\n          \"title\": \"Module.bsl\"\n        },\n        {\n          \"title\": \"Кент\"\n        }\n      ],\n      \"title\": \"Visual Studio Code\",\n      \"fields\": [\n        {\n          \"value\": \"Module.bsl\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Module.bsl\",\n            \".project\"\n          ]\n        },\n        {\n          \"value\": \"Кент\",\n          \"kind\": \"tabs\",\n          \"options\": [\n            \"Кент\"\n          ]\n        }\n      ]\n    }\n  ],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-blurred",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "🚀 GetVisualContext",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"windows\": [],\n  \"active_editor\": {\n    \"title\": \"Module.bsl\",\n    \"path\": \"Demo/src/CommonModules/Trace/Module.bsl\",\n    \"is_dirty\": false,\n    \"visible_text\": \"Процедура Тест()\\n// NPL-754 TRACE_BSL_2f19\\nКонецПроцедуры\\n\",\n    \"selected_text\": \"NPL-754\",\n    \"cursor_line\": 2,\n    \"cursor_column\": 11\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-visual-blurred-focused",
             "status": "ok",
             "details": {
               "auto_call": true,

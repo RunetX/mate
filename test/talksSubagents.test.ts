@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ModelRouter } from '../src/api/modelRouter';
 import { TalksSubagents } from '../src/api/talksSubagents';
+import { serialized } from './support/edtWire';
+import { compareRun } from './support/talksSubagents';
+import original from './fixtures/edt-chat/reference/subagents.json';
 
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const pending = { action: 'pending', wait_s: 20 };
@@ -178,6 +182,53 @@ it('delays idle polls by 15 s, nudges once on finish, and waits 250 ms after a h
   service.nudge();
   await tick();
   expect(bodies()).toEqual([pending, pending, pending, pending]);
+  stop();
+});
+
+it('matches EDT held polls before and after claim completion and refreshes the section on completion', async () => {
+  const { service, calls, stop } = setup();
+  const { polling, run } = original;
+  const started = Date.now();
+  service.start('TEST-ONLY', 'S:test');
+  service.open('chat');
+  const execute = vi.fn();
+  service.allowChild('chat', 'child', {
+    current: () => true, busy: () => false, tip: () => null, execute, deliver: vi.fn(),
+    get router(): ModelRouter { throw Error('An already claimed run cannot access the router'); },
+  });
+  calls[1].reply();
+  await tick(4000);
+  calls[0].reply({ pending: [run] });
+  await tick();
+  expect(calls[3].body).toEqual(children);
+  expect(Date.now() - started).toBe(polling.activity[0]);
+  calls[3].reply();
+  await tick(polling.delays[0] - 1);
+  expect(calls).toHaveLength(4);
+  await tick(1);
+  await tick(2000);
+  expect(calls[5].body).toEqual(children);
+  calls[5].reply();
+  await tick(2000);
+  calls[4].reply();
+  await tick();
+  calls[2].reply({ run: { ...run, claim_transitioned: false } });
+  await tick();
+  expect(calls[6].body).toEqual(children);
+  expect(Date.now() - started).toBe(polling.activity[1]);
+  calls[6].reply();
+  await tick(polling.delays[1] - 1);
+  expect(calls).toHaveLength(7);
+  await tick(1);
+  await compareRun('polling', calls.filter(c => (c.body as typeof pending).action !== 'list_children')
+    .map(c => serialized(c.url, c.init)));
+  await tick(4000);
+  calls[7].reply();
+  await tick(polling.delays[2] - 1);
+  expect(calls).toHaveLength(9);
+  await tick(1);
+  expect(calls[9].body).toEqual(pending);
+  expect(execute).not.toHaveBeenCalled();
   stop();
 });
 

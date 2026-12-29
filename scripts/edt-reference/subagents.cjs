@@ -26,10 +26,32 @@ const child = { ...history, uuid: 'child', parent_uuid: 'chat', is_subagent: tru
 const requests = [];
 const tools = [];
 const controls = [];
+const lifecycle = [];
+const waits = [];
+const polling = { requests: [], delays: [], activity: [] };
+const earlyStop = { control: {
+  uuid: run.uuid, child_conversation_uuid: run.child_conversation_uuid, parent_conversation_uuid: run.parent_conversation_uuid,
+  control_requested: 'hard_stop', control_payload: { reason: 'Отмена до начала работы' },
+}, requests: [] };
+const stalledWake = { ...wake, child_title: 'Проверка', payload: { runs: [
+  { uuid: run.uuid, status: 'stalled', error: 'Задание отклонено.', result: 'Запасной текст' },
+] } };
 const steer = { ...run, control_requested: 'steer', control_payload: { prompt: 'Заверши работу.' } };
 const handlers = require('../../test/fixtures/edt-chat/reference/handlers.json');
 const projects = { ...handlers.find(g => g.group === 'empty').rows.find(r => r.id === 'ide-projects-empty').result,
   tool_call_id: 'projects' };
+function serialized(service, url, init) {
+  assert.equal(new URL(url).origin, 'https://code.1c.ai');
+  const headers = Object.fromEntries(new Headers(init.headers));
+  assert.equal(headers.authorization, 'TEST-ONLY');
+  const body = init.body && JSON.parse(init.body);
+  if (body?.lease_token) {
+    assert.equal(body.lease_token, service.leaseToken);
+    body.lease_token = '<lease>';
+  }
+  return { method: init.method ?? 'GET', url: url.replace('https://code.1c.ai', 'https://example.test'),
+    headers, ...(body && { body }) };
+}
 async function drive(page, until, step) {
   await until(() => step() === 1 && page.sm.state === 'idle', 'test conversation');
   const window = page.chatTextArea.ownerDocument.defaultView;
@@ -40,16 +62,8 @@ async function drive(page, until, step) {
   service.chatClient.getTools = () => tools;
   let controlled = false;
   window.fetch = async (url, init) => {
-    assert.equal(new URL(url).origin, 'https://code.1c.ai');
-    const headers = Object.fromEntries(new Headers(init.headers));
-    assert.equal(headers.authorization, 'TEST-ONLY');
-    const body = init.body && JSON.parse(init.body);
-    if (body?.lease_token) {
-      assert.equal(body.lease_token, service.leaseToken);
-      body.lease_token = '<lease>';
-    }
-    const wire = { method: init.method ?? 'GET', url: url.replace('https://code.1c.ai', 'https://example.test'),
-      headers, ...(body && { body }) };
+    const wire = serialized(service, url, init);
+    const body = wire.body;
     if (!controlled) requests.push(wire);
     else if (['consume_control', 'run_exec_release'].includes(body?.action) || body?.role === 'tool') controls.push(wire);
     if (url.endsWith('/subagents')) return Response.json({ ok: true, data: body.action === 'claim' ? { run } : {} });
@@ -91,10 +105,97 @@ async function drive(page, until, step) {
   assert.equal(controls[0].body.action, 'consume_control');
   assert.equal(controls.at(-1).body.role, 'tool');
 }
+
+async function heldPoll(window, service, until) {
+  // The page already has one HTTP request parked by record.cjs. Run an
+  // independent original poll loop on the same transport, without a new page.
+  const probe = new service.constructor(service.transport, service.chatClient, service.sessionRegistry);
+  let elapsed = 0, count = 0, release;
+  probe.onActivity(() => polling.activity.push(elapsed));
+  const clock = window.Date.now;
+  const start = clock();
+  window.Date.now = () => start + elapsed;
+  try {
+    window.fetch = async (url, init) => {
+      const wire = serialized(probe, url, init);
+      if (['finish', 'consume_control'].includes(wire.body.action)) {
+        earlyStop.requests.push(wire);
+        return Response.json({ ok: true, data: {} });
+      }
+      polling.requests.push(wire);
+      if (wire.body.action === 'claim') {
+        await new Promise(resolve => { release = resolve; });
+        return Response.json({ ok: true, data: { run: { ...run, claim_transitioned: false } } });
+      }
+      assert.equal(wire.body.action, 'pending');
+      elapsed += 4000;
+      return Response.json({ ok: true, data: { pending: count++ === 0 ? [run] : [] } });
+    };
+    for (let i = 0; i < 3; i++) {
+      await probe.poll();
+      polling.delays.push(probe.nextPollDelay());
+      if (i === 1) {
+        await probe.handleControl('TEST-ONLY', 'S:test', earlyStop.control);
+        release();
+        await until(() => !probe.processing.size, 'claim completed');
+      }
+      elapsed += polling.delays.at(-1);
+    }
+  } finally {
+    window.Date.now = clock;
+  }
+}
+
+async function failures(page, until, step) {
+  await until(() => step() === 1 && page.sm.state === 'idle', 'test conversation');
+  const window = page.chatTextArea.ownerDocument.defaultView;
+  const service = page.subagentService;
+  // Keep the service and transport intact. Isolate retry timers from the UI.
+  page.stopSubagentSectionPolling();
+  service.chatClient.getTools = () => tools;
+  await heldPoll(window, service, until);
+  const setTimeout = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...args) => {
+    if (ms === 5000 || ms === 6000) { waits.push(ms); ms = 0; }
+    return setTimeout(fn, ms, ...args);
+  };
+  const error = window.console.error.bind(window.console);
+  window.console.error = (message, ...args) => {
+    if (!/^(sendMessage is not ok|sendUserMessage catch|Failed to send message \(chatID=(child|chat)\): Status=400)/.test(message))
+      error(message, ...args);
+  };
+  let finishes = 0, deliveries = 0;
+  window.fetch = async (url, init) => {
+    const wire = serialized(service, url, init);
+    const body = wire.body;
+    lifecycle.push(wire);
+    if (url.endsWith('/subagents')) {
+      if (body.action === 'finish' && ++finishes === 1) return Response.json({}, { status: 503 });
+      return Response.json({ ok: true, data: body.action === 'claim' ? { run } : {} });
+    }
+    if (url.endsWith('/child/messages')) return Response.json({ error_type: 'validation' }, { status: 400 });
+    if (url.endsWith('/chat/messages')) {
+      if (++deliveries < 3) return Response.json({}, { status: 400 });
+      const events = [
+        { role: 'user', uuid: 'echo', parent_uuid: body.parent_uuid, finished: true, content: body.content },
+        { role: 'assistant', uuid: 'reply', parent_uuid: 'echo', finished: true, content: { content: 'Готово.' } },
+      ];
+      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''),
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    }
+    return Response.json(url.endsWith('/child') ? child : history);
+  };
+  await service.execute('TEST-ONLY', 'S:test', run);
+  await service.deliverWake('TEST-ONLY', 'S:test', stalledWake);
+  assert.deepEqual(waits, [5000, 6000, 6000]);
+  assert.deepEqual(lifecycle.filter(x => x.body?.action === 'finish').map(x => x.body.status), ['stalled', 'stalled', 'done']);
+}
 const replay = { turns: [1], results: [projects], drive, sse: [history.messages] };
-capture(true, { replay }).then(() => {
-  const recorded = { run, wake, history, child, requests, steer, controls };
+capture(true, { replay }).then(async () => {
+  await capture(true, { replay: { ...replay, drive: failures } });
+  const recorded = { run, wake, history, child, requests, steer, controls, stalledWake, lifecycle, waits, polling, earlyStop };
   if (process.argv.includes('--write')) fs.writeFileSync(file, JSON.stringify(recorded, null, 2) + '\n');
   else assert.deepEqual(recorded, JSON.parse(fs.readFileSync(file, 'utf8')));
-  console.log('subagents', requests.length, 'controls', controls.length);
+  console.log('subagents', requests.length, 'controls', controls.length, 'lifecycle', lifecycle.length,
+    'polling', polling.requests.length, 'early stop', earlyStop.requests.length);
 }).catch(error => { console.error(String(error.stack || error).slice(0, 1500)); process.exitCode = 1; });

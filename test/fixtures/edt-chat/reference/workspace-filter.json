@@ -1,0 +1,343 @@
+{
+  "boot": [
+    {
+      "method": "GET",
+      "url": "https://example.test/api/v1/info",
+      "headers": {}
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w2",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian&workspace_uuids=w2",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/year-review/status?year=2026",
+      "headers": {
+        "authorization": "TEST-ONLY"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w2",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/subagents",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      },
+      "body": {
+        "action": "pending",
+        "wait_s": 20
+      }
+    }
+  ],
+  "steps": [
+    {
+      "action": "options",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian&workspace_uuids=w2",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ]
+    },
+    {
+      "action": "both",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w2&workspace_uuids=w1",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2&workspace_uuids=w1",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ]
+    },
+    {
+      "action": "include-empty",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w2&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ]
+    },
+    {
+      "action": "archived",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/archived?workspace_uuids=w2&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ]
+    },
+    {
+      "action": "selected",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian&workspace_uuids=w2&workspace_uuids=w1",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:test"
+          }
+        }
+      ]
+    },
+    {
+      "action": "session",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w2&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w2&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "remove-second",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders?workspace_uuids=w1&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "empty",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian&include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders?include_no_workspace=true",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "initial-page",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "next",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=401&offset=101&ui_language=russian",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "last",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=401&offset=502&ui_language=russian",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    },
+    {
+      "action": "exhausted",
+      "requests": []
+    },
+    {
+      "action": "quiet",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/folders",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://example.test/chat_api/v1/conversations/?limit=500&offset=0&ui_language=russian",
+          "headers": {
+            "authorization": "TEST-ONLY",
+            "content-type": "application/json",
+            "session-id": "S:next"
+          }
+        }
+      ]
+    }
+  ]
+}

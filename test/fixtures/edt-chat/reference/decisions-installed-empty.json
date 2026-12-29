@@ -1,0 +1,340 @@
+{
+  "calls": [
+    {
+      "messageId": "id3",
+      "id": "id4",
+      "function": {
+        "arguments": "{}",
+        "name": "GetProjects"
+      },
+      "type": "function"
+    },
+    {
+      "messageId": "id3",
+      "id": "id5",
+      "function": {
+        "arguments": "{\"search_query\": \"NPL-754\", \"max_count\": 30}",
+        "name": "SearchText"
+      },
+      "type": "function"
+    },
+    {
+      "messageId": "id10",
+      "id": "id11",
+      "function": {
+        "arguments": "{}",
+        "name": "GetVisualContext"
+      },
+      "type": "function"
+    },
+    {
+      "messageId": "id10",
+      "id": "id12",
+      "function": {
+        "arguments": "{\"max_entries\": 20}",
+        "name": "NavigationHistory"
+      },
+      "type": "function"
+    },
+    {
+      "messageId": "id17",
+      "id": "id18",
+      "function": {
+        "arguments": "{}",
+        "name": "GetProjects"
+      },
+      "type": "function"
+    },
+    {
+      "messageId": "id17",
+      "id": "id19",
+      "function": {
+        "arguments": "{}",
+        "name": "GetVisualContext"
+      },
+      "type": "function"
+    }
+  ],
+  "local": [
+    {
+      "id": "id4"
+    },
+    {
+      "id": "id5"
+    },
+    {
+      "id": "id11"
+    },
+    {
+      "id": "id12"
+    },
+    {
+      "id": "id18"
+    },
+    {
+      "id": "id19"
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id3",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "x",
+            "tool_call_id": "id4",
+            "name": "GetProjects",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "x x x x x x x\n\nx\n\n",
+              "duration_ms": 0
+            },
+            "structured_content": null,
+            "attachments": null
+          },
+          {
+            "role": "tool",
+            "content": "x",
+            "tool_call_id": "id5",
+            "name": "SearchText",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "x x x x x x x\n\nx x",
+              "duration_ms": 1
+            },
+            "structured_content": null,
+            "attachments": null
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id8",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Мне нужна информация на основе исходников конфигурации в данном каталоге"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id10",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "x\n  x x\n    x\n      x x\n      x x\n        x\n          x x\n          x x\n            x\n              x x x x x x x x\n              x x\n              x x\n            x\n          x\n        x\n        x\n          x x\n        x\n      x\n      x x x x x x\n      x x\n        x\n          x x\n          x x\n          x x\n            x\n          x\n        x\n        x\n          x x\n        x\n        x\n          x x\n          x x\n          x x\n            x\n            x\n            x\n            x x x\n            x\n          x\n        x\n      x\n    x\n  x\nx",
+            "tool_call_id": "id11",
+            "name": "GetVisualContext",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "x x",
+              "duration_ms": 6
+            },
+            "structured_content": null,
+            "attachments": null
+          },
+          {
+            "role": "tool",
+            "content": "x\n  x x\n  x x\nx",
+            "tool_call_id": "id12",
+            "name": "NavigationHistory",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "x x x x x x x x\n\nx x x x",
+              "duration_ms": 5
+            },
+            "structured_content": null,
+            "attachments": null
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id15",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "А сейчас?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "id17",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "content": "x",
+            "tool_call_id": "id18",
+            "name": "GetProjects",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "x x x x x x x\n\nx\n\n",
+              "duration_ms": 0
+            },
+            "structured_content": null,
+            "attachments": null
+          },
+          {
+            "role": "tool",
+            "content": "x\n  x x\n    x\n      x x\n      x x\n        x\n          x x\n          x x\n            x\n              x x x x x x x x\n              x x\n              x x\n            x\n          x\n        x\n        x\n          x x\n        x\n      x\n      x x x x x x\n      x x\n        x\n          x x\n          x x\n          x x\n            x\n          x\n        x\n        x\n          x x\n        x\n        x\n          x x\n          x x\n          x x\n            x\n            x\n            x\n            x x x\n            x\n          x\n        x\n      x\n    x\n  x\nx",
+            "tool_call_id": "id19",
+            "name": "GetVisualContext",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "response_markdown": "x x",
+              "duration_ms": 1
+            },
+            "structured_content": null,
+            "attachments": null
+          }
+        ]
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "step": 2,
+      "uuid": "id8",
+      "text": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x x x x x x x x\nx x x x x x x x x x x x x x x x x x\nx x x x x x x x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 4,
+      "uuid": "id15",
+      "text": "x x x x x x x x x x x x x x x x x x x x x x x x x x\n\nx x x x x x x x x x\n\nx x x x x x x x x\nx x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    },
+    {
+      "step": 6,
+      "uuid": "id22",
+      "text": "x x x x x x x x x x x x x\n\nx x x x\nx x x x x x x x x x\nx x x x x x x x x x x x x x x x x x x",
+      "state": "idle"
+    }
+  ],
+  "confirmations": []
+}

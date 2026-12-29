@@ -3032,8 +3032,748 @@
       [
         {
           "role": "assistant",
-          "uuid": "end",
+          "uuid": "a8",
           "parent_uuid": "a7",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-7",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a9",
+          "parent_uuid": "a8",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-8",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 2 + 3 КАК Сумма\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a10",
+          "parent_uuid": "a9",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-9",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ ИСТИНА КАК Статус, &Значение КАК Итог, \\\"https://abc\\\" КАК Адрес\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a11",
+          "parent_uuid": "a10",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-10",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Номер, 2 КАК Номер\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a12",
+          "parent_uuid": "a11",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-11",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Цена, Т.Код ИЗ Справочник.Товары КАК Т ГДЕ Т.ПометкаУдаления = ЛОЖЬ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a13",
+          "parent_uuid": "a12",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-12",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК X\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a14",
+          "parent_uuid": "a13",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-13",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.* ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a15",
+          "parent_uuid": "a14",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-14",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Ссылка КАК Товар, Т.Код ИЗ Справочник.Товары КАК Т УПОРЯДОЧИТЬ ПО Товар УБЫВ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a16",
+          "parent_uuid": "a15",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-15",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ ПЕРВЫЕ 10 Д.Дата, Д.Номер ИЗ Документ.Продажа КАК Д ГДЕ Д.Дата > &Дата УПОРЯДОЧИТЬ ПО Д.Дата\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a17",
+          "parent_uuid": "a16",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-16",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Ссылка, Т.Ссылка ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a18",
+          "parent_uuid": "a17",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-17",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 2 КАК Сумма ИТОГИ ПО Другое\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a19",
+          "parent_uuid": "a18",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-18",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a20",
+          "parent_uuid": "a19",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-19",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ ИЗ Справочник.Товары\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a21",
+          "parent_uuid": "a20",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-20",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 ИЗ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a22",
+          "parent_uuid": "a21",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-21",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a23",
+          "parent_uuid": "a22",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-22",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1,\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a24",
+          "parent_uuid": "a23",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-23",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 2 3\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a25",
+          "parent_uuid": "a24",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-24",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ *\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a26",
+          "parent_uuid": "a25",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-25",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Ссылка\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a27",
+          "parent_uuid": "a26",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-26",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 ПЛОХО\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a28",
+          "parent_uuid": "a27",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-27",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ОШИБКА\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a29",
+          "parent_uuid": "a28",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-28",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ ИЗ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a30",
+          "parent_uuid": "a29",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-29",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"// Описание\\nВЫБРАТЬ\\n Т.Код,\\n Т.Нет\\nИЗ\\n Справочник.Товары КАК Т\\nГДЕ\\n Т.Цена > &Значение\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a31",
+          "parent_uuid": "a30",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-30",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"SELECT TOP 10 P.Ref, P.Code FROM Catalog.Products AS P WHERE P.DeletionMark = FALSE ORDER BY P.Code DESC\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a32",
+          "parent_uuid": "a31",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-31",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Всего ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a33",
+          "parent_uuid": "a32",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-32",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ СУММА(Т.Цена) КАК Сумма ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a34",
+          "parent_uuid": "a33",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-33",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ РАЗЛИЧНЫЕ Д.Дата ИЗ Документ.Продажа КАК Д ГДЕ Д.Проведен\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a35",
+          "parent_uuid": "a34",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-34",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Код ИЗ Справочник.Товары Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a36",
+          "parent_uuid": "a35",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-35",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Номер;\\nВЫБРАТЬ 2 КАК Цена;\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a37",
+          "parent_uuid": "a36",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-36",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Число ГДЕ 1 = 1\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a38",
+          "parent_uuid": "a37",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-37",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Число ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a39",
+          "parent_uuid": "a38",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-38",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Цена УПОРЯДОЧИТЬ ПО Другое\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a40",
+          "parent_uuid": "a39",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-39",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК Т ГДЕ\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a41",
+          "parent_uuid": "a40",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-40",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Номер ИТОГИ ПО Номер\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a42",
+          "parent_uuid": "a41",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-41",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Код ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a43",
+          "parent_uuid": "a42",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-42",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ РАЗЛИЧНЫЕ Т.Код ИЗ Справочник.Товары КАК Т ГДЕ Т.Цена > &Цена\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a44",
+          "parent_uuid": "a43",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-43",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Цена;\\nВЫБРАТЬ 2 КАК Номер;\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a44",
           "finished": true,
           "content": {
             "content": "Готово."
@@ -3049,7 +3789,44 @@
       "validate-query-3",
       "validate-query-4",
       "validate-query-5",
-      "validate-query-6"
+      "validate-query-6",
+      "validate-query-7",
+      "validate-query-8",
+      "validate-query-9",
+      "validate-query-10",
+      "validate-query-11",
+      "validate-query-12",
+      "validate-query-13",
+      "validate-query-14",
+      "validate-query-15",
+      "validate-query-16",
+      "validate-query-17",
+      "validate-query-18",
+      "validate-query-19",
+      "validate-query-20",
+      "validate-query-21",
+      "validate-query-22",
+      "validate-query-23",
+      "validate-query-24",
+      "validate-query-25",
+      "validate-query-26",
+      "validate-query-27",
+      "validate-query-28",
+      "validate-query-29",
+      "validate-query-30",
+      "validate-query-31",
+      "validate-query-32",
+      "validate-query-33",
+      "validate-query-34",
+      "validate-query-35",
+      "validate-query-36",
+      "validate-query-37",
+      "validate-query-38",
+      "validate-query-39",
+      "validate-query-40",
+      "validate-query-41",
+      "validate-query-42",
+      "validate-query-43"
     ],
     "requests": [
       {
@@ -3267,11 +4044,825 @@
             }
           ]
         }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a8",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-7",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a9",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-8",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a10",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-9",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a11",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-10",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Повторяющийся псевдоним\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a12",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-11",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":4,\"warnings\":0,\"issue_count\":4,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.ПометкаУдаления' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Цена' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Код' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a13",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-12",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a14",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-13",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a15",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-14",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Код' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a16",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-15",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":5,\"warnings\":0,\"issue_count\":5,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Дата' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Дата' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Документ.Продажа' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Дата' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Номер' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a17",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-16",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a18",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-17",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Другое' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a19",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-18",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a20",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-19",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'ИЗ'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'ИЗ'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a21",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-20",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a22",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-21",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a23",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-22",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a24",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-23",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'2'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'2'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Ошибка в литерале типа Число\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a25",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-24",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a26",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-25",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a27",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-26",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a28",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-27",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Неизвестная лексема\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Неизвестная лексема\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a29",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-28",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'ИЗ'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'ИЗ'\\\" в данном контексте\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a30",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-29",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":4,\"warnings\":0,\"issue_count\":4,\"issues\":[{\"severity\":\"error\",\"line\":8,\"message\":\"Поле 'Т.Цена' не найдено\"},{\"severity\":\"error\",\"line\":6,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":3,\"message\":\"Поле 'Т.Код' не найдено\"},{\"severity\":\"error\",\"line\":4,\"message\":\"Поле 'Т.Нет' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a31",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-30",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":5,\"warnings\":0,\"issue_count\":5,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'P.Code' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'P.DeletionMark' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Catalog.Products' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'P.Ref' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'P.Code' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a32",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-31",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a33",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-32",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Цена' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a34",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-33",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Проведен' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Документ.Продажа' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Д.Дата' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a35",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-34",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Код' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a36",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-35",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a37",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-36",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a38",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-37",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a39",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-38",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Другое' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a40",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-39",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":4,\"warnings\":0,\"issue_count\":4,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Синтаксическая ошибка. Недопустимая лексема \\\"'<EOF>'\\\" в данном контексте\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a41",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-40",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Для компоновки данных нельзя указывать итоги\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a42",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-41",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Код' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a43",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-42",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":3,\"warnings\":0,\"issue_count\":3,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Цена' не найдено\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Код' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a44",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-43",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
       }
     ],
     "confirmations": [],
     "outcome": {
-      "step": 8,
+      "step": 45,
       "uuid": "end",
       "text": "Готово.",
       "state": "idle"

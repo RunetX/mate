@@ -70,6 +70,8 @@ export interface ChatStateSnapshot {
   conversations: ConversationSummary[];
   archivedConversations: ConversationSummary[];
   isLoadingConversations: boolean;
+  workspaceFilterCount?: number;
+  hasMoreChats?: boolean;
   isLoadingArchived: boolean;
   archivedLoaded: boolean;
   activeConversationId: string | null;
@@ -115,6 +117,8 @@ export type WebviewToHostMessage =
   | { type: 'requestRenameConversation'; uuid: string }
   | { type: 'renameConversation'; uuid: string; title: string }
   | { type: 'refreshConversations' }
+  | { type: 'filterWorkspaces'; archived: boolean }
+  | { type: 'moreConversations' }
   | { type: 'historyVisibility'; visible: boolean }
   | { type: 'loadArchivedConversations' }
   | { type: 'sendMessage'; text: string; attachments: UiAttachment[] }

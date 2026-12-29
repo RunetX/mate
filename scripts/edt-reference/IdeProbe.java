@@ -172,10 +172,30 @@ public class IdeProbe {
             "getDefinedCategories", new Category[]{category}));
     }
 
+    private static boolean windowFocused = true;
+
+    private static void tabs(VisualWindow window, String... labels) {
+        var field = new VisualField();
+        field.kind = "tabs";
+        if (labels.length > 0) {
+            field.options = Arrays.asList(labels);
+            field.value = labels[0];
+            var group = new VisualGroup();
+            group.title = field.value;
+            window.groups.add(group);
+        }
+        window.fields.add(field);
+    }
+
     private static VisualSnapshot snapshot(String source) {
         var window = new VisualWindow();
         window.title = "Visual Studio Code";
-        window.isActive = true;
+        if (windowFocused) window.isActive = true;
+        window.groups = new ArrayList<>();
+        window.fields = new ArrayList<>();
+        if (source == null) tabs(window);
+        else tabs(window, "Module.bsl", ".project");
+        tabs(window, "Кент");
         var snapshot = new VisualSnapshot();
         snapshot.windows = new ArrayList<>(List.of(window));
         if (source != null) {
@@ -527,6 +547,10 @@ public class IdeProbe {
             cases.add(run(tools, "projects", "GetProjects", Map.of()));
             cases.add(run(tools, "visual", "GetVisualContext", Map.of()));
             cases.add(run(tools, "visual-focused", "GetVisualContext", Map.of("scope", "focused_window", "max_field_length", 3)));
+            windowFocused = false;
+            cases.add(run(tools, "visual-blurred", "GetVisualContext", Map.of("scope", "all")));
+            cases.add(run(tools, "visual-blurred-focused", "GetVisualContext", Map.of("scope", "focused_window")));
+            windowFocused = true;
             cases.add(run(tools, "navigation", "NavigationHistory", Map.of()));
             cases.add(run(tools, "navigation-last", "NavigationHistory", Map.of("max_entries", 1)));
             cases.add(run(tools, "navigation-default", "NavigationHistory", Map.of("max_entries", 0)));
@@ -581,6 +605,7 @@ public class IdeProbe {
             var empty = tools(services, null, shell);
             cases.add(run(empty, "projects-empty", "GetProjects", Map.of()));
             cases.add(run(empty, "visual-empty", "GetVisualContext", Map.of()));
+            cases.add(run(empty, "visual-short-empty", "GetVisualContext", Map.of("max_field_length", 2)));
             cases.add(run(empty, "navigation-empty", "NavigationHistory", Map.of()));
             markerCases(services, root, cases);
         }

@@ -29,13 +29,14 @@ vi.mock('node:os', async importOriginal => ({
   version: () => 'Windows 11 Pro', release: () => '10.0.26300', arch: () => 'x64',
 }));
 vi.mock('vscode', () => ({
+  env: { appName: 'Visual Studio Code' },
   commands: {},
   workspace: {
     get workspaceFolders() { return settings.root ? [{ name: 'Demo', uri: { scheme: 'file', fsPath: settings.root } }] : []; },
     getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'enableTools' ? settings.enabled : fallback }),
     textDocuments: [], isTrusted: true,
   },
-  window: { onDidChangeActiveTextEditor: vi.fn(), onDidChangeTextEditorSelection: vi.fn() },
+  window: { state: { focused: true }, onDidChangeActiveTextEditor: vi.fn(), onDidChangeTextEditorSelection: vi.fn() },
 }));
 
 let temp: string;

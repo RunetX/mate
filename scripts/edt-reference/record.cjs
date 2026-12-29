@@ -79,7 +79,7 @@ const history = {
   ],
 };
 
-async function capture(project, { defaults = false, retry = false, reopen = false, earlyList = false, switchSessions = false, probe = false, replay } = {}) {
+async function capture(project, { defaults = false, retry = false, reopen = false, earlyList = false, warmup = false, switchSessions = false, probe = false, replay, historyProbe } = {}) {
   const console = new VirtualConsole();
   const errors = [];
   for (const event of ['error', 'jsdomError']) console.on(event, e => errors.push(String(e)));
@@ -89,6 +89,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   const files = new Map(defaults ? [] : [['C:/Home/.workmate/skills/review/SKILL.md', review]]);
   const projects = project ? [{ name: 'Demo', path: 'C:/Demo/Demo', is_current: true, session_id: 'S:test' }] : [];
   const outcomes = [], confirmations = [];
+  let titleAttempts = 0;
   const boot = [], startup = [], requests = [], sse = [], calls = [], results = [];
   let phase = boot, winked = false, tools, step = 0;
   // In-memory files for the web client's own silent discovery. No access to the host FS or shell.
@@ -133,7 +134,7 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       if (!call.id.startsWith('_silent_')) calls.push({ messageId, ...call });
     }
     // McpTools.callTools routes unknown names back in its fourth argument.
-    const unknown = input.filter(c => ['NoCall', 'GrepResources', 'mcp__knowledge-hub__Search_ITS'].includes(c.function.name));
+    const unknown = input.filter(c => ['NoCall', 'GrepResources', 'ReadResource', 'mcp__knowledge-hub__Search_ITS'].includes(c.function.name));
     const output = input.filter(c => !unknown.includes(c)).map(call => {
       const { name, arguments: raw } = call.function;
       const background = call.id.startsWith('_silent_');
@@ -174,12 +175,22 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     }
     phase.push({ method: init.method ?? 'GET', url: url.replace(origin, 'https://example.test'), headers,
       ...body !== undefined && { body } });
+    if (warmup && headers.authorization === 'undefined') return Response.json({}, { status: 401 });
+    if (historyProbe) {
+      const reply = historyProbe.reply(new URL(url), headers);
+      if (reply) return reply;
+    }
     if (url.endsWith('/subagents')) {
       if (body.action === 'list_children') return Response.json({ ok: true, data: { children: [] } });
       return new Promise(() => {}); // first long poll remains pending
     }
     if (reopen && url.endsWith('/conversations/chat')) return Response.json(history);
+    if (url.endsWith('/title') && titleAttempts++ < (replay?.titleFailures ?? 0)) {
+      return Response.json({ error: 'Not enough context', error_type: 'insufficient_context' }, { status: 424 });
+    }
     if (url.endsWith('/messages')) {
+      const retryResponse = replay?.transport?.retry(body);
+      if (retryResponse) return retryResponse;
       const events = replay ? replay.sse[step] : retry
         ? (step ? [{ role: 'user', uuid: 'user1', parent_uuid: null, finished: true },
           { role: 'assistant', uuid: 'a2', parent_uuid: 'user1', finished: true, content: { content: 'Готово.' } }]
@@ -200,7 +211,8 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       if (reopen && step === 0) events[0].parent_uuid = body.parent_uuid;
       step++;
       sse.push(events);
-      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''),
+      const prefix = replay?.transport?.prefix(body) ?? '';
+      return new Response(prefix + events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''),
         { headers: { 'Content-Type': 'text/event-stream' } });
     }
     return Response.json({ uuid: 'chat', title: 'NPL', params: { plugin_version: session.headers.plugin_version },
@@ -249,6 +261,8 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     }
   }
   try {
+    historyProbe?.prepare(window);
+    replay?.transport?.prepare(window);
     if (replay?.debugAccess) window.localStorage.setItem('cgw-debug-access', '1');
     await load('index.43aaebaf.js');
     const api = window.chatApi;
@@ -256,13 +270,25 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     if (earlyList) await until(() => boot.some(r => r.url.includes('/conversations/?')) &&
       !api.chatClient._loadChatsInFlight, 'initial chat list');
     phase = startup;
-    await api.wink({ client_id: 'TEST-ONLY', client_uid: 'client', session_id: project ? 'S:test' : null,
+    const wink = () => api.wink({ client_id: 'TEST-ONLY', client_uid: 'client', session_id: project ? 'S:test' : null,
       plugin_version: session.headers.plugin_version }, 'Russian', 'light');
+    // Chromium initiators on cold workspace startup: a second setToken
+    // arrives before the authenticated list finishes. The id is unchanged.
+    if (warmup) {
+      await Promise.all([wink(), wink()]);
+      await until(() => !api.chatClient._loadChatsInFlight, 'warmup');
+      return [...boot, ...startup].filter(r => !r.url.endsWith('/subagents'));
+    }
+    await wink();
     await api.set_tools(JSON.stringify(bridge.tools));
     assert.ok(winked);
     await until(() => window.document.querySelector('.new-chat-btn') && !api.chatClient._loadChatsInFlight, 'chat list');
     // With an already loaded list the first pending poll starts during the first turn.
     if (project && !earlyList) await until(() => startup.some(r => r.url.endsWith('/subagents')), 'session');
+    if (historyProbe) {
+      phase = requests;
+      return await historyProbe.run({ window, api, until, requests, boot, startup });
+    }
     if (switchSessions) {
       // Chat.wink returns early when the IDE handler is already ready.
       // Record just the client-side effects of changing the supplied id.
@@ -313,7 +339,10 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
       }
       if (retry || probe) break;
     }
-    assert.deepEqual(errors, []);
+    if (replay?.titleFailures) {
+      assert.equal(errors.length, 2 * replay.titleFailures);
+      assert.ok(errors.every(e => e.startsWith('generateTitle ')), JSON.stringify(errors));
+    } else assert.deepEqual(errors, replay?.transport ? replay.transport.errors : []);
     assert.equal(modules.size, 2);
     assert.equal(step, replay?.sse.length ?? (retry || probe ? 2 : 6));
     if (!replay) assert.equal(calls.length, retry || probe ? 0 : 6);
@@ -378,7 +407,11 @@ async function main() {
     catalog: project.tools, 'default-skill': defaults.tools.find(t => t.name === 'Skill'),
     empty: empty.trace, project: project.trace, retry: retry.trace, branch: branch.trace, 'branch-empty': emptyBranch.trace,
     'early-list': earlyList.trace,
+    'workspace-start': { empty: await capture(false, { earlyList: true, warmup: true }),
+      project: await capture(true, { earlyList: true, warmup: true }) },
     'session-change': await capture(true, { switchSessions: true }),
+    'workspace-filter': await require('./history.cjs').record(capture),
+    'transport-retry': await require('./transport.cjs').record(capture),
   };
   const dir = path.join(fixtures, 'reference');
   fs.mkdirSync(dir, { recursive: true });
@@ -392,7 +425,8 @@ async function main() {
       if (key === 'catalog') checkCatalog(value, saved);
       else assert.deepEqual(value, saved, file);
     }
-    console.log(key, value.requests?.length ?? value.length ?? value.name);
+    console.log(key, key === 'workspace-start' ? [value.empty.length, value.project.length]
+      : value.requests?.length ?? value.steps?.length ?? value.length ?? value.name);
   }
 }
 module.exports = { capture, checkCatalog };

@@ -32,6 +32,7 @@ interface Host {
   identity?: TalksIdentity;
   aiMarkers?: AiMarkersManager;
   root?: string;
+  chatVisible?: () => boolean;
   readOnly?: () => boolean;
   canWrite?: () => boolean;
   readOnlyGuard?: ReadOnlyPathGuard;
@@ -302,7 +303,10 @@ export async function edtRegistry(base: ToolRegistry, host: Host, allowed?: Read
         }
         if (name === 'Glob') return ok(await edtGlob(args, ctx));
         if (name === 'NavigationHistory') return ok(await navigationHistory(ctx.workspaceRoot, args, host.navTracker));
-        if (name === 'GetVisualContext') return ok(await visualContext(ctx.workspaceRoot, args));
+        if (name === 'GetVisualContext') {
+          if (ctx.workspaceRoot !== host.root || vscode.workspace.isTrusted === false) throw Error('Недоступная рабочая область.');
+          return ok(await visualContext(ctx.workspaceRoot, args, host.chatVisible?.(), ctx.signal));
+        }
         if (name === 'Read' && ctx.workspaceRoot) {
           const out = await readEdtFile(ctx.workspaceRoot, args, host.fileTracker);
           return { ...ok(out.json), plain_content: out.text };

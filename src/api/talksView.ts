@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { TalksSubagents, type SubagentChild } from './talksSubagents';
+import { TalksWorkspaces, type WorkspaceFilter, type WorkspaceOptions } from './talksWorkspaces';
+import type { Memento } from 'vscode';
 import { NaparnikApiError, type ConversationSummary, type ListConversationsResponse } from './types';
 
 export interface TalksFolders {
@@ -14,9 +16,13 @@ export type TalksResume = (token: string) => {
   folders?: TalksFolders;
   sameSession: (id: string) => boolean;
   lastInfo: number;
+  filter: WorkspaceFilter;
+  loaded: number;
+  more: boolean;
 } | undefined;
 
 export interface TalksViewEvents {
+  filters?: Pick<Memento, 'get' | 'update'>;
   refresh(): void;
   children(parent: string, children: SubagentChild[]): void;
 }
@@ -31,6 +37,11 @@ export class TalksView {
   private readonly lifetime = new AbortController();
   readonly signal = this.lifetime.signal;
   readonly agents: TalksSubagents;
+  readonly workspaces: TalksWorkspaces;
+  private filterChanged = false;
+  private loaded = 0;
+  private more = false;
+  get hasMore() { return this.more; }
   private token?: string;
   private sessionId = '';
   private language = 'russian';
@@ -56,12 +67,14 @@ export class TalksView {
     private readonly startWorkspace?: (token: string, signal: AbortSignal) => Promise<void> | undefined,
   ) {
     this.agents = new TalksSubagents(base, fetchImpl, this.signal, events.children);
+    this.workspaces = new TalksWorkspaces(events.filters);
   }
 
   checkpoint(): TalksResume | undefined {
-    const { token, main, folders, sessionId, lastInfo } = this;
+    const { token, main, folders, sessionId, lastInfo, loaded, more } = this;
+    const filter = this.workspaces.selection;
     if (!token) return;
-    return key => key === token ? { main, folders, sameSession: id => id === sessionId, lastInfo } : undefined;
+    return key => key === token ? { main, folders, sameSession: id => id === sessionId, lastInfo, filter, loaded, more } : undefined;
   }
 
   close() {
@@ -74,7 +87,7 @@ export class TalksView {
   private async get<T>(path: string, headers: Record<string, string>, options?: RequestInit): Promise<T> {
     this.signal.throwIfAborted();
     const response = await this.fetchImpl(this.base + path, {
-      ...options, method: 'GET', headers, signal: this.signal, redirect: 'error',
+      method: 'GET', headers, signal: this.signal, redirect: 'error', ...options,
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
@@ -100,24 +113,60 @@ export class TalksView {
     }
   }
 
-  private loadChats(limit: number) {
+  async workspaceOptions() {
+    if (!this.token) throw new Error('Нет открытой сессии чата.');
+    const options = await this.get<WorkspaceOptions>(chats + this.workspaces.options(this.language), this.headers(this.token));
+    this.signal.throwIfAborted();
+    if (!Array.isArray(options.workspaces)) throw new Error('Некорректный список рабочих областей.');
+    return options;
+  }
+
+  selectWorkspaces(selection: WorkspaceFilter) {
+    if (this.signal.aborted || !this.token || !this.workspaces.select(selection)) return false;
+    this.filterChanged = true;
+    this.inFlight = undefined;
+    this.appliedVersion = ++this.folderVersion;
+    this.main = { conversations: [] };
+    this.folders = undefined;
+    this.loaded = 0;
+    this.more = false;
+    return true;
+  }
+
+  private loadChats(limit: number, mode: 'initial' | 'more' | 'quiet' = 'initial', signal = this.signal) {
     const token = this.token;
     if (this.inFlight && this.inFlight.token === token) return this.inFlight.promise;
+    const batch = mode === 'more' ? 400 : mode === 'quiet' ? Math.min(499, Math.max(limit, this.loaded)) : limit;
+    const offset = mode === 'more' ? this.loaded : 0;
+    const page = chats + '?limit=' + (batch + 1) + '&offset=' + offset + '&ui_language=' + this.language + this.workspaces.suffix('&');
     const promise = this.retry(() => this.get<ListConversationsResponse>(
-      chats + '?limit=' + (limit + 1) + '&offset=0&ui_language=' + this.language, this.headers(token),
-    ), [500, 1500], true).then(data => {
+      page, this.headers(token), { signal },
+    ), mode === 'initial' ? [500, 1500] : [], true).then(data => {
       if (this.inFlight?.promise !== promise) return;
       this.inFlight = undefined;
-      if (data && token && token === this.token) this.main = data;
+      if (!data || !token || token !== this.token) return;
+      const rows: ConversationSummary[] = Array.isArray(data) ? data : data.conversations ?? [];
+      if (mode !== 'quiet') {
+        const count = rows.filter(row => row.ui_group !== 'pinned' && row.skill_name !== 'system').length;
+        this.loaded = offset + count;
+        this.more = count > batch;
+      }
+      if (mode === 'initial') this.main = { conversations: rows };
+      else {
+        const merged = new Map(this.main.conversations.map(row => [row.uuid, row]));
+        for (const row of rows) merged.set(row.uuid, row);
+        this.main = { conversations: [...merged.values()] };
+      }
     });
     this.inFlight = { token, promise };
     return promise;
   }
 
-  private async loadFolders() {
+  private async loadFolders(retry = true) {
     if (!this.token || this.signal.aborted) return;
     const version = ++this.folderVersion;
-    const data = await this.retry(() => this.get<TalksFolders>(chats + 'folders', this.headers(this.token)), [400, 800]);
+    const url = chats + 'folders' + this.workspaces.suffix('?');
+    const data = await this.retry(() => this.get<TalksFolders>(url, this.headers(this.token)), retry ? [400, 800] : []);
     if (data && version > this.appliedVersion && !this.signal.aborted) {
       this.appliedVersion = version;
       this.folders = data;
@@ -132,12 +181,13 @@ export class TalksView {
     });
   }
 
-  private boot(limit: number) {
+  private boot(limit: number, warmup: boolean) {
     this.info();
-    // ensureChatsLoaded waits only for this initial list. Its folders request
-    // uses the credentials available at completion, even when the list failed.
-    void this.loadChats(limit).then(() => this.loadFolders());
-    void this.get(chats + 'workspaces?ui_language=' + this.language, this.headers(undefined)).catch(() => {});
+    // Bound the initial page load independently of authenticated requests.
+    const signal = warmup ? AbortSignal.any([this.signal, AbortSignal.timeout(15000)]) : this.signal;
+    const initial = this.loadChats(limit, 'initial', signal).then(() => this.loadFolders());
+    void this.get(chats + this.workspaces.options(this.language), this.headers(undefined)).catch(() => {});
+    return initial;
   }
 
   // In the compact layout ChatList is detached while ChatPage is open.
@@ -161,13 +211,15 @@ export class TalksView {
     this.signal.addEventListener('abort', () => clearInterval(info), { once: true });
   }
 
-  private async refresh(limit: number, quiet: boolean) {
+  private async refresh(limit: number, quiet: boolean, more: boolean) {
     const token = await this.getToken();
     this.signal.throwIfAborted();
     if (!token) throw new NaparnikApiError(401, 'no_token', 'API key is not configured');
     const previous = this.resume?.(token);
     const cold = !this.token && !previous;
+    let warmup: Promise<void> | undefined;
     if (!this.started) {
+      this.workspaces.restore(this.base, token, previous?.filter);
       const status = cold && this.startWorkspace?.(token, this.signal);
       if (status) {
         await status;
@@ -176,9 +228,13 @@ export class TalksView {
       this.started = true;
       this.timers();
       this.agents.boot(!!previous);
-      if (cold) this.boot(limit);
+      if (cold) {
+        const initial = this.boot(limit, !!status);
+        if (status) warmup = initial;
+      }
     }
     const session = await this.getSession(token, this.signal);
+    if (warmup) await warmup;
     this.signal.throwIfAborted();
     this.resume = undefined;
     this.language = this.getLanguage();
@@ -191,7 +247,11 @@ export class TalksView {
       const main = this.loadChats(limit);
       const first = this.loadFolders();
       this.sessionId = session;
-      const folders = session ? this.loadFolders() : first;
+      const changed = session ? this.loadFolders() : first;
+      // On cold workspace startup Chromium receives a second wink while
+      // the list is in flight. setToken notifies even for the same value,
+      // setSessionId does not. Only the folders request is independent.
+      const folders = warmup ? this.loadFolders() : changed;
       this.agents.start(token, session);
       await Promise.all([main, folders]);
     } else {
@@ -204,23 +264,33 @@ export class TalksView {
         this.lastInfo = previous.lastInfo;
         this.main = previous.main;
         this.folders = previous.folders;
+        this.loaded = previous.loaded;
+        this.more = previous.more;
         if (!session || previous.sameSession(session)) return;
       }
-      if (quiet) {
+      if (this.filterChanged) {
+        this.filterChanged = false;
+        await this.loadChats(limit);
+        if (!this.filterChanged) await this.loadFolders(false);
+      } else if (more) {
+        if (this.more) await this.loadChats(limit, 'more');
+      } else if (quiet) {
         const folders = this.loadFolders();
-        const rows = Array.isArray(this.main) ? this.main : this.main.conversations;
-        await Promise.all([folders, rows?.length ? this.loadChats(limit) : undefined]);
+        const any = this.main.conversations.length || this.folders?.chats?.length || this.folders?.folders?.length;
+        await Promise.all([folders, any ? this.loadChats(limit, 'quiet') : undefined]);
       } else {
         await Promise.all([this.loadChats(limit), this.loadFolders()]);
       }
     }
   }
 
-  async list(limit: number, quiet = false) {
+  async list(limit: number, quiet = false, more = false) {
     this.signal.throwIfAborted();
-    this.loading ??= this.refresh(limit, quiet).finally(() => { this.loading = undefined; });
-    await this.loading;
-    this.signal.throwIfAborted();
+    do {
+      this.loading ??= this.refresh(limit, quiet, more).finally(() => { this.loading = undefined; });
+      await this.loading;
+      this.signal.throwIfAborted();
+    } while (this.filterChanged);
     return { main: this.main, folders: this.folders };
   }
 }

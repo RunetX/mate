@@ -141,6 +141,7 @@ export class ChatController {
       navTracker?: NavigationHistoryTracker;
       aiMarkers?: import('../analysis/aiMarkersManager').AiMarkersManager;
       infobases?: import('../project/infobases').Infobases;
+      historyFilters?: vscode.Memento;
     },
     private readonly background?: BackgroundTurn,
   ) {
@@ -153,10 +154,10 @@ export class ChatController {
       this.client.closeTalksView();
       this.activeSubagents = 0;
       this.hasToken = hasToken;
+      this.archivedConversations = [];
+      this.archivedLoaded = this.isLoadingArchived = false;
       if (!hasToken) {
         this.cancelGeneration();
-        this.archivedConversations = [];
-        this.archivedLoaded = false;
       }
       await this.refreshConversations();
     });
@@ -315,6 +316,8 @@ export class ChatController {
         conversations: this.conversations,
         archivedConversations: this.archivedConversations,
         isLoadingConversations: this.isLoadingConversations,
+        workspaceFilterCount: this.client.talksView?.workspaces.count,
+        hasMoreChats: this.client.talksView?.hasMore,
         isLoadingArchived: this.isLoadingArchived,
         archivedLoaded: this.archivedLoaded,
         activeConversationId: this.activeConversationId,
@@ -415,6 +418,12 @@ export class ChatController {
         break;
       case 'refreshConversations':
         await this.refreshConversations();
+        break;
+      case 'filterWorkspaces':
+        await this.filterWorkspaces(msg.archived === true);
+        break;
+      case 'moreConversations':
+        if (this.client.talksView?.hasMore && !this.isLoadingConversations) await this.refreshConversations(false, undefined, true);
         break;
       case 'historyVisibility':
         this.historyVisible = msg.visible === true;
@@ -573,7 +582,48 @@ export class ChatController {
     });
   }
 
-  public async refreshConversations(quiet = false, resume?: TalksResume): Promise<void> {
+  private async filterWorkspaces(archived: boolean) {
+    const view = this.client.talksView;
+    if (!view || !this.historyVisible || this.isLoadingConversations) return;
+    const selection = view.workspaces.selection;
+    const stale = () => view !== this.client.talksView || view.signal.aborted || selection !== view.workspaces.selection;
+    try {
+      const data = await view.workspaceOptions();
+      if (stale()) return;
+      const items = data.workspaces.filter(w => typeof w?.uuid === 'string' && w.uuid).map(w => ({
+        label: w.name?.trim() || 'Без имени',
+        description: (w.uuid === data.current_workspace_uuid ? 'Текущая · ' : '') + (w.conversations_total ?? 0),
+        detail: w.path ?? undefined, picked: selection.uuids.includes(w.uuid), uuid: w.uuid,
+      }));
+      if (data.no_workspace_total || selection.noWorkspace) {
+        items.push({ label: 'Без рабочей области', description: String(data.no_workspace_total ?? 0),
+          detail: undefined, picked: selection.noWorkspace, uuid: '' });
+      }
+      if (!items.length && !view.workspaces.count) {
+        this.post({ type: 'toast', level: 'info', message: 'Нет рабочих областей с диалогами.' });
+        return;
+      }
+      const picked = items.length ? await vscode.window.showQuickPick(items, {
+        title: 'Рабочие области Напарника', canPickMany: true, matchOnDetail: true,
+        placeHolder: 'Снимите все отметки, чтобы увидеть все диалоги',
+      }) : [];
+      if (!picked || stale()) return;
+      // Keep the original order of existing selections. A workspace removed
+      // by the server also disappears from the saved filter.
+      const chosen = new Set(picked.map(item => item.uuid));
+      const noWorkspace = chosen.delete('');
+      const uuids = selection.uuids.filter(id => chosen.delete(id)).concat([...chosen]);
+      if (!view.selectWorkspaces({ uuids, noWorkspace })) return;
+      this.archivedConversations = [];
+      this.archivedLoaded = this.isLoadingArchived = false;
+      await this.refreshConversations();
+      if (archived && view === this.client.talksView && !view.signal.aborted) await this.loadArchivedConversations();
+    } catch (err) {
+      if (!stale()) this.post({ type: 'toast', level: 'error', message: 'Не удалось загрузить рабочие области.' });
+    }
+  }
+
+  public async refreshConversations(quiet = false, resume?: TalksResume, more = false): Promise<void> {
     const selection = this.client.signal;
     const ready = await this.tokenManager.hasToken();
     if (selection?.aborted || (quiet && (!this.client.talksView || !this.historyVisible || !this.pageVisible))) return;
@@ -583,6 +633,7 @@ export class ChatController {
       this.activeSubagents = 0;
     } else if (this.pageReady) {
       this.client.openTalksView({
+        filters: this.extras?.historyFilters,
         refresh: () => { if (!this.isLoadingConversations) void this.refreshConversations(true); },
         children: (_, children) => {
           const count = children.filter(isActiveSubagent).length;
@@ -601,7 +652,7 @@ export class ChatController {
       this.emitState();
     }
     try {
-      const res = await this.client.listConversations(100, 0, undefined, !ready, quiet);
+      const res = await this.client.listConversations(100, 0, undefined, !ready, quiet, more);
       if (stale()) return;
       const list = Array.isArray(res)
         ? (res as unknown as ConversationSummary[])
@@ -619,22 +670,30 @@ export class ChatController {
 
   public async loadArchivedConversations(): Promise<void> {
     if (!this.client.native) return;
-    if (!(await this.tokenManager.hasToken())) {
+    const view = this.client.talksView;
+    const filter = view?.workspaces.selection;
+    const signal = this.client.signal;
+    const stale = () => signal?.aborted || view?.signal.aborted || view !== this.client.talksView ||
+      filter !== view?.workspaces.selection;
+    if (!(await this.tokenManager.hasToken()) || stale()) {
       return;
     }
     this.isLoadingArchived = true;
     this.emitState();
     try {
-      this.archivedConversations = await this.client.listArchivedConversations();
+      const rows = await this.client.listArchivedConversations();
+      if (stale()) return;
+      this.archivedConversations = rows;
       this.archivedLoaded = true;
     } catch (err) {
+      if (stale()) return;
       this.post({
         type: 'toast',
         level: 'error',
         message: `Не удалось загрузить архив: ${err instanceof Error ? err.message : String(err)}`,
       });
     } finally {
-      this.isLoadingArchived = false;
+      if (!stale()) this.isLoadingArchived = false;
     }
     this.emitState();
   }
@@ -1335,6 +1394,7 @@ export class ChatController {
     let approvedMode: ChatWorkMode | undefined;
     this.turnRegistry = this.talks && enabled && vscode.workspace.isTrusted !== false ? await edtRegistry(this.toolRegistry, {
       ...this.extras, root, identity: this.client.talksIdentity,
+      chatVisible: () => !!this.postMessageFn && this.pageVisible,
       dialog: this.extras && {
         state: this.edtDialogs.get(conversationUuid, root), mode: () => this.workMode,
         infobases: this.extras.infobases,

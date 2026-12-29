@@ -1,5 +1,3 @@
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ThreadStore } from '../src/api/history';
 import { ModelRouter } from '../src/api/modelRouter';
@@ -13,17 +11,11 @@ import type { DiffPreviewManager } from '../src/editor/diffPreview';
 import { ToolRegistry } from '../src/tools/registry';
 import * as workspace from '../src/tools/edtWorkspace';
 import { createWorkspaceTools } from '../src/tools/workspaceTools';
-import { compareValues, serialized, type Wire } from './support/edtWire';
+import { serialized, type Wire } from './support/edtWire';
+import { compareRun } from './support/talksSubagents';
 import original from './fixtures/edt-chat/reference/subagents.json';
 
 const settings = vi.hoisted(() => ({ root: '', trusted: true }));
-async function compareRun(key: 'requests' | 'controls', sent: Wire[]) {
-  if (process.env.KENT_EDT_DIFF === '1' && process.env.KENT_EDT_REPORT_DIR) {
-    const file = path.join(process.env.KENT_EDT_REPORT_DIR, 'runs-' + key + '-diff.json');
-    await fs.writeFile(file, JSON.stringify({ requests: sent.length, diff: compareValues(sent, original[key], key) }));
-  }
-  expect(sent).toStrictEqual(original[key]);
-}
 const delays = vi.hoisted(() => [] as number[]);
 vi.mock('node:timers/promises', () => ({
   setTimeout: (ms: number, _: unknown, opts: { signal?: AbortSignal }) => new Promise<void>((resolve, reject) => {
@@ -214,6 +206,36 @@ it('never claims another parent, target, session or a stale project and ignores 
   stop();
 });
 
+it.each([false, true])('consumes a pinned stop even before claim completes, in flight=%s', async inFlight => {
+  const { control, requests } = original.earlyStop;
+  let release!: (response: Response) => void;
+  const held = new Promise<Response>(resolve => { release = resolve; });
+  const { calls, poll, stop } = await setup((_, body) => body.action === 'claim' ? held : undefined,
+    true, false, { subagent_id: 'child', run_uuid: run.uuid });
+  if (inFlight) await poll([run]);
+  await poll([], [{ ...control, uuid: 'foreign' }, { ...control, child_conversation_uuid: 'other' }]);
+  await poll([run], [control, control]);
+  release(Response.json({ ok: true, data: { run } }));
+  await poll([run, wake], [control]);
+  if (inFlight) {
+    expect(calls[0]).toStrictEqual(original.requests[0]);
+    await compareRun('earlyStop', calls.slice(1));
+  } else expect(calls).toStrictEqual(requests);
+  stop();
+});
+
+it('does not cancel an unpinned run or take over a child already claimed in another client', async () => {
+  const { control } = original.earlyStop;
+  const { calls, poll, stop } = await setup((_, body) => body.action === 'claim' ?
+    Response.json({ ok: true, data: { run: { ...run, claim_transitioned: false } } }) : undefined);
+  await poll([], [control]);
+  expect(calls).toEqual([]);
+  await poll([run]);
+  await poll([run, { ...run, uuid: 'another' }], [control]);
+  expect(calls).toStrictEqual([original.requests[0]]);
+  stop();
+});
+
 it.each([{ claim_transitioned: false }, { uuid: 'foreign' }, { child_conversation_uuid: 'other' },
   { parent_conversation_uuid: 'other' }])('rechecks the claim before leasing %j', async patch => {
   const { actions, poll, stop } = await setup((_, body) => {
@@ -263,8 +285,11 @@ it('renews the same lease, reports progress and honours only a matching hard sto
   await poll([run]);
   await poll([], [{ ...control, child_conversation_uuid: 'other' }]);
   await tick(30000);
-  // Receive the response headers before the 50 s fetch timeout, keep SSE open.
-  gate.release(new Response(new ReadableStream(), { headers: { 'Content-Type': 'text/event-stream' } }));
+  // Keep the stream alive past the initial 60 s frame deadline so it is
+  // the matching control that cancels the job, not a transport timeout.
+  gate.release(new Response(new ReadableStream({
+    start(stream) { stream.enqueue(new TextEncoder().encode(': heartbeat\n\n')); },
+  }), { headers: { 'Content-Type': 'text/event-stream' } }));
   await tick(30000);
   expect(gate.signal().aborted).toBe(false);
   const lease = calls.find(r => r.body?.action === 'run_exec')!.body!.lease_token;
@@ -415,6 +440,47 @@ it('resends just the acknowledgement when a finish fails', async () => {
   await poll([wake]);
   expect(attempts).toBe(2);
   expect(calls.filter(r => r.url.endsWith('/chat/messages'))).toHaveLength(1);
+  stop();
+});
+
+it('replays the original 400, transient finish failure and repeated stalled wake without redundant GETs', async () => {
+  let finishes = 0, deliveries = 0;
+  const { calls, poll, stop } = await setup((path, body) => {
+    if (body.action === 'finish' && ++finishes === 1) return Response.json({}, { status: 503 });
+    if (path.endsWith('/child/messages')) return Response.json({ error_type: 'validation' }, { status: 400 });
+    if (path.endsWith('/chat/messages') && ++deliveries < 3) return Response.json({}, { status: 400 });
+  });
+  await poll([run]);
+  await tick(5000);
+  await poll([original.stalledWake]);
+  await tick(12000);
+  expect(delays).toEqual(original.waits);
+  for (const r of calls) if (r.body?.lease_token) r.body.lease_token = '<lease>';
+  await compareRun('lifecycle', calls);
+  stop();
+});
+
+it('does not echo arbitrary server error text or error codes into the run status', async () => {
+  const { calls, poll, stop } = await setup(path => path.endsWith('/child/messages') ?
+    Response.json({ error_type: 'SECRET', error: 'C:/secret.txt' }, { status: 400 }) : undefined);
+  await poll([run]);
+  const finish = calls.find(r => r.body?.action === 'finish')?.body;
+  expect(finish?.error).toBe('задание сабагенту не отправлено: HTTP 400: Failed to send message [api_error]');
+  stop();
+});
+
+it('detects a successful delivery after an ambiguous timeout instead of sending a second wake', async () => {
+  let attempts = 0;
+  const { calls, poll, stop } = await setup(path => {
+    if (path.endsWith('/chat/messages')) { attempts++; throw Error('timeout'); }
+    if (attempts && path.endsWith('/chat')) return Response.json({ ...history, messages:
+      history.messages.map(m => m.role === 'user' ? { ...m, details: { source_run_uuid: wake.uuid } } : m) });
+  });
+  await poll([run]);
+  await poll([wake]);
+  await tick(6000);
+  expect(attempts).toBe(1);
+  expect(calls.at(-1)?.body).toEqual({ action: 'finish', run_uuid: wake.uuid, status: 'done' });
   stop();
 });
 

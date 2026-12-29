@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import type { ChatWorkMode, UiLanguage } from '../api/types';
 import type { RegisteredTool, ToolRegistry } from './registry';
-import { profileJson, profiling, validateQuery } from './edtAnalysis';
+import { profileJson, profiling } from './edtAnalysis';
+import { validateQuery } from './edtValidateQuery';
 import { multiTool } from './edtCode';
 import { executeProcess, fetchPage } from './edtExternal';
 import { planTools, PlanDraft } from './edtPlan';

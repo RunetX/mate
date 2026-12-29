@@ -59,6 +59,32 @@ const partial = { uuid: 'a', role: 'assistant', content_delta: {
 const read = { id: 'r', function: { name: 'Read', arguments: '{}' } };
 
 it.each([
+  { request: user, line: ': heartbeat 1', limit: 300_000 },
+  { request: tool, line: ': heartbeat 1', limit: 300_000 },
+  { request: user, line: ': comment', limit: 60_000 },
+  { request: tool, line: ': comment', limit: 90_000 },
+])('stops $request.role on $line after $limit ms without another POST', async ({ request, line, limit }) => {
+  vi.useFakeTimers();
+  try {
+    let feed!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const c = setup(new Response(new ReadableStream({ start(controller) { feed = controller; }, cancel })));
+    const failed = expect(c.run(request)).rejects.toMatchObject({ errorType: 'stream_timeout' });
+    for (let time = 0; time < limit; time += 30_000) {
+      feed.enqueue(new TextEncoder().encode(line + '\n'));
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(cancel).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    await failed;
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(c.requests).toHaveLength(1);
+    expect(delays).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
+it.each([
   [{}, [call, read]], [{ tool_calls: null }, []], [{ tool_calls: [] }, []], [{ tool_calls: [read] }, [read]],
 ] as const)('merges split JSON and respects explicit final tool_calls %j', async (content, expected) => {
   const c = setup(sse({ uuid: 'a', role: 'assistant', finished: false }, partial,

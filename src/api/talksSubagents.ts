@@ -168,8 +168,17 @@ export class TalksSubagents {
         method: 'GET', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
         headers: { Authorization: this.token, 'Session-Id': this.sessionId, 'Content-Type': 'application/json' },
       }).then(response => response.body?.cancel()).catch(() => {});
-    });
+    }, () => this.markActivity());
     this.runs.allow(child, owner);
+  }
+
+  private markActivity(now = Date.now()) {
+    this.activeUntil = now + 30_000;
+    if (!this.parent && !this.sectionDue) return;
+    this.sectionActiveUntil = now + sectionActive;
+    if (this.sectionDue <= this.sectionActiveUntil || this.authAttempts) return;
+    if (this.blankPage) this.sectionDue = this.sectionActiveUntil;
+    else this.refresh();
   }
 
   private probeLater() {
@@ -199,20 +208,16 @@ export class TalksSubagents {
       if (data) {
         this.lastHadWork = !!(data.pending?.length || data.controls?.length);
         if (this.lastHadWork) {
-          this.activeUntil = now + 30_000;
-          if (this.parent || this.sectionDue) this.sectionActiveUntil = now + sectionActive;
           this.runs?.poll(data.pending, data.controls);
+          this.markActivity(now);
         }
       }
       const held = data && now - start >= 3_000;
-      const delay = held ? 250 : this.lastHadWork || now < this.activeUntil ? 3_000 : 15_000;
+      const delay = this.runs?.processing ? 3_000 : held ? 250 : this.lastHadWork || now < this.activeUntil ? 3_000 : 15_000;
       // An auth probe is outside the ordinary poll loop. On success EDT
       // restarts both loops immediately, even if the probe was held.
       schedule(this.pending, probe ? 0 : delay, () => this.poll());
-      if ((resumed && this.parent && !this.section.timer) || (data && this.lastHadWork && this.sectionDue > now + sectionActive)) {
-        if (this.blankPage) this.sectionDue = now + this.sectionDelay(now);
-        else this.refresh();
-      }
+      if (resumed && this.parent && !this.section.timer) this.refresh();
     });
   }
 

@@ -438,6 +438,43 @@ it('checks SELECT fields against metadata and refuses to certify unsupported que
   expect((await run('ValidateQuery', { query: '1+1', dcs_mode: true })).status).toBe('error');
 });
 
+it.each(['.', 'cf', 'src', 'src/cf'])('resolves configurator query fields only in the selected XML root (%s)', async layout => {
+  const dir = path.join(host.root, layout);
+  await fs.mkdir(path.join(dir, 'Catalogs'), { recursive: true });
+  await fs.writeFile(path.join(dir, 'Configuration.xml'), '<MetaDataObject><Configuration/></MetaDataObject>');
+  await fs.writeFile(path.join(dir, 'Catalogs/Товары.xml'),
+    '<MetaDataObject><Catalog><Properties><Name>Товары</Name></Properties><ChildObjects>' +
+    '<Attribute><Properties><Name>Цена</Name></Properties></Attribute>' +
+    '<TabularSection><Properties><Name>Состав</Name></Properties><ChildObjects>' +
+    '<Attribute><Properties><Name>Количество</Name></Properties></Attribute>' +
+    '</ChildObjects></TabularSection></ChildObjects></Catalog></MetaDataObject>');
+  await fs.mkdir(path.join(host.root, 'src/Catalogs/Товары'), { recursive: true });
+  await fs.writeFile(path.join(host.root, 'src/Catalogs/Товары/Товары.mdo'),
+    '<Catalog><attributes><name>Скидка</name></attributes></Catalog>');
+  const query = 'ВЫБРАТЬ ПЕРВЫЕ 5 Т.Цена КАК Итог, Т.Код ИЗ Справочник.Товары КАК Т ' +
+    'ГДЕ НЕ Т.ПометкаУдаления И Т.Цена > &Минимум УПОРЯДОЧИТЬ ПО Итог УБЫВ';
+  expect(await json('ValidateQuery', { query, dcs_mode: true })).toMatchObject({ issues: [], errors: 0 });
+  const invalid = await json('ValidateQuery', {
+    query: 'ВЫБРАТЬ\n Т.Количество,\n Т.Скидка,\n Т.Товары ИЗ Справочник.Товары КАК Т',
+  });
+  expect(invalid.issues).toEqual(['Количество', 'Скидка', 'Товары'].map((name, i) =>
+    ({ severity: 'error', line: i + 2, message: "Поле 'Т." + name + "' не найдено" })));
+});
+
+it('bounds query diagnostics without losing the total and rejects partial validation of unsupported clauses', async () => {
+  const columns = Array.from({ length: 102 }, (_, i) => 'Нет' + i);
+  const invalid = await json('ValidateQuery', { query: 'ВЫБРАТЬ ' + columns.join(',\r\n') });
+  expect(invalid).toMatchObject({ errors: columns.length, issue_count: columns.length });
+  expect(invalid.issues).toHaveLength(100);
+  expect(invalid.issues.at(-1).line).toBe(100);
+  for (const query of ['ВЫБРАТЬ 1; ВЫБРАТЬ 2 ПОМЕСТИТЬ Временная',
+    'ВЫБРАТЬ * ИЗ Справочник.Товары КАК Т ЛЕВОЕ СОЕДИНЕНИЕ Справочник.Цены КАК Ц ПО Ц.Код = Т.Код',
+    'ВЫБРАТЬ 1 КАК Первая; ВЫБРАТЬ Функция(1)', 'ВЫБРАТЬ 1 ИЗ Справочник.Файл.Другое']) {
+    expect((await run('ValidateQuery', { query })).status).toBe('error');
+  }
+  expect((await run('ValidateQuery', { query: 'ВЫБРАТЬ 1', project_name: 'Other' })).status).toBe('error');
+});
+
 it('walks a recursive BSL call graph without a language extension', async () => {
   const root = { module_path: 'Example.bsl', project_name: 'Demo', line_number: 1, method_signature: 'Первый()' };
   for (const direction of ['CALLERS', 'CALLEES']) {

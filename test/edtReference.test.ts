@@ -36,6 +36,11 @@ import { edtRegistry, edtResult } from '../src/tools/edtTools';
 import { Ids, compareValues, differences, serialized, type Wire } from './support/edtWire';
 import catalog from './fixtures/edt-chat/reference/catalog.json';
 import sessionChanges from './fixtures/edt-chat/reference/session-change.json';
+import emptyWorkspace from './fixtures/edt-chat/reference/empty-workspace.json';
+import workspaceStart from './fixtures/edt-chat/reference/workspace-start.json';
+import historyProbe from './fixtures/edt-chat/reference/workspace-filter.json';
+import transportRetry from './fixtures/edt-chat/reference/transport-retry.json';
+import titleRetry from './fixtures/edt-chat/reference/decisions-title-retry.json';
 import compact from './fixtures/edt-chat/reference/compact.json';
 import defaultSkill from './fixtures/edt-chat/reference/default-skill.json';
 import empty from './fixtures/edt-chat/reference/empty.json';
@@ -52,12 +57,16 @@ import decisionsIntegrated from './fixtures/edt-chat/reference/decisions-integra
 import decisionsMixed from './fixtures/edt-chat/reference/decisions-mixed.json';
 import sseEmpty from './fixtures/edt-chat/reference/sse-empty.json';
 import sseProject from './fixtures/edt-chat/reference/sse-project.json';
+import installedEmpty from './fixtures/edt-chat/reference/sse-installed-empty.json';
+import installedProject from './fixtures/edt-chat/reference/sse-installed-project.json';
+import decisionsInstalledEmpty from './fixtures/edt-chat/reference/decisions-installed-empty.json';
+import decisionsInstalledProject from './fixtures/edt-chat/reference/decisions-installed-project.json';
 import decisionsEmpty from './fixtures/edt-chat/reference/decisions-empty.json';
 import decisionsProject from './fixtures/edt-chat/reference/decisions-project.json';
 import names from './fixtures/edt-chat/original-names.json';
 
 const host = vi.hoisted(() => ({ root: '', home: '', bsl: true, windows: false, debugAccess: false, toolMode: undefined as ToolApprovalMode | undefined,
-  external: false, lookup: vi.fn(), get: vi.fn(), run: vi.fn(),
+  external: false, focused: true, tabGroups: undefined as unknown, lookup: vi.fn(), get: vi.fn(), run: vi.fn(),
   approve: vi.fn(), pick: vi.fn(), custom: vi.fn(), manual: vi.fn(), editor: undefined as unknown }));
 vi.mock('node:dns/promises', () => ({ lookup: host.lookup }));
 vi.mock('node:https', async original => ({ ...await original<typeof import('node:https')>(), get: host.get }));
@@ -77,6 +86,7 @@ vi.mock('node:os', async original => ({
 }));
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }));
 vi.mock('vscode', () => ({
+  env: { appName: 'Visual Studio Code' },
   debug: { breakpoints: [] },
   ViewColumn: { Beside: -2 },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
@@ -98,6 +108,8 @@ vi.mock('vscode', () => ({
   },
   window: {
     get activeTextEditor() { return host.editor; },
+    get state() { return { focused: host.focused }; },
+    get tabGroups() { return host.tabGroups; },
     showTextDocument: vi.fn(), createWebviewPanel: vi.fn(() => ({ webview: { html: '' } })),
     showWarningMessage: host.approve, showQuickPick: host.pick, showInputBox: host.custom, showInformationMessage: host.manual,
     onDidChangeActiveTextEditor: vi.fn(), onDidChangeTextEditorSelection: vi.fn(),
@@ -110,6 +122,8 @@ beforeEach(async () => {
   host.home = path.join(temp, 'Home');
   host.root = '';
   host.editor = undefined;
+  host.focused = true;
+  host.tabGroups = undefined;
   host.bsl = true;
   host.debugAccess = false;
   host.external = false;
@@ -338,6 +352,177 @@ it('matches setSessionId on the initialized client, including no HTTP on reset a
   expect(rows).toHaveLength(sessionChanges.length);
   await report('session-change', rows);
   expect(rows.flatMap(r => r.diff)).toEqual([]);
+});
+
+it('matches the installed EDT background handshake for a workspace with no project', async () => {
+  vi.useFakeTimers();
+  const sent: Wire[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getWorkspace: () => ({ name: 'Demo', path: 'C:\\Demo' }),
+    fetchImpl: async (input, init) => {
+      sent.push(serialized(input, init));
+      return Response.json({ session_id: 'background', folders: [], conversations: [] });
+    },
+  });
+  const view = provider.createTalksView({ refresh: vi.fn(), children: vi.fn() });
+  try {
+    await view.list(100);
+    await vi.advanceTimersByTimeAsync(0);
+    await view.list(100);
+    const ids = new Ids();
+    const session = sent[0];
+    ids.bind('client', session.headers['unique-id']!);
+    ids.bind('workspace', (session.body as typeof emptyWorkspace.body).workspace_parameters.uuid);
+    const sessions = sent.filter(r => r.url.endsWith('/create_session'));
+    const diff = differences(ids.translate(sessions, 'toFixture'), [emptyWorkspace]);
+    await report('empty-workspace', { requests: sessions.length, diff });
+    expect(diff).toEqual([]);
+    expect(sent[1].url).toBe('https://example.test/api/v1/info');
+    expect(sent.some(r => r.headers['session-id'] || r.url.endsWith('/subagents'))).toBe(false);
+    expect(provider.talksIdentity).toBeUndefined();
+  } finally { view.close(); }
+});
+
+it.each(['empty', 'project'] as const)('matches the two overlapping Chromium winks at workspace start (%s)', async key => {
+  vi.useFakeTimers();
+  const sent: Wire[] = [];
+  const ids = new Ids();
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getWorkspace: () => ({ name: 'Demo', path: 'C:\\Demo' }),
+    getProject: () => key === 'project' ? { name: 'Demo', root: temp } : undefined,
+    fetchImpl: async (input, init) => {
+      const r = serialized(input, init);
+      if (r.url.endsWith('/create_session')) {
+        return Response.json({ session_id: ids.issue('project_parameters' in (r.body as object) ? 'S:test' : 'background') });
+      }
+      sent.push(r);
+      if (r.headers.authorization === 'undefined') return Response.json({}, { status: 401 });
+      return Response.json({ folders: [], conversations: [] });
+    },
+  });
+  const view = provider.createTalksView({ refresh: vi.fn(), children: vi.fn() });
+  try {
+    await view.list(100);
+    const expected = workspaceStart[key];
+    const diff = differences(ids.translate(sent, 'toFixture'), expected);
+    await report('workspace-start-' + key, { requests: { edt: expected.length, kent: sent.length }, diff });
+    expect(diff).toEqual([]);
+  } finally { view.close(); }
+});
+
+it('matches original ChatList filters, resuming on another session, archive and paging', async () => {
+  vi.useFakeTimers();
+  const ids = new Ids();
+  const sent: Wire[] = [];
+  let pages = false;
+  const storage = { get: vi.fn(() => ({ uuids: ['w2', 'w2', ''], noWorkspace: false })), update: vi.fn() };
+  let release!: () => void;
+  const firstList = new Promise<void>(resolve => { release = resolve; });
+  const open = (session: string, resume?: TalksResume) => {
+    const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+      getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+      getProject: () => ({ name: 'Demo', root: temp, configuration: { name: 'Demo', type: 'Configuration' } }),
+      fetchImpl: async (input, init) => {
+        const r = serialized(input, init);
+        // setSessionId supplies an already initialized session to the JS client.
+        if (r.url.endsWith('/create_session')) return Response.json({ session_id: ids.issue(session) });
+        sent.push(r);
+        // In this recording wink occurs before the first list resolves.
+        if (r.url.includes('/conversations/?')) {
+          if (r.headers.authorization === 'undefined') await firstList;
+          else release();
+        }
+        if (r.url.endsWith('/subagents')) return new Promise<Response>(() => {});
+        if (r.url.includes('/workspaces?')) return Response.json({ workspaces: [{ uuid: 'w1' }, { uuid: 'w2' }],
+          no_workspace_total: 2, current_workspace_uuid: 'w1' });
+        if (pages && r.url.includes('/conversations/?')) {
+          const start = Number(new URL(r.url).searchParams.get('offset'));
+          const count = start === 0 ? 101 : start === 101 ? 401 : 3;
+          const rows = Array.from({ length: count }, (_, i) => ({ uuid: 'chat-' + (start + i) }));
+          return Response.json({ conversations: start ? rows : [...rows, { uuid: 'pinned', ui_group: 'pinned' },
+            { uuid: 'system', skill_name: 'system' }] });
+        }
+        return Response.json({ conversations: [], folders: [] });
+      },
+    });
+    const router = new ModelRouter(provider, new ThreadStore());
+    router.openTalksView({ refresh: vi.fn(), children: vi.fn(), filters: storage as unknown as import('vscode').Memento }, resume);
+    return router;
+  };
+  let router = open('S:test');
+  const steps = [];
+  const filters: Record<string, string[]> = { both: ['w2', 'w1'], 'include-empty': ['w2', 'w1'],
+    'remove-second': ['w1'], empty: [], reset: [] };
+  try {
+    for (const { action, requests } of [{ action: 'boot', requests: historyProbe.boot }, ...historyProbe.steps]) {
+      const view = router.talksView!;
+      if (action === 'options' || action === 'selected') {
+        expect((await view.workspaceOptions()).current_workspace_uuid).toBe('w1');
+      } else if (action === 'archived') await router.listArchivedConversations();
+      else {
+        if (action === 'session') {
+          const resume = view.checkpoint();
+          view.close();
+          router = open('S:next', resume);
+        }
+        if (action === 'initial-page') pages = true;
+        if (filters[action]) view.selectWorkspaces({ uuids: filters[action],
+          noWorkspace: ['include-empty', 'remove-second', 'empty'].includes(action) });
+        const rows = await router.listConversations(100, 0, undefined, false, action === 'quiet',
+          ['next', 'last', 'exhausted'].includes(action));
+        if (action === 'quiet') expect(rows.conversations).toHaveLength(507);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      const actual = ids.translate(sent.splice(0), 'toFixture');
+      steps.push({ action, requests: { edt: requests.length, kent: actual.length }, diff: differences(actual, requests) });
+    }
+    await report('workspace-filter', steps);
+    expect(steps.filter(row => row.diff.length)).toEqual([]);
+    expect(storage.update).toHaveBeenLastCalledWith(expect.stringMatching(/^kent\.talks\.filter\.[a-f0-9]{64}$/), undefined);
+  } finally { router.closeTalksView(); }
+});
+
+it('applies and clears the selected workspaces in both lists and leaves the selection intact on cancel', async () => {
+  const sent: URL[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    fetchImpl: async input => {
+      const url = new URL(String(input));
+      sent.push(url);
+      if (url.pathname.endsWith('/workspaces')) return Response.json({
+        workspaces: [{ uuid: 'w1', name: 'Demo' }, { uuid: 'w2', name: 'Other' }], no_workspace_total: 1,
+      });
+      return Response.json({ folders: [], conversations: [] });
+    },
+  });
+  const router = new ModelRouter(provider, new ThreadStore());
+  const chat = new ChatController(router, { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager,
+    new ToolRegistry(), {} as DiffPreviewManager);
+  chat.attachWebview(() => {});
+  const choose = () => chat.handleWebviewMessage({ type: 'filterWorkspaces', archived: true });
+  try {
+    await chat.initialize();
+    await chat.handleWebviewMessage({ type: 'historyVisibility', visible: true });
+    sent.length = 0;
+    host.pick.mockImplementationOnce((items: unknown[]) => [items[0], items.at(-1)]);
+    await choose();
+    expect(sent.map(url => url.pathname.split('/').at(-1))).toEqual(['workspaces', '', 'folders', 'archived']);
+    for (const url of sent.slice(1)) {
+      expect(url.searchParams.getAll('workspace_uuids')).toEqual(['w1']);
+      expect(url.searchParams.get('include_no_workspace')).toBe('true');
+    }
+    sent.length = 0;
+    host.pick.mockResolvedValueOnce(undefined);
+    await choose();
+    expect(sent).toHaveLength(1);
+    expect(router.talksView?.workspaces.count).toBe(2);
+    host.pick.mockResolvedValueOnce([]);
+    await choose();
+    expect(router.talksView?.workspaces.count).toBe(0);
+    expect(sent.slice(-3).every(u => !u.searchParams.has('workspace_uuids') && !u.searchParams.has('include_no_workspace'))).toBe(true);
+  } finally { chat.detachWebview(); }
 });
 
 async function compactDialog(reply: () => Promise<Response>) {
@@ -911,6 +1096,13 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   const chat = new ChatController(new ModelRouter(provider, new ThreadStore()),
     { hasToken: async () => true, onDidChangeToken: vi.fn() } as unknown as TokenManager, base,
     extras.diffPreview, undefined, extras);
+  if (batch.group === 'ide' || batch.group === 'empty') {
+    chat.attachWebview(() => {});
+    const tabs = host.root ? [moduleFile, '.project'].map((file, i) => ({
+      input: { uri: { scheme: 'file', fsPath: path.join(host.root, file) } }, isActive: !i,
+    })) : [];
+    host.tabGroups = { all: [{ tabs }] };
+  }
   vi.spyOn(chat as unknown as { requestUserApproval(call: ToolCall): Promise<{ approved: boolean }> },
     'requestUserApproval').mockImplementation(async call => {
     confirmations.push(call.id);
@@ -918,6 +1110,7 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   });
   const execute = ToolRegistry.prototype.executeToolCallWithMeta;
   const spy = vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    host.focused = !call.id.startsWith('ide-visual-blurred');
     if (call.id === 'metadata-object-module') {
       // The synthetic project's only BM object in MetadataProbe.
       await fs.mkdir(path.join(host.root, 'src/Configuration'), { recursive: true });
@@ -1026,12 +1219,21 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
 it.each([
   { key: 'empty', input: sseEmpty, reference: decisionsEmpty },
   { key: 'project', input: sseProject, reference: decisionsProject },
+  { key: 'installed-empty', input: installedEmpty, reference: decisionsInstalledEmpty },
+  { key: 'installed-project', input: installedProject, reference: decisionsInstalledProject },
+  { key: 'title-retry', input: installedEmpty, reference: titleRetry },
+  { key: 'transport-retry', input: { turns: [2], sse: transportRetry.sse },
+    reference: { ...transportRetry, local: [{ id: 'r' }], confirmations: [] } },
   { key: 'integrated', input: sseProject, reference: decisionsIntegrated },
   { key: 'mixed', input: sseMixed, reference: decisionsMixed },
 ])('replays recorded SSE through the controller up to idle on every turn ($key)', async ({ key, input, reference }) => {
   const ids = new Ids();
   const integrated = key === 'integrated';
-  const withProject = key === 'project' || integrated;
+  const transport = key === 'transport-retry';
+  let titleAttempts = 0;
+  const failures = transport ? [...transportRetry.failures] : [];
+  if (transport) vi.mocked(sleep).mockClear();
+  const withProject = key === 'project' || key === 'installed-project' || integrated;
   let uuid = '';
   const resolved = new Map<string, string>();
   if (integrated) vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-180);
@@ -1065,10 +1267,17 @@ it.each([
         return Response.json({ session_id: ids.issue('S:test') });
       }
       requests.push(wire);
+      if (key === 'title-retry' && wire.url.endsWith('/title') && ++titleAttempts <= 2) {
+        return Response.json({ error: 'Not enough context', error_type: 'insufficient_context' }, { status: 424 });
+      }
       if (!wire.url.endsWith('/messages')) return Response.json({ uuid: ids.issue('chat'), title: 'NPL', params: {} });
+      const failure = step === 1 && failures.shift();
+      if (failure) return Response.json(failure.body, { status: failure.status,
+        headers: failure.retryAfter ? { 'retry-after': failure.retryAfter } : {} });
       const events = streams[step++];
       if (!events) throw Error('Unexpected continuation');
-      const bytes = new TextEncoder().encode(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
+      const prefix = transport ? ': heartbeat 1\n' + transportRetry.malformed : '';
+      const bytes = new TextEncoder().encode(prefix + events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''));
       return new Response(new ReadableStream({ start(controller) {
         for (let i = 0; i < bytes.length; i += 37) controller.enqueue(bytes.slice(i, i + 37));
         controller.close();
@@ -1130,6 +1339,8 @@ it.each([
     }
   }
   const expected = JSON.parse(JSON.stringify(reference.requests), (k, v) => k === 'tools' && v === '<catalog>' ? catalog : v);
+  if (transport) expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual(transportRetry.waits);
+  if (key === 'title-retry') expect(titleAttempts).toBe(3);
   const reportData = {
     packets: streams.flat().length, streams: step, turns: outcomes.length, calls: calls.length, local: local.length, requests: requests.length,
     decisions: compareValues(ids.translate({ calls, local, outcomes, confirmations }, 'toFixture'),

@@ -141,6 +141,7 @@ export class NaparnikClient {
       body?: unknown;
       signal?: AbortSignal;
       onTalksToken?: boolean;
+      userParameters?: boolean;
     },
   ): Promise<T> {
     const headers = await this.getAuthHeaders(
@@ -176,9 +177,7 @@ export class NaparnikClient {
     const data = JSON.parse(text) as T;
 
     // The web client requests the session parameters after createChat and loadChat only.
-    if (source === 'chat_api' && headers['Session-Id'] && !options?.signal?.aborted &&
-        ((method === 'POST' && path.endsWith('/conversations/')) ||
-         (method === 'GET' && /^\/chat_api\/v1\/conversations\/(?!folders$|archived$)[^/]+$/.test(path)))) {
+    if (source === 'chat_api' && options?.userParameters && headers['Session-Id'] && !options.signal?.aborted) {
       void this.fetchImpl(this.buildUrl('/chat_api/v1/conversations/user_parameters'), {
         method: 'GET', redirect: 'error', signal: options?.signal,
         headers: { Authorization: headers.Authorization, 'Session-Id': headers['Session-Id'] },
@@ -199,7 +198,7 @@ export class NaparnikClient {
     const source = this.resolvePrimarySource(explicitSource);
     const res = await this.requestJson<CreateConversationResponse>(
       source, 'POST', source === 'chat_api' ? '/chat_api/v1/conversations/' : '/public/v1/conversations',
-      { body: source === 'chat_api' ? createTalksBody(request, this.getUiLanguage()) : request, signal },
+      { body: source === 'chat_api' ? createTalksBody(request, this.getUiLanguage()) : request, signal, userParameters: true },
     );
     return { ...res, source };
   }
@@ -217,11 +216,12 @@ export class NaparnikClient {
     signal?: AbortSignal,
     view?: TalksView,
     quiet = false,
+    more = false,
   ): Promise<ConversationSummary[]> {
     const clampedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
     const clampedOffset = Math.max(0, Math.floor(offset));
     const { main, folders } = view && !clampedOffset
-      ? await view.list(clampedLimit, quiet)
+      ? await view.list(clampedLimit, quiet, more)
       : await this.loadPage(clampedLimit, clampedOffset, signal);
     signal?.throwIfAborted();
     return this.mergeChats(main, folders);
@@ -307,12 +307,12 @@ export class NaparnikClient {
     );
   }
 
-  public async listArchivedConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
+  public async listArchivedConversations(signal?: AbortSignal, view?: TalksView): Promise<ConversationSummary[]> {
     const res = await this.requestJson<ListConversationsResponse>(
       'chat_api',
       'GET',
-      '/chat_api/v1/conversations/archived',
-      { signal },
+      '/chat_api/v1/conversations/archived' + (view?.workspaces.suffix('?') ?? ''),
+      { signal: signal && view ? AbortSignal.any([signal, view.signal]) : signal ?? view?.signal },
     );
     const items = Array.isArray(res)
       ? (res as unknown as ConversationSummary[])
@@ -430,7 +430,7 @@ export class NaparnikClient {
   ): Promise<ConversationDetails> {
     const source = this.resolvePrimarySource(explicitSource);
     const res = await this.requestJson<ConversationDetails>(source, 'GET',
-      `${this.endpointPrefix(source)}/conversations/${encodeURIComponent(conversationUuid)}`, { signal });
+      `${this.endpointPrefix(source)}/conversations/${encodeURIComponent(conversationUuid)}`, { signal, userParameters: true });
     return { ...res, source };
   }
 

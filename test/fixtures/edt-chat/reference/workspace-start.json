@@ -1,0 +1,147 @@
+{
+  "empty": [
+    {
+      "method": "GET",
+      "url": "https://example.test/api/v1/info",
+      "headers": {}
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/year-review/status?year=2026",
+      "headers": {
+        "authorization": "TEST-ONLY"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "project": [
+    {
+      "method": "GET",
+      "url": "https://example.test/api/v1/info",
+      "headers": {}
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/year-review/status?year=2026",
+      "headers": {
+        "authorization": "TEST-ONLY"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": "S:test"
+      }
+    }
+  ]
+}

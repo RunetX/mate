@@ -1,0 +1,44 @@
+{
+  "method": "POST",
+  "url": "https://example.test/api/v1/create_session",
+  "headers": {
+    "Accept": "application/json",
+    "Authorization": "TEST-ONLY",
+    "Content-Type": "application/json",
+    "EDT_version": "2026.2.2.21",
+    "plugin_version": "1.1.1.v202612241433",
+    "Unique-Id": "client"
+  },
+  "body": {
+    "service_parameters": {
+      "stop": [],
+      "url": "https://example.test/",
+      "update_url": "https://example.test/plugin/"
+    },
+    "user_parameters": {
+      "edt_version": "2026.2.2.21",
+      "plugin_version": "1.1.1.v202612241433",
+      "tab_width": 4,
+      "code_completion_lines_count": 5,
+      "code_completion_policy": "moderate",
+      "is_continuous_code_completion": true,
+      "min_request_delay_ms": 300,
+      "timeout_ms": 15000,
+      "line_separator": "\r\n",
+      "language": "Russian"
+    },
+    "system_info": {
+      "os_name": "Test OS",
+      "os_version": "10.0",
+      "arch": "amd64",
+      "available_processors": 4,
+      "processor_name": "Test CPU",
+      "total_physical_memory_size": 8589934592
+    },
+    "workspace_parameters": {
+      "uuid": "workspace",
+      "path": "C:\\Demo",
+      "name": "Demo"
+    }
+  }
+}

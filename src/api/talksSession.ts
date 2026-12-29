@@ -60,13 +60,14 @@ async function configuration(project: TalksProject) {
   }
 }
 
-export async function sessionRequest(project: TalksProject, base: string, language: UiLanguage, ids = transientIds,
-  global = false) {
-  const config = global ? undefined : project.configuration;
-  const workspace = project.workspace ?? { path: project.root, name: project.name };
+export async function sessionRequest(scope: TalksProject | NonNullable<TalksProject['workspace']>,
+  base: string, language: UiLanguage, ids = transientIds) {
+  const project = 'root' in scope ? scope : undefined;
+  const config = project?.configuration;
+  const workspace = 'root' in scope ? scope.workspace ?? { path: scope.root, name: scope.name } : scope;
   const [clientId, uuid, workspaceId] = await Promise.all([
     ids.get(base, 'client'),
-    global ? '' : ids.get(base, 'project', project.component ?? project.root),
+    project ? ids.get(base, 'project', project.component ?? project.root) : '',
     ids.get(base, 'workspace', workspace.path),
   ]);
   const processors = os.cpus();
@@ -89,7 +90,7 @@ export async function sessionRequest(project: TalksProject, base: string, langua
         available_processors: processors.length, processor_name: talksProcessor(environment.os_name, processors[0]?.model),
         total_physical_memory_size: os.totalmem(),
       },
-      project_parameters: global ? undefined : {
+      project_parameters: !project ? undefined : {
         uuid, platform_version: config?.platform_version, compatibilityMode: config?.compatibility,
         configuration_name: config?.name, configuration_version: config?.version,
       },
@@ -115,17 +116,17 @@ export class TalksSession {
   // PluginStatusService starts independently, before the Chromium page. Its
   // session ID never authorizes chat requests, even when the project changes.
   startWorkspace(base: string, token: string, language: UiLanguage, fetchImpl: typeof fetch, signal: AbortSignal) {
-    const project = this.getWorkspace && this.getProject();
-    if (!project?.workspace) return;
-    const key = JSON.stringify([base, language, project.workspace]);
+    const workspace = this.getWorkspace?.();
+    if (!workspace) return;
+    const key = JSON.stringify([base, language, workspace]);
     if (this.status?.key === key && this.status.token === token) return this.status.pending;
     const check = () => {
       signal.throwIfAborted();
-      if (JSON.stringify(this.getProject()?.workspace) !== JSON.stringify(project.workspace))
+      if (JSON.stringify(this.getWorkspace?.()) !== JSON.stringify(workspace))
         throw Error('Изменилась рабочая область.');
     };
     const pending = (async () => {
-      const req = await sessionRequest(project, base, language, this.ids, true);
+      const req = await sessionRequest(workspace, base, language, this.ids);
       check();
       await this.create(base, token, req, fetchImpl, signal);
       check();

@@ -419,13 +419,55 @@ export async function edtSearch(args: Args, ctx: ToolExecutionContext, identity?
   return { json, lines: lines.slice(first, first + max) };
 }
 
-export async function visualContext(root: string | undefined, _args: Args) {
+async function visualWindow(root: string | undefined, args: Args, chatVisible: boolean, signal?: AbortSignal) {
+  // The extension host can see its own window only. Like VisualWindow,
+  // omit is_active for an unfocused window and filter windows, not the editor.
+  const active = vscode.window.state.focused;
+  if (!active && args.scope === 'focused_window') return [];
+  const groups: { title: string }[] = [];
+  const fields: Args[] = [];
+  const max = typeof args.max_field_length === 'string' ? Number(args.max_field_length) : args.max_field_length;
+  const limit = integer(max, 2000, 2000);
+  const tabs = (selected: string | undefined, options: string[]) => {
+    // GetVisualContextMcpTool limits field values, not group titles or options.
+    if (selected) groups.push({ title: selected });
+    fields.push({
+      value: selected?.slice(0, limit), kind: 'tabs',
+      options: options.length ? options.slice(0, 100) : undefined,
+      is_truncated: options.length > 100 || (selected?.length ?? 0) > limit || undefined,
+    });
+  };
+  for (const group of vscode.window?.tabGroups?.all ?? []) {
+    const options: string[] = [];
+    let selected: string | undefined;
+    for (const tab of group.tabs) {
+      signal?.throwIfAborted();
+      if (!root || (options.length > 100 && !tab.isActive)) continue;
+      // Don't transmit arbitrary tab labels, external documents, private
+      // paths or titles from a different folder in a multi-root workspace.
+      const input = tab.input as { uri?: vscode.Uri } | undefined;
+      if (input?.uri?.scheme !== 'file') continue;
+      const file = await edtPath(root, input.uri.fsPath).catch(() => undefined);
+      if (!file) continue;
+      const label = path.basename(file);
+      if (tab.isActive) selected = label;
+      options.push(label);
+    }
+    if (!group.tabs.length || options.length) tabs(selected, options);
+  }
+  if (chatVisible) tabs('Кент', ['Кент']);
+  return [{
+    is_active: active || undefined, groups: groups.length ? groups : undefined,
+    title: vscode.env.appName, fields: fields.length ? fields : undefined,
+  }];
+}
+
+export async function visualContext(root: string | undefined, args: Args, chatVisible = false, signal?: AbortSignal) {
   const editor = vscode.window?.activeTextEditor;
-  // max_field_length applies to SWT controls, not the editor viewport. The
-  // VS Code adapter exposes one focused window, without SWT fields or clipboard.
   const limit = 8192;
-  const snapshot: Args = { windows: [{ is_active: true, title: 'Visual Studio Code' }] };
   const project = projectInfo(root);
+  const snapshot: Args = { windows: await visualWindow(project?.path, args, chatVisible, signal) };
+  signal?.throwIfAborted();
   if (project && editor?.document.uri.scheme === 'file') {
     const file = await edtPath(project.path, editor.document.uri.fsPath).catch(() => undefined);
     if (file) snapshot.active_editor = {

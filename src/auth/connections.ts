@@ -18,12 +18,11 @@ export function providerFor(p: Connection, tokens: TokenManager, candidate?: str
     getWorkspace: () => {
       if (!vscode.workspace.isTrusted) return;
       const root = selectedWorkspace(vscode.workspace.workspaceFolders);
-      if (!root) return;
       const file = vscode.workspace.workspaceFile;
-      // The display name of a saved workspace includes a localized UI suffix.
-      const name = file?.scheme === 'file' ? path.basename(file.fsPath, '.code-workspace') : vscode.workspace.name;
-      if (!name) return;
-      return { path: file?.scheme === 'file' ? file.fsPath : root, name };
+      // A saved workspace exists independently of its folders. Its display
+      // name includes a localized suffix which is not part of the name.
+      if (file?.scheme === 'file') return { path: file.fsPath, name: path.basename(file.fsPath, '.code-workspace') };
+      if (root && vscode.workspace.name) return { path: root, name: vscode.workspace.name };
     },
     getProject: () => {
       if (!vscode.workspace.isTrusted) return undefined;

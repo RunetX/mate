@@ -61,6 +61,16 @@ const user = (rows: Row[]) => rows.find(r => r.toolsProof)!;
 const result = (rows: Row[]) => rows.find(r => r.body?.role === 'tool')!.body.content[0];
 
 describe('обезличенные записи двух работающих клиентов talks', () => {
+  it('отделяет запись открытия чата от полного сценария и проверяет папки даже без ходов', () => {
+    const first = [...record().filter(r => r.turn === 0), { event: 'done', turns: 0 }];
+    expect(compare(first, first).complete).toBe(false);
+    expect(compare(record(), record(), [], {}, true).complete).toBe(false);
+    expect(compare(first, first, [], {}, true)).toMatchObject({ complete: true, startupOnly: true,
+      compared: { requests: 3 }, counts: { sequence: 0 } });
+    const partial = first.filter(r => r.n !== 3);
+    expect(compare(first, partial, [], {}, true)).toMatchObject({ complete: false, counts: { sequence: 1 } });
+  });
+
   it('сверяет каждый ход, даже если несколько фоновых запросов перешли через отправку вопроса', () => {
     const saved = (after: boolean) => {
       const rows = record();
@@ -224,6 +234,20 @@ describe('обезличенные записи двух работающих к
     expect(report.compared.results).toBe(0);
     expect(report.counts).toMatchObject({ toolResults: 0, modelCalls: 1 });
     expect(report.counts.sse).toBeGreaterThan(0);
+  });
+
+  it('считает вложенное время Glob отдельно и сохраняет исходное сравнение POST', () => {
+    const trace = (ms: unknown, modified = 1, name = 'Glob') => {
+      const rows = record();
+      rows.find(r => r.event === 'sse')!.events[1].content.tool_calls[0].function.name = name;
+      rows.find(r => r.event === 'execution')!.name = name;
+      result(rows).content = JSON.stringify({ stats: { duration_ms: ms }, items: [{ path: 'src', modified }] });
+      return rows;
+    };
+    expect(compare(trace(1), trace(2)).counts).toMatchObject({ timings: 1, toolResults: 0, toolPosts: 1 });
+    for (const ms of [undefined, null, -2, '2']) expect(compare(trace(1), trace(ms)).counts.toolResults).toBe(1);
+    expect(compare(trace(1), trace(2, 9)).counts.toolResults).toBe(1);
+    expect(compare(trace(1, 1, 'Read'), trace(2, 1, 'Read')).counts.toolResults).toBe(1);
   });
 
   it('заменяет только указанный корень ссылки EDT, сохраняя файл, подпись и координаты', () => {

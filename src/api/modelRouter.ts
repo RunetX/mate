@@ -138,7 +138,7 @@ export class ModelRouter {
     return { uuid, create_time: thread.create_time, source: thread.source };
   }
 
-  async listConversations(limit = 100, offset = 0, cancel?: AbortSignal, localOnly = false, quiet = false) {
+  async listConversations(limit = 100, offset = 0, cancel?: AbortSignal, localOnly = false, quiet = false, more = false) {
     const view = this.view;
     const signal = this.scoped(cancel);
     const local = await this.store.list();
@@ -148,7 +148,7 @@ export class ModelRouter {
     if (this.native && !localOnly) {
       try {
         const result = this.defaultSource === 'chat_api'
-          ? { conversations: await this.server.listChatApiConversations(limit, offset, signal, view, quiet) }
+          ? { conversations: await this.server.listChatApiConversations(limit, offset, signal, view, quiet, more) }
           : await this.server.listConversations(limit, offset, signal);
         signal.throwIfAborted();
         const hidden = new Set(local.flatMap(t => [t.uuid, t.remote?.id]));
@@ -165,7 +165,7 @@ export class ModelRouter {
     const signal = this.scoped();
     const local = await this.store.list();
     signal.throwIfAborted();
-    const archived = await this.server.listArchivedConversations(signal);
+    const archived = await this.server.listArchivedConversations(signal, this.view);
     return archived.filter(a => !local.some(t => t.remote?.id === a.uuid));
   }
 

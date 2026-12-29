@@ -593,6 +593,9 @@ function renderHistory(): void {
     historyTab === 'archived' ? state.isLoadingArchived : state.isLoadingConversations;
 
   const q = historyFilter.trim().toLowerCase();
+  const oldList = drawer.querySelector<HTMLElement>('.history-list');
+  const scrollTop = oldList?.dataset.tab === historyTab && oldList.dataset.query === q
+    ? oldList.scrollTop : 0;
   const filtered = q
     ? sourceList.filter(
         (c) =>
@@ -634,10 +637,25 @@ function renderHistory(): void {
     </div>
     <div class="history-toolbar">
       <input type="text" id="history-search" class="history-search" placeholder="Поиск диалогов…" value="${escapeHtml(historyFilter)}" />
+      ${state.workspaceFilterCount !== undefined ? `
+        <button type="button" id="btn-history-workspaces" class="icon-btn" title="Рабочие области" aria-label="Рабочие области" ${state.isLoadingConversations ? 'disabled' : ''}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4l-3 1v-5z"/></svg>
+          ${state.workspaceFilterCount || ''}
+        </button>` : ''}
       <button type="button" id="btn-refresh-history" class="icon-btn" title="Обновить">↻</button>
     </div>
-    <div class="history-list">${listHtml}</div>
+    <div class="history-list">${listHtml}
+      ${historyTab === 'active' && state.hasMoreChats ? `<button type="button" class="history-new-btn btn-secondary" id="btn-history-more" ${isLoadingList ? 'disabled' : ''}>Загрузить ещё</button>` : ''}
+    </div>
   `;
+  const list = drawer.querySelector<HTMLElement>('.history-list')!;
+  list.dataset.tab = historyTab;
+  list.dataset.query = q;
+  list.scrollTop = scrollTop;
+  document.getElementById('btn-history-workspaces')?.addEventListener('click', () => {
+    post({ type: 'filterWorkspaces', archived: historyTab === 'archived' });
+  });
+  document.getElementById('btn-history-more')?.addEventListener('click', () => post({ type: 'moreConversations' }));
 
   document.getElementById('btn-list-new-chat')?.addEventListener('click', () => {
     showHistory = false;

@@ -23,8 +23,10 @@ import javaDigests from './fixtures/edt-chat/java-tools-sha256.json';
 import originalNames from './fixtures/edt-chat/original-names.json';
 import catalog from '../src/tools/edtCatalog.json';
 
-const host = vi.hoisted(() => ({ root: '', doc: '', calls: vi.fn(), panel: { webview: { html: '' } }, active: false, bsl: false }));
+const host = vi.hoisted(() => ({ root: '', doc: '', calls: vi.fn(), panel: { webview: { html: '' } }, active: false, bsl: false,
+  tabGroups: undefined as unknown }));
 vi.mock('vscode', () => ({
+  env: { appName: 'Visual Studio Code' },
   workspace: {
     get workspaceFolders() { return [{ name: 'Demo', uri: { fsPath: host.root } }]; },
     get textDocuments() {
@@ -40,6 +42,8 @@ vi.mock('vscode', () => ({
   languages: { getLanguages: async () => host.bsl ? ['bsl'] : [], createDiagnosticCollection: vi.fn() },
   ViewColumn: { Beside: 2 },
   window: {
+    state: { focused: true },
+    get tabGroups() { return host.tabGroups; },
     createWebviewPanel: () => host.panel,
     showTextDocument: vi.fn(),
     showQuickPick: vi.fn(), showInformationMessage: vi.fn(), showWarningMessage: vi.fn(),
@@ -59,6 +63,7 @@ beforeEach(async () => {
   temp = await fs.mkdtemp(path.join(os.tmpdir(), 'kent-edt-tools-'));
   host.root = path.join(temp, 'Demo');
   host.doc = '';
+  host.tabGroups = undefined;
   host.active = false;
   host.bsl = false;
   file = path.join(host.root, 'src', 'Example.bsl');
@@ -245,6 +250,23 @@ it('rejects traversal, private files, symlinks and mismatched projects', async (
   host.active = true;
   host.doc = path.join(temp, 'secret.bsl');
   expect(await json('GetVisualContext')).not.toHaveProperty('active_editor');
+});
+
+it('only includes tabs under the selected root and preserves the active tab beyond the first 100 options', async () => {
+  await fs.symlink(temp, path.join(host.root, 'link'), 'junction');
+  const tab = (file: string, isActive = false, scheme = 'file') => ({
+    label: 'Private label', isActive, input: { uri: { scheme, fsPath: file } },
+  });
+  const hidden = [tab(path.join(temp, 'other.txt')), tab(path.join(host.root, '.kent', 'project.json')),
+    tab(path.join(host.root, 'link', 'secret.txt')), tab(file, true, 'untitled')];
+  const names = Array.from({ length: 101 }, (_, i) => 'file' + i + '.bsl');
+  host.tabGroups = { all: [{ tabs: hidden }, { tabs: [
+    ...hidden, ...names.map(n => tab(path.join(host.root, n))), tab(file, true),
+  ] }] };
+  expect(await json('GetVisualContext', { max_field_length: 0 })).toEqual({ windows: [{
+    title: 'Visual Studio Code', is_active: true, groups: [{ title: 'Example.bsl' }],
+    fields: [{ kind: 'tabs', value: 'Example.bsl', options: names.slice(0, 100), is_truncated: true }],
+  }] });
 });
 
 it('lists and reads text in a ZIP without extracting files', async () => {

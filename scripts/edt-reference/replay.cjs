@@ -30,10 +30,13 @@ async function replay(key, project, scenario) {
 async function recorded(key, project) {
   const input = load('sse-' + key);
   // Tool echoes have anonymous payloads. The server processes accepted
-  // GrepResources calls itself, so the IDE must return them as unknown.
+  // GrepResources and ReadResource calls itself. The IDE returns them as unknown.
   const results = input.sse.flat().filter(e => e.role === 'tool' && e.finished && e.content?.tool_call_id)
     .map(e => ({ role: 'tool', ...e.content }));
   verify('decisions-' + key, await replay(key, project, { ...input, results }));
+  if (key === 'installed-empty') {
+    verify('decisions-title-retry', await replay('title-retry', project, { ...input, results, titleFailures: 2 }));
+  }
 }
 
 // Repeat the same project SSE with real IDE output in place of redacted
@@ -178,6 +181,8 @@ async function main() {
   if (!process.argv.includes('--handlers-only')) {
     await recorded('empty', false);
     await recorded('project', true);
+    await recorded('installed-empty', false);
+    await recorded('installed-project', true);
     await recorded('mixed', false);
   }
   if (!process.argv.includes('--streams-only')) await handlers();

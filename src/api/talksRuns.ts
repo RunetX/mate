@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { Thread } from './history';
 import type { ModelRouter } from './modelRouter';
 import { NaparnikApiError } from './types';
 import type { ChatApiCodeAttachment, ConversationDetails, SendMessageRequest, ToolContent } from './types';
@@ -85,6 +86,17 @@ function delivered(chat: ConversationDetails, uuid: string) {
     (record(m.content) && m.content.source_run_uuid === uuid)));
 }
 
+function startFailure(cause: unknown) {
+  const message = 'задание сабагенту не отправлено';
+  if (!(cause instanceof NaparnikApiError) || cause.statusCode < 400 || cause.statusCode >= 500) return message;
+  // EDT includes the server's 4xx details. Never forward arbitrary error
+  // bodies, paths or headers from the child conversation to its parent.
+  const type = ['validation', 'access_denied', 'conflict', 'resource_not_found', 'user_conversation_conflict',
+    'rate_limit_exceeded', 'budget_exceeded', 'invalid_token', 'token_not_found', 'no_active_tariff']
+    .includes(cause.errorType) ? cause.errorType : 'api_error';
+  return message + ': HTTP ' + cause.statusCode + ': Failed to send message [' + type + ']';
+}
+
 interface Active {
   child: string;
   owner: RunOwner;
@@ -109,7 +121,14 @@ export class TalksRuns {
   private delivering = false;
 
   constructor(private readonly parent: string, private readonly session: string, private readonly lease: string,
-    private readonly post: RunAction, private readonly attach: (uuid: string, signal: AbortSignal) => void) {}
+    private readonly post: RunAction, private readonly attach: (uuid: string, signal: AbortSignal) => void,
+    private readonly onActivity: () => void) {}
+
+  // SubagentService.processing ends when the initial send returns, even if
+  // the child session is still working through a round of tools.
+  get processing() {
+    return this.delivering || [...this.active.values()].some(job => !job.handlingTools && !job.stop.signal.aborted);
+  }
 
   stop(cancel?: AbortSignal) {
     if (cancel && !cancel.aborted) for (const [uuid, job] of this.active) {
@@ -186,19 +205,21 @@ export class TalksRuns {
     let released = false;
     const release = () => {
       clear();
-      if (released || !job.acquired || this.signal.aborted || !owner.current()) return;
+      if (released || this.signal.aborted || !owner.current()) return;
       released = true;
-      void this.post({ action: 'run_exec_release', ...lease }, this.signal);
+      if (job.acquired) void this.post({ action: 'run_exec_release', ...lease }, this.signal);
+      this.onActivity();
     };
     signal.addEventListener('abort', clear, { once: true });
     try {
       const result = await this.post({ action: 'claim', run_uuid: uuid }, signal);
       const run = result.data?.run;
-      if (!valid() || !this.here(run) || run.uuid !== uuid || run.kind === 'wake' || run.claim_transitioned === false ||
+      if (!valid() || !this.here(run) || run.uuid !== uuid || run.kind === 'wake' ||
           (run.target_conversation_uuid || run.child_conversation_uuid) !== child ||
           (run.child_conversation_uuid && run.child_conversation_uuid !== child)) return;
       // A start receipt authorizes one claim, never a later job for this child.
-      this.children.delete(child);
+      if (this.children.get(child) === owner) this.children.delete(child);
+      if (run.claim_transitioned === false) return;
       const started = await this.post({ action: 'run_exec', ...lease, force: true }, signal);
       if (!valid() || !started.data) return;
       job.acquired = true;
@@ -229,7 +250,7 @@ export class TalksRuns {
       const http = cause instanceof NaparnikApiError && cause.statusCode ? ' (HTTP ' + cause.statusCode + ')' : '';
       const error = turn?.sendingResults ? 'Результаты инструментов сабагента не доставлены' + http +
         ': сервер недоступен или отклонил отправку. Задание остановлено, при необходимости запусти его заново.' :
-        turn ? 'задание сабагенту не отправлено' : 'не удалось загрузить дочерний диалог ' + child;
+        turn ? startFailure(cause) : 'не удалось загрузить дочерний диалог ' + child;
       while (valid() && job.acquired) {
         const reply = await this.post({ action: 'finish', run_uuid: uuid, status: turn ? 'stalled' : 'failed', error }, signal);
         if (reply.data || [401, 403, 404].includes(reply.status)) break;
@@ -245,24 +266,31 @@ export class TalksRuns {
 
   private async control(uuid: string, item: RecordValue) {
     const job = this.active.get(uuid);
-    if (!job?.acquired || !job.owner.current() || job.stop.signal.aborted ||
-        (item.child_conversation_uuid || item.target_conversation_uuid) !== job.child ||
-        (item.target_conversation_uuid && item.target_conversation_uuid !== job.child)) return;
+    const child = item.child_conversation_uuid || item.target_conversation_uuid;
+    if (!id(child) || (item.target_conversation_uuid && item.target_conversation_uuid !== child) ||
+        (job && (job.child !== child || job.stop.signal.aborted))) return;
     const payload = record(item.control_payload) ? item.control_payload : {};
     if (item.control_requested === 'hard_stop') {
-      job.stop.abort();
+      // A stop may arrive before the claim completes. Prior to acquisition
+      // we require the exact run UUID from an approved StartSubagent echo.
+      const owner = job?.owner ?? this.children.get(child);
+      if (!owner?.current() || (!job?.acquired && owner.run !== uuid)) return;
+      if (this.children.get(child) === owner) this.children.delete(child);
+      job?.stop.abort();
       await this.post({ action: 'finish', run_uuid: uuid, status: 'cancelled',
         error: text(payload.reason) || 'Stopped by user' }, this.signal);
-    } else if (item.control_requested === 'steer') {
-      const prompt = text(payload.prompt) || 'Заверши работу и отдай итоговый результат.';
-      if (job.control?.prompt === prompt) {
-        if (!job.control.retry) return;
-      } else if (job.handlingTools) job.steer.push(prompt);
-      job.control = { prompt, retry: false };
-    } else return;
-    const control = job.control;
+      if (!this.signal.aborted && owner.current()) await this.post({ action: 'consume_control', run_uuid: uuid }, this.signal);
+      return;
+    }
+    if (item.control_requested !== 'steer' || !job?.acquired || !job.owner.current()) return;
+    const prompt = text(payload.prompt) || 'Заверши работу и отдай итоговый результат.';
+    if (job.control?.prompt === prompt) {
+      if (!job.control.retry) return;
+    } else if (job.handlingTools) job.steer.push(prompt);
+    const control = { prompt, retry: false };
+    job.control = control;
     const receipt = await this.post({ action: 'consume_control', run_uuid: uuid }, this.signal);
-    if (control && !receipt.data) control.retry = true;
+    if (!receipt.data) control.retry = true;
   }
 
   private async wake(uuid: string, item: RecordValue) {
@@ -292,10 +320,11 @@ export class TalksRuns {
       if (this.delivered.has(uuid)) return;
       if (this.unconfirmed.has(uuid)) return await finish(this.unconfirmed.get(uuid)!);
       const deadline = Date.now() + 900_000;
+      let chat: Thread | undefined;
       for (let attempt = 1; attempt <= 3 && valid(); attempt++) {
         while (valid() && owner.busy() && Date.now() < deadline) await sleep(3000, undefined, { signal });
         if (!valid() || owner.busy()) return;
-        const chat = await owner.router.temporary().getConversation(this.parent, signal, 'chat_api');
+        chat ??= await owner.router.temporary().getConversation(this.parent, signal, 'chat_api');
         if (!valid() || chat.is_subagent || chat.local || chat.uuid !== this.parent) return;
         if (delivered(chat, uuid)) return await finish(true);
         if (owner.busy() || chat.messages.at(-1)?.uuid !== owner.tip()) return;
@@ -305,7 +334,11 @@ export class TalksRuns {
             source: 'subagent', source_run_uuid: uuid, send_method: 'subagent' }, signal);
           if (valid()) await finish(true);
           return;
-        } catch {
+        } catch (cause) {
+          // On an explicit validation rejection EDT reuses the same snapshot
+          // for all three sends. An ambiguous failure can hide a successful
+          // delivery. Reload the branch before considering another send.
+          if (!(cause instanceof NaparnikApiError && cause.statusCode === 400)) chat = undefined;
           if (attempt < 3) await sleep(6000, undefined, { signal });
         }
       }

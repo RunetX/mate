@@ -60,7 +60,8 @@ it('uses the original retry delays for lists and folders and stops on non-transi
   const { view, calls } = page(r => {
     if (list(r)) return new Response(null, { status: [429, 503, 401, 401][attempts++] });
     if (folders(r) && ++paths < 3) return new Response(null, { status: 403 });
-  }, async () => 'S:second', () => ({ main: { conversations: [] }, lastInfo: 0, sameSession: () => false }));
+  }, async () => 'S:second', () => ({ main: { conversations: [] }, lastInfo: 0, sameSession: () => false,
+    loaded: 0, more: false, filter: { uuids: [], noWorkspace: false } }));
   await view.list(100);
   expect(sleep.mock.calls.map(([ms]) => ms).sort((a, b) => a - b)).toEqual([400, 500, 800, 1500]);
   expect(attempts).toBe(3);
@@ -142,6 +143,29 @@ it('stops pre-wink work on close and does not authorize a late session or fall b
   expect(calls).toHaveLength(3);
   expect(calls.every(r => r.init.signal?.aborted && r.headers.authorization !== 'TEST-ONLY')).toBe(true);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('discards a late list and its folders if the workspace selection changed during refresh', async () => {
+  let hold = false;
+  let resolve!: (response: Response) => void;
+  const late = new Promise<Response>(done => { resolve = done; });
+  const { view } = page(r => {
+    if (hold && !r.url.includes('workspace_uuids=')) return late;
+    if (list(r)) return Response.json({ conversations: [{ uuid: hold ? 'new' : 'old' }] });
+    if (r.url.includes('/folders')) return Response.json({ folders: [{ uuid: hold ? 'new-folder' : 'old-folder' }] });
+  });
+  await view.list(100);
+  hold = true;
+  const refreshing = view.list(100, true);
+  await vi.advanceTimersByTimeAsync(0);
+  view.selectWorkspaces({ uuids: ['next'], noWorkspace: false });
+  const changed = view.list(100);
+  resolve(Response.json({ conversations: [{ uuid: 'late' }], folders: [{ uuid: 'late-folder' }] }));
+  for (const result of await Promise.all([refreshing, changed])) {
+    expect(result.main.conversations).toEqual([{ uuid: 'new' }]);
+    expect(result.folders?.folders).toEqual([{ uuid: 'new-folder' }]);
+  }
+  view.close();
 });
 
 it('retains only remote rows on the same account and does not reload a cleared or unchanged session', async () => {
