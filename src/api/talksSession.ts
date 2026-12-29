@@ -72,10 +72,10 @@ export function sessionRequest(project: TalksProject, base: string, language: Ui
     headers: { Accept: 'application/json', 'Content-Type': 'application/json',
       'Unique-Id': clientId, plugin_version: plugin, EDT_version: edt },
     body: {
-      service_parameters: { url: base + '/', update_url: base + '/plugin/' },
+      service_parameters: { stop: [], url: base + '/', update_url: base + '/plugin/' },
       user_parameters: {
         edt_version: edt, plugin_version: plugin, tab_width: 4,
-        code_completion_lines_count: 5, code_completion_policy: 'MODERATE',
+        code_completion_lines_count: 5, code_completion_policy: 'moderate',
         is_continuous_code_completion: true, min_request_delay_ms: 300, timeout_ms: 15000,
         line_separator: os.EOL, language: language === 'ru' ? 'Russian' : 'English',
         configuration_parameters: config,

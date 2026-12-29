@@ -1,0 +1,16 @@
+{
+  "name": "Skill",
+  "description": "Load a skill's detailed instructions into context. Pass the skill id from the list below exactly as shown (for example, review-workspace). Skill ids are unique even when display names are the same. It returns the full skill body (markdown). After loading, follow the skill's instructions for the current task.\n\nScopes:\n- Skills are loaded from three scopes: common (user-wide), workspace, and project. They add up: a skill in workspace does not replace common skills with other ids.\n- A project skill belongs only to its own project and is marked [project: <name>].\n- When the same skill id exists in several scopes, the catalog lists every copy with a scope suffix: -common, -workspace, or -project-<project>. If you pass a plain id that exists in both workspace and common, the workspace skill is used.\n- To load a specific copy, pass its exact id from the catalog.\n\nAvailable skills:\n- `docstring` — Документирующий комментарий [common]: Инструкции для написания документирующих комментариев методов 1С. Используй когда нужно написать или обновить документацию метода.\n- `review` — Ревью кода [common]: Инструкции для ревью кода 1С. Используй когда нужно провести качественный ревью кода на соответствие стандартам и выявить потенциальные проблемы.\n- `explain` — Объяснение кода [common]: Инструкции для объяснения кода 1С. Используй когда нужно объяснить, как работает предоставленный код.\n- `element` — Разработка скриптов Элемент [common]: Навык для работы с языком 1C:Element (1С:Элемент). Загружай, если задача касается .sbsl: написать, отредактировать или отревьюить скрипт, подобрать API стандартной библиотеки Std, объяснить синтаксис языка, запустить скрипт через Executor, перевести алгоритм с BSL.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "description": "The exact skill id from the list above (for example: review-workspace)"
+      }
+    },
+    "required": [
+      "name"
+    ]
+  }
+}

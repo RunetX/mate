@@ -1,0 +1,232 @@
+{
+  "boot": [
+    {
+      "method": "GET",
+      "url": "https://example.test/api/v1/info",
+      "headers": {}
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "startup": [
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/year-review/status?year=2026",
+      "headers": {
+        "authorization": "TEST-ONLY"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/chat",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "sse": [
+    [
+      {
+        "role": "user",
+        "uuid": "user1",
+        "parent_uuid": null,
+        "finished": true
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": false,
+        "content_delta": {
+          "tool_calls": [
+            {
+              "id": "call1",
+              "function": {
+                "name": "GetProjects",
+                "arguments": "{}"
+              },
+              "index": 0
+            },
+            {
+              "id": "call2",
+              "function": {
+                "name": "SearchText",
+                "arguments": "{\"search_"
+              },
+              "index": 1
+            }
+          ]
+        }
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": false,
+        "content_delta": {
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "query\":\"NPL-754\"}",
+                "name": "SearchText"
+              },
+              "id": "call2"
+            }
+          ]
+        }
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": true,
+        "content": {
+          "content": null
+        }
+      }
+    ],
+    [
+      {
+        "role": "user",
+        "uuid": "user1",
+        "parent_uuid": null,
+        "finished": true
+      },
+      {
+        "role": "assistant",
+        "uuid": "a2",
+        "parent_uuid": "user1",
+        "finished": true,
+        "content": {
+          "content": "Готово."
+        }
+      }
+    ]
+  ],
+  "calls": [],
+  "results": []
+}

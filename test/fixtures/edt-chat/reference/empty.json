@@ -1,0 +1,600 @@
+{
+  "boot": [
+    {
+      "method": "GET",
+      "url": "https://example.test/api/v1/info",
+      "headers": {}
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/workspaces?ui_language=russian",
+      "headers": {
+        "authorization": "undefined",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "startup": [
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/year-review/status?year=2026",
+      "headers": {
+        "authorization": "TEST-ONLY"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/?limit=101&offset=0&ui_language=russian",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://example.test/chat_api/v1/conversations/folders",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "skill_name": "custom",
+        "ui_language": "russian",
+        "programming_language": "",
+        "is_chat": true,
+        "user_instruct": {
+          "common_rules": null,
+          "workspace_rules": null,
+          "projects_rules": {}
+        },
+        "title_mode": "smart"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": null,
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Что было сделано в рамках задачи NPL-754?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/title",
+      "headers": {
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a1",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "name": "GetProjects",
+            "tool_call_id": "call1",
+            "status": "ok",
+            "content": "[]"
+          },
+          {
+            "role": "tool",
+            "name": "SearchText",
+            "tool_call_id": "call2",
+            "status": "ok",
+            "content": "{\"total_results\":0,\"results\":[]}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a2",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "Мне нужна информация на основе исходников конфигурации в данном каталоге"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a3",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "name": "GetVisualContext",
+            "tool_call_id": "call3",
+            "status": "ok",
+            "content": "{\"windows\":[]}"
+          },
+          {
+            "role": "tool",
+            "name": "NavigationHistory",
+            "tool_call_id": "call4",
+            "status": "ok",
+            "content": "{\"entries\":[],\"has_more\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a4",
+        "role": "user",
+        "content": {
+          "content": {
+            "instruction": "А сейчас?"
+          },
+          "tools": "<catalog>",
+          "mode": "build",
+          "send_method": "text",
+          "plan_view": "chat",
+          "auto_memory_enabled": true
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+      "headers": {
+        "accept": "text/event-stream",
+        "authorization": "TEST-ONLY",
+        "content-type": "application/json",
+        "session-id": ""
+      },
+      "body": {
+        "parent_uuid": "a5",
+        "role": "tool",
+        "content": [
+          {
+            "role": "tool",
+            "name": "GetProjects",
+            "tool_call_id": "call5",
+            "status": "ok",
+            "content": "[]"
+          },
+          {
+            "role": "tool",
+            "name": "GetVisualContext",
+            "tool_call_id": "call6",
+            "status": "ok",
+            "content": "{\"windows\":[]}"
+          }
+        ]
+      }
+    }
+  ],
+  "sse": [
+    [
+      {
+        "role": "user",
+        "uuid": "user1",
+        "parent_uuid": null,
+        "finished": true
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": false,
+        "content_delta": {
+          "content": null
+        }
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": false,
+        "content_delta": {
+          "tool_calls": [
+            {
+              "id": "call1",
+              "function": {
+                "name": "GetProjects",
+                "arguments": "{}"
+              },
+              "index": 0
+            },
+            {
+              "id": "call2",
+              "function": {
+                "name": "SearchText",
+                "arguments": "{\"search_"
+              },
+              "index": 1
+            }
+          ]
+        }
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": false,
+        "content_delta": {
+          "tool_calls": [
+            {
+              "index": 1,
+              "function": {
+                "arguments": "query\":\"NPL-754\"}"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "uuid": "a1",
+        "parent_uuid": "user1",
+        "role": "assistant",
+        "finished": true,
+        "content": {
+          "content": null
+        }
+      }
+    ],
+    [
+      {
+        "role": "tool",
+        "uuid": "result1",
+        "parent_uuid": "a1",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "GetProjects",
+          "tool_call_id": "call1",
+          "status": "ok",
+          "content": "[]"
+        }
+      },
+      {
+        "role": "tool",
+        "uuid": "result2",
+        "parent_uuid": "result1",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "SearchText",
+          "tool_call_id": "call2",
+          "status": "ok",
+          "content": "{\"total_results\":0,\"results\":[]}"
+        }
+      },
+      {
+        "role": "assistant",
+        "uuid": "a2",
+        "parent_uuid": "result2",
+        "finished": true,
+        "content": {
+          "content": "Поиск завершён.",
+          "tool_calls": null
+        }
+      }
+    ],
+    [
+      {
+        "role": "user",
+        "uuid": "user2",
+        "parent_uuid": "a2",
+        "finished": true
+      },
+      {
+        "uuid": "a3",
+        "parent_uuid": "user2",
+        "role": "assistant",
+        "finished": true,
+        "content": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call3",
+              "function": {
+                "name": "GetVisualContext",
+                "arguments": "{}"
+              }
+            },
+            {
+              "id": "call4",
+              "function": {
+                "name": "NavigationHistory",
+                "arguments": "{}"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "role": "tool",
+        "uuid": "result3",
+        "parent_uuid": "a3",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "GetVisualContext",
+          "tool_call_id": "call3",
+          "status": "ok",
+          "content": "{\"windows\":[]}"
+        }
+      },
+      {
+        "role": "tool",
+        "uuid": "result4",
+        "parent_uuid": "result3",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "NavigationHistory",
+          "tool_call_id": "call4",
+          "status": "ok",
+          "content": "{\"entries\":[],\"has_more\":false}"
+        }
+      },
+      {
+        "role": "assistant",
+        "uuid": "a4",
+        "parent_uuid": "result4",
+        "finished": true,
+        "content": {
+          "content": "Проверил.",
+          "tool_calls": []
+        }
+      }
+    ],
+    [
+      {
+        "role": "user",
+        "uuid": "user3",
+        "parent_uuid": "a4",
+        "finished": true
+      },
+      {
+        "uuid": "a5",
+        "parent_uuid": "user3",
+        "role": "assistant",
+        "finished": true,
+        "content": {
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call5",
+              "function": {
+                "name": "GetProjects",
+                "arguments": "{}"
+              }
+            },
+            {
+              "id": "call6",
+              "function": {
+                "name": "GetVisualContext",
+                "arguments": "{}"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "role": "tool",
+        "uuid": "result5",
+        "parent_uuid": "a5",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "GetProjects",
+          "tool_call_id": "call5",
+          "status": "ok",
+          "content": "[]"
+        }
+      },
+      {
+        "role": "tool",
+        "uuid": "result6",
+        "parent_uuid": "result5",
+        "finished": true,
+        "content": {
+          "role": "tool",
+          "name": "GetVisualContext",
+          "tool_call_id": "call6",
+          "status": "ok",
+          "content": "{\"windows\":[]}"
+        }
+      },
+      {
+        "role": "assistant",
+        "uuid": "a6",
+        "parent_uuid": "result6",
+        "finished": true,
+        "content": {
+          "content": "Готово."
+        }
+      }
+    ]
+  ],
+  "calls": [
+    {
+      "messageId": "a1",
+      "id": "call1",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "a1",
+      "id": "call2",
+      "function": {
+        "name": "SearchText",
+        "arguments": "{\"search_query\":\"NPL-754\"}"
+      }
+    },
+    {
+      "messageId": "a3",
+      "id": "call3",
+      "function": {
+        "name": "GetVisualContext",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "a3",
+      "id": "call4",
+      "function": {
+        "name": "NavigationHistory",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "a5",
+      "id": "call5",
+      "function": {
+        "name": "GetProjects",
+        "arguments": "{}"
+      }
+    },
+    {
+      "messageId": "a5",
+      "id": "call6",
+      "function": {
+        "name": "GetVisualContext",
+        "arguments": "{}"
+      }
+    }
+  ],
+  "results": [
+    {
+      "role": "tool",
+      "name": "GetProjects",
+      "tool_call_id": "call1",
+      "status": "ok",
+      "content": "[]"
+    },
+    {
+      "role": "tool",
+      "name": "SearchText",
+      "tool_call_id": "call2",
+      "status": "ok",
+      "content": "{\"total_results\":0,\"results\":[]}"
+    },
+    {
+      "role": "tool",
+      "name": "GetVisualContext",
+      "tool_call_id": "call3",
+      "status": "ok",
+      "content": "{\"windows\":[]}"
+    },
+    {
+      "role": "tool",
+      "name": "NavigationHistory",
+      "tool_call_id": "call4",
+      "status": "ok",
+      "content": "{\"entries\":[],\"has_more\":false}"
+    },
+    {
+      "role": "tool",
+      "name": "GetProjects",
+      "tool_call_id": "call5",
+      "status": "ok",
+      "content": "[]"
+    },
+    {
+      "role": "tool",
+      "name": "GetVisualContext",
+      "tool_call_id": "call6",
+      "status": "ok",
+      "content": "{\"windows\":[]}"
+    }
+  ]
+}

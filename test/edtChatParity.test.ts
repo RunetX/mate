@@ -20,6 +20,7 @@ import empty from './fixtures/edt-chat/empty.json';
 import project from './fixtures/edt-chat/project.json';
 import tools from './fixtures/edt-chat/tools.json';
 import stream from './fixtures/edt-chat/stream.json';
+import { differences, normalize, type Wire } from './support/edtWire';
 
 const settings = vi.hoisted(() => ({ root: '', home: '', enabled: true }));
 vi.mock('node:os', async importOriginal => ({
@@ -48,26 +49,9 @@ afterEach(async () => {
   await fs.rm(temp, { recursive: true, force: true });
 });
 
-interface Wire { method: string; url: string; headers: Record<string, string | undefined>; body?: unknown }
-
-function normalize(trace: Wire[]) {
-  return trace.map(r => ({
-    ...r, headers: Object.fromEntries(Object.entries(r.headers).map(([key, value]) =>
-      [key.toLowerCase(), key.toLowerCase() === 'authorization' ? value === 'TEST-ONLY' : value])),
-  }));
-}
-
 function compare(actual: Wire[], expected: Wire[]) {
-  function check(a: unknown, b: unknown, field: string) {
-    if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
-      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-        check(Reflect.get(a, key), Reflect.get(b, key), field + '.' + key);
-      }
-    } else expect(a, field).toStrictEqual(b);
-  }
-  const reference = normalize(expected);
-  normalize(actual).forEach((r, i) => check(r, reference[i], 'HTTP #' + (i + 1)));
-  expect(actual.length, 'HTTP #' + (actual.length + 1)).toBe(expected.length);
+  const diff = differences(actual, expected);
+  if (diff.length) throw Error(JSON.stringify(diff, null, 2));
 }
 
 it.each(['send_method', 'parent_uuid', 'extra'])('reports a mismatched request and JSON path (%s)', field => {
@@ -135,16 +119,16 @@ async function replay(withProject: boolean, isolated: boolean) {
     const uuid = expect.stringMatching(/^[a-f0-9-]{36}$/);
     expect(normalize([session])[0]).toEqual({
       method: 'POST', url: session.url, headers: {
-        authorization: true, 'unique-id': uuid, plugin_version: '1.1.1.v202612241433', edt_version: '2026.2.2',
+        authorization: '<test>', 'unique-id': uuid, plugin_version: '1.1.1.v202612241433', edt_version: '2026.2.2',
         accept: 'application/json', 'content-type': 'application/json',
       },
       body: {
         user_parameters: {
           edt_version: '2026.2.2', plugin_version: '1.1.1.v202612241433', tab_width: 4,
-          code_completion_lines_count: 5, code_completion_policy: 'MODERATE', is_continuous_code_completion: true,
+          code_completion_lines_count: 5, code_completion_policy: 'moderate', is_continuous_code_completion: true,
           min_request_delay_ms: 300, timeout_ms: 15000, line_separator: os.EOL, language: 'Russian',
         },
-        service_parameters: { url: 'https://example.test/', update_url: 'https://example.test/plugin/' },
+        service_parameters: { stop: [], url: 'https://example.test/', update_url: 'https://example.test/plugin/' },
         system_info: {
           os_name: os.version(), os_version: os.release(), arch: os.arch() === 'x64' ? 'amd64' : os.arch(),
           available_processors: os.cpus().length, processor_name: os.cpus()[0]?.model,
@@ -185,6 +169,53 @@ async function replay(withProject: boolean, isolated: boolean) {
 
 it.each([true, false])('compares serialized EDT transport requests, project=%s', p => replay(p, true));
 it.each([true, false])('executes the NPL-754 tool round on real files, project=%s', p => replay(p, false));
+
+it('reloads folders on the session event and keeps the session for later history refreshes', async () => {
+  const log: string[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: temp }),
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      const id = new Headers(init?.headers).get('Session-Id');
+      if (url.endsWith('/create_session')) {
+        log.push('session');
+        return Response.json({ session_id: 'test' });
+      }
+      if (url.endsWith('/folders')) {
+        log.push('folders/' + id);
+        if (!id) return new Response('', { status: 503 });
+        return Response.json({ folders: [{ uuid: 'f', title: 'Проект' }], chats: [] });
+      }
+      log.push('list/' + id);
+      return Response.json({ conversations: [{ uuid: 'chat', parent_uuid: 'f' }] });
+    },
+  });
+  for (let n = 0; n < 2; n++) {
+    expect(await provider.listChatApiConversations()).toMatchObject([{ uuid: 'chat', folder_title: 'Проект' }]);
+  }
+  expect(log).toEqual(['session', 'list/', 'folders/', 'folders/test', 'list/test', 'folders/test']);
+});
+
+it('stops the startup sequence if cancelled while loading the first folders', async () => {
+  const cancel = new AbortController();
+  const folders: (string | null)[] = [];
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: temp }),
+    fetchImpl: async (input, init) => {
+      if (String(input).endsWith('/create_session')) return Response.json({ session_id: 'test' });
+      if (String(input).endsWith('/folders')) {
+        folders.push(new Headers(init?.headers).get('Session-Id'));
+        cancel.abort();
+        throw cancel.signal.reason;
+      }
+      return Response.json({ conversations: [] });
+    },
+  });
+  await expect(provider.listChatApiConversations(100, 0, cancel.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(folders).toEqual(['']);
+});
 
 it('creates independent project sessions, preserves a loaded chat and never falls back on error', async () => {
   let root = path.join(temp, 'A'), token = 'TEST-ONLY';
@@ -274,7 +305,8 @@ it('serializes the three WORKMATE levels and the parent folder only at creation'
 });
 
 it('compares startup, reopening a branch, plan, attachments, regenerate and a command with EDT fetch', async () => {
-  // This transport fixture was recorded with tools disabled and two branches.
+  // This transport fixture uses 'chosen' as the outgoing parent with tools disabled.
+  // reference/branch.json covers the opposite sibling order with the full web client.
   settings.enabled = false;
   const requests: Wire[] = [];
   let turn = 0;
@@ -297,8 +329,8 @@ it('compares startup, reopening a branch, plan, attachments, regenerate and a co
         uuid: 'chat', current_branch_uuid: 'chosen', title: 'NPL',
         messages: [
           { role: 'user', uuid: 'first', parent_uuid: null, content: 'Первое' },
-          { role: 'assistant', uuid: 'chosen', parent_uuid: 'first', content: { content: 'Текущая ветка' } },
           { role: 'assistant', uuid: 'other', parent_uuid: 'first', content: { content: 'Соседняя ветка' } },
+          { role: 'assistant', uuid: 'chosen', parent_uuid: 'first', content: { content: 'Текущая ветка' } },
         ],
       });
       return Response.json({ conversations: [{ uuid: 'chat', title: 'NPL' }] });

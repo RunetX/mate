@@ -1,8 +1,9 @@
 [
   [
     {"uuid":"user1","parent_uuid":null,"role":"user","finished":true},
+    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"content":null}},
     {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"tool_calls":[{"index":0,"id":"call1","function":{"name":"GetProjects","arguments":"{}"}},{"index":1,"id":"call2","function":{"name":"SearchText","arguments":"{\"search_"}}]}},
-    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"tool_calls":[{"id":"call2","function":{"name":"SearchText","arguments":"query\":\"NPL-754\"}"}}]}},
+    {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":false,"content_delta":{"tool_calls":[{"index":1,"id":"call2","function":{"name":"SearchText","arguments":"query\":\"NPL-754\"}"}}]}},
     {"uuid":"a1","parent_uuid":"user1","role":"assistant","finished":true,"content":{"content":null}}
   ],
   [

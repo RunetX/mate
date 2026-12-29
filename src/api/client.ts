@@ -141,6 +141,7 @@ export class NaparnikClient {
       query?: Record<string, string | number | undefined>;
       body?: unknown;
       signal?: AbortSignal;
+      onTalksToken?: boolean;
     },
   ): Promise<T> {
     const headers = await this.getAuthHeaders(
@@ -149,6 +150,9 @@ export class NaparnikClient {
       options?.signal,
     );
 
+    // wink sets the token first. Its list listeners run before setSessionId,
+    // even though Java has already obtained the project session at this point.
+    if (source === 'chat_api' && options?.onTalksToken) headers['Session-Id'] = '';
     options?.signal?.throwIfAborted();
     const response = await this.fetchImpl(this.buildUrl(path, options?.query), {
       method,
@@ -209,22 +213,30 @@ export class NaparnikClient {
     const clampedLimit = Math.max(1, Math.min(200, Math.floor(limit)));
     const clampedOffset = Math.max(0, Math.floor(offset));
     const uiLanguage = talksLanguage(this.getUiLanguage());
+    const onTalksToken = offset === 0 && !this.session.current;
+    const folders = async () => {
+      if (offset !== 0) return { folders: [], chats: [] };
+      const path = '/chat_api/v1/conversations/folders';
+      const first = await this.requestJson<ChatApiFoldersResponse>('chat_api', 'GET', path, { signal, onTalksToken })
+        .catch(error => {
+          if (!onTalksToken || !this.session.current || signal?.aborted) throw error;
+          return undefined;
+        });
+      // The token and session listeners coalesce the list GET. Folders reload
+      // when a non-empty project session becomes available.
+      if (!onTalksToken || !this.session.current) return first;
+      return this.requestJson<ChatApiFoldersResponse>('chat_api', 'GET', path, { signal }).catch(() => first);
+    };
 
     const [mainRes, foldersRes] = await Promise.allSettled([
       this.requestJson<ListConversationsResponse>('chat_api', 'GET', '/chat_api/v1/conversations/', {
         query: { limit: clampedLimit + 1, offset: clampedOffset, ui_language: uiLanguage },
-        signal,
+        signal, onTalksToken,
       }),
-      offset === 0
-        ? this.requestJson<ChatApiFoldersResponse>(
-            'chat_api',
-            'GET',
-            '/chat_api/v1/conversations/folders',
-            { signal },
-          )
-        : Promise.resolve<ChatApiFoldersResponse>({ folders: [], chats: [] }),
+      folders(),
     ]);
 
+    signal?.throwIfAborted();
     if (mainRes.status === 'rejected') {
       throw mainRes.reason;
     }

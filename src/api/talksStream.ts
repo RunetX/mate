@@ -6,7 +6,8 @@ type Final = Extract<StreamEvent, { type: 'assistant_final' }>;
 type PartialMessage = Omit<Final, 'type'>;
 
 function accumulate(calls: ToolCall[], delta: ToolCallDelta) {
-  const index = delta.index ?? calls.findIndex(c => c.id === delta.id);
+  const index = delta.index;
+  if (index == null || !Number.isSafeInteger(index) || index < 0 || index > calls.length) return;
   let call = calls[index];
   if (!call) {
     call = { id: '', function: { name: '', arguments: '' } };
@@ -79,7 +80,11 @@ export async function* interpretTalks(packets: AsyncIterable<SseRawPacket>): Asy
     if (!packet.finished) {
       msg.content += delta?.content ?? '';
       msg.reasoningContent += delta?.reasoning_content ?? '';
-      if (Array.isArray(delta?.tool_calls)) for (const chunk of delta.tool_calls) accumulate(msg.toolCalls, chunk);
+      // The first unfinished packet creates the assistant message in ChatClient.
+      // Only subsequent indexed fragments or an explicit final array supply calls.
+      if (messages.has(uuid) && Array.isArray(delta?.tool_calls)) {
+        for (const chunk of delta.tool_calls) accumulate(msg.toolCalls, chunk);
+      }
       messages.set(uuid, msg);
       yield { type: 'assistant_delta', uuid, content: msg.content, reasoningContent: msg.reasoningContent,
         toolCalls: msg.toolCalls.map(c => ({ ...c, function: { ...c.function } })) };

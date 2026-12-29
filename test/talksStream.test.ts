@@ -61,9 +61,9 @@ const read = { id: 'r', function: { name: 'Read', arguments: '{}' } };
 it.each([
   [{}, [call, read]], [{ tool_calls: null }, []], [{ tool_calls: [] }, []], [{ tool_calls: [read] }, [read]],
 ] as const)('merges split JSON and respects explicit final tool_calls %j', async (content, expected) => {
-  const c = setup(sse(partial,
+  const c = setup(sse({ uuid: 'a', role: 'assistant', finished: false }, partial,
     { uuid: 'a', role: 'assistant', content_delta: { tool_calls: [
-      { id: 's', function: { arguments: 'query":"Тест"}' } }, { index: 1, id: 'r', function: { arguments: '}' } },
+      { index: 0, id: 's', function: { arguments: 'query":"Тест"}' } }, { index: 1, id: 'r', function: { arguments: '}' } },
     ] } }, { ...response, content }));
   await c.run(user);
   expect(c.events.at(-1)).toMatchObject({

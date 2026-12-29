@@ -1,22 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { selectActiveBranchMessages } from './chatApiHelpers';
+import { selectActiveBranchMessages, selectTalksBranchMessages } from './chatApiHelpers';
 import { contextFrom, preview, Thread, ThreadStore } from './history';
 import { CompletionOptions, LlmProvider, modelLabel, NaparnikProvider, providerIdentity } from './provider';
 import { continuation, transcript } from './transcript';
 import type { StreamEvent } from './sse';
 import { NaparnikApiError } from './types';
 import type {
-  ClientTool, CompactRequest, CompactResponse, ConversationDetails, ConversationMessage,
+  ClientTool, CompactRequest, CompactResponse, ConversationMessage,
   ConversationSource, ConversationSummary, CreateConversationRequest, CreateConversationResponse,
   SendMessageRequest, ToolContent,
 } from './types';
 
 export type BranchChoice = 'original' | 'new' | 'cancel';
 type ResolveBranch = (canBranch: boolean) => Promise<BranchChoice>;
-
-function activeMessages(data: ConversationDetails) {
-  return selectActiveBranchMessages(data.messages, data.current_branch_uuid);
-}
 
 // GetProjects reports the session to its own talks service. Never copy that
 // value into a transcript which may be persisted or shared across providers.
@@ -161,7 +157,8 @@ export class ModelRouter {
     if (existing?.local) return existing;
     const data = await this.server.getConversation(uuid, signal, source ?? existing?.remote?.source);
     signal.throwIfAborted();
-    const messages = activeMessages(data).map(m => ({
+    const select = data.source === 'chat_api' ? selectTalksBranchMessages : selectActiveBranchMessages;
+    const messages = select(data.messages, data.current_branch_uuid).map(m => ({
       ...m, ...(data.source === 'chat_api' && m.role === 'tool' && { content: historyContent(m.content) }),
       providerId: this.providerId, modelLabel: m.role === 'assistant' ? this.label : undefined,
     }));
@@ -260,7 +257,8 @@ export class ModelRouter {
         try {
           const data = await this.server.getConversation(r.id, signal, r.source);
           const sameSource = data.source === r.source;
-          const tip = activeMessages(data).at(-1)?.uuid ?? null;
+          // Detect remote changes against the exact server anchor before replaying local history.
+          const tip = selectActiveBranchMessages(data.messages, data.current_branch_uuid).at(-1)?.uuid ?? null;
           matches = sameSource && tip === r.tip;
           canBranch = sameSource && r.source === 'chat_api' && !!r.tip &&
             data.messages.some(message => message.uuid === r.tip);

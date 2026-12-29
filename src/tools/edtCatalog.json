@@ -179,7 +179,7 @@
   },
   {
     "name": "ZipCreate",
-    "description": "Packs files and directories of an IDE project into a ZIP archive (ZipCreate).\n\nUsage:\n- Arguments must be a single JSON object.\n- A directory contributes its files recursively under its own name, with forward slashes; version-control and build directories (obj, bin, .idea, .git, artifacts, .vs, node_modules, .vscode) are skipped unless \"exclude_defaults\": false.\n- At most 1024 paths and 268435456 bytes of source are accepted in one call.\n- An existing archive is refused unless \"overwrite\": true is passed.\n- The archive is written to a temporary file and moved into place only once it is complete, so a failed call leaves no half-written archive behind.",
+    "description": "Packs files and directories of an IDE project into a ZIP archive (ZipCreate).\n\nUsage:\n- Arguments must be a single JSON object.\n- A directory contributes its files recursively under its own name, with forward slashes; version-control and build directories (.vs, node_modules, .vscode, obj, bin, .idea, .git, artifacts) are skipped unless \"exclude_defaults\": false.\n- At most 1024 paths and 268435456 bytes of source are accepted in one call.\n- An existing archive is refused unless \"overwrite\": true is passed.\n- The archive is written to a temporary file and moved into place only once it is complete, so a failed call leaves no half-written archive behind.",
     "parameters": {
       "type": "object",
       "properties": {

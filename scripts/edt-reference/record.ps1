@@ -1,0 +1,31 @@
+# Run from the repository root. Only -WriteFixtures changes tracked files.
+[CmdletBinding()]
+param(
+    [string]$Bundles = 'builds/edt111/scripts',
+    [string]$Java = 'C:/Program Files/1C/1CE/components/axiom-jdk-full-25.0.4+5-x86_64/bin/java.exe',
+    [string]$Plugins = 'C:/Program Files/1C/1CE/components/1c-edt-2026.2.2+21-x86_64/plugins',
+    [string]$ProfilePlugins = "$env:USERPROFILE/.eclipse/org.eclipse.platform_4.38.0_*/plugins",
+    [switch]$WriteFixtures
+)
+$ErrorActionPreference = 'Stop'
+$work = 'builds/edt111/harness'
+if (!(Test-Path -LiteralPath "$work/node_modules/jsdom/package.json")) {
+    throw 'Install the offline harness dependency with npm install --ignore-scripts --prefix builds/edt111/harness jsdom@29.1.1'
+}
+$ai = @(Get-ChildItem -Path "$ProfilePlugins/com.e1c.edt.ai*1.1.1.v202612241433.jar")
+if ($ai.Count -ne 6) {
+    throw 'Expected exactly six 1.1.1 plugin JARs. Supply the active Eclipse profile with -ProfilePlugins.'
+}
+if (!(Test-Path -LiteralPath "$Bundles/index.43aaebaf.js") -or !(Test-Path -LiteralPath "$Bundles/chat-page.b85296a9.js")) {
+    throw 'Pass the local directory containing both reviewed JS bundles with -Bundles.'
+}
+# Prefer the installed 1.1.1 bundles to the stock plugin bundled with EDT.
+$runtime = Get-ChildItem "$Plugins/org.eclipse.compare*.jar", "$Plugins/com.google.guava*.jar",
+    "$Plugins/org.eclipse.core*.jar", "$Plugins/org.eclipse.equinox*.jar", "$Plugins/org.eclipse.osgi_*.jar"
+$cp = ($ai.FullName + $runtime.FullName + "$Plugins/*") -join ';'
+& $Java -cp $cp "$PSScriptRoot/EdtBridge.java" "$work/bridge.json"
+if ($LASTEXITCODE -ne 0) { throw 'EDT Java probe failed.' }
+$options = @()
+if ($WriteFixtures) { $options += '--write' }
+& node --experimental-vm-modules "$PSScriptRoot/record.cjs" $Bundles @options
+if ($LASTEXITCODE -ne 0) { throw 'EDT web client probe failed.' }

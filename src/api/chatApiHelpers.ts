@@ -91,3 +91,33 @@ export function selectActiveBranchMessages(
   branch.reverse();
   return branch;
 }
+
+// Fresh talks history, with no explicit local branch selection. ChatClient first
+// normalizes the server anchor to its user message. The active branch then walks
+// down the last loaded child of each parent, in response order (not timestamp).
+export function selectTalksBranchMessages(messages: ConversationMessage[], current?: string | null) {
+  const byId = new Map<string, ConversationMessage>();
+  const lastChild = new Map<string, ConversationMessage>();
+  for (const message of messages) {
+    if (message.uuid) byId.set(message.uuid, message);
+    if (message.parent_uuid) lastChild.set(message.parent_uuid, message);
+  }
+  if (!lastChild.size && !current) return messages;
+  const start = current ? byId.get(current) : messages.at(-1);
+  if (!start) return messages;
+  const visited = new Set<string>();
+  let anchor: ConversationMessage | undefined = start;
+  while (current && anchor && anchor.role !== 'user' && anchor.parent_uuid && !visited.has(anchor.uuid)) {
+    visited.add(anchor.uuid);
+    anchor = byId.get(anchor.parent_uuid);
+  }
+  let tip = anchor?.role === 'user' ? anchor : start;
+  visited.clear();
+  for (;;) {
+    visited.add(tip.uuid);
+    const child = lastChild.get(tip.uuid);
+    if (!child || visited.has(child.uuid)) break;
+    tip = child;
+  }
+  return selectActiveBranchMessages(messages, tip.uuid);
+}
