@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { OpenAICompatibleProvider } from '../api/openai';
 import { Connection, LlmProvider, NaparnikProvider, naparnikConnection, normalizeUrl } from '../api/provider';
@@ -14,6 +15,16 @@ export function providerFor(p: Connection, tokens: TokenManager, candidate?: str
   const getToken = () => candidate ? Promise.resolve(candidate) : tokens.getToken(p);
   return p.kind === 'naparnik' ? new NaparnikProvider(p, {
     talksIds,
+    getWorkspace: () => {
+      if (!vscode.workspace.isTrusted) return;
+      const root = selectedWorkspace(vscode.workspace.workspaceFolders);
+      if (!root) return;
+      const file = vscode.workspace.workspaceFile;
+      // The display name of a saved workspace includes a localized UI suffix.
+      const name = file?.scheme === 'file' ? path.basename(file.fsPath, '.code-workspace') : vscode.workspace.name;
+      if (!name) return;
+      return { path: file?.scheme === 'file' ? file.fsPath : root, name };
+    },
     getProject: () => {
       if (!vscode.workspace.isTrusted) return undefined;
       const folders = vscode.workspace.workspaceFolders;

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { componentPath } from '../project/active';
+import { xmlConfigurationRoot } from '../project/configuration';
 
 export type Project1CType = 'edt' | 'configurator' | 'onescript' | 'unknown';
 
@@ -84,12 +84,10 @@ export async function inspect1CWorkspace(
 
   const edtConfigPath = path.join(rootPath, 'src', 'Configuration', 'Configuration.mdo');
   const edtDirectConfigPath = path.join(rootPath, 'Configuration', 'Configuration.mdo');
-  const cfXmlPath = path.join(rootPath, 'Configuration.xml');
-  const cfSrcXmlPath = path.join(rootPath, 'src', 'cf', 'Configuration.xml');
   const osPackageDef = path.join(rootPath, 'packagedef');
 
-  const component = componentPath(rootPath);
-  if (component && await exists(path.join(component, 'Configuration.xml'))) {
+  const component = await xmlConfigurationRoot(rootPath);
+  if (component) {
     type = 'configurator';
     searchRoot = component;
     configurationName = await readXmlTagValue(path.join(component, 'Configuration.xml'), 'Name');
@@ -101,14 +99,6 @@ export async function inspect1CWorkspace(
     type = 'edt';
     searchRoot = rootPath;
     configurationName = await readXmlTagValue(edtDirectConfigPath, 'name');
-  } else if (await exists(cfXmlPath)) {
-    type = 'configurator';
-    searchRoot = rootPath;
-    configurationName = await readXmlTagValue(cfXmlPath, 'Name');
-  } else if (await exists(cfSrcXmlPath)) {
-    type = 'configurator';
-    searchRoot = path.join(rootPath, 'src', 'cf');
-    configurationName = await readXmlTagValue(cfSrcXmlPath, 'Name');
   } else if (await exists(osPackageDef)) {
     type = 'onescript';
     searchRoot = rootPath;

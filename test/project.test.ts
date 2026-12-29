@@ -397,6 +397,25 @@ const live = process.env.KENT_TEST_FIXTURE;
     expect(populated.pending).toBe(false);
     await blank.export(c, path.join(temp, 'populated'), populated);
     expect(await read(path.join(temp, 'populated'))).toBe(modified);
+    // A second XML stand must not need a successful probe of the first database.
+    const next = modified.replace('Возврат 128;', 'Возврат 256;');
+    await write(local, moduleFile, next);
+    const second = await bases.create(root, { ...options, infobaseName: 'Второй стенд' }, approve);
+    const copy = await bases.create(root, { ...options, infobaseName: 'Копия тестовой ИБ',
+      copyFromId: created!.id, loadConfiguration: false }, approve);
+    const updatedCopy = await bases.create(root, { ...options, infobaseName: 'Копия с новым XML',
+      copyFromId: created!.id }, approve);
+    expect(saved).toEqual([created, second, copy, updatedCopy]);
+    expect(new Set(saved.map(databaseIdentity)).size).toBe(4);
+    expect(copy?.emptyRevision).toBeUndefined();
+    for (const [index, db] of saved.entries()) {
+      const base = new Designer(db, temp, async () => undefined);
+      const dest = path.join(temp, 'verified-' + index);
+      const result = await base.probe(c);
+      expect(result.pending).toBe(false);
+      await base.export(c, dest, result);
+      expect(await read(dest)).toBe(db === second || db === updatedCopy ? next : modified);
+    }
     if (process.env.KENT_TEST_ENTERPRISE === '1') {
       const pid = await runEnterprise(created!, undefined, undefined, true);
       try {

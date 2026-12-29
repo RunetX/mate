@@ -165,17 +165,21 @@ export async function debug1C(args: Args, ctx: ToolExecutionContext, permitted: 
           : 'No applications: the project has no infobase yet - create one with command=createInfobase projectName=<project>.' });
     }
     if (!filter || filter !== projectName) return ok({ success: false, error: 'Project not found or not open: ' + filter });
-    if (bindings.length) return ok({ success: false, error: "Project '" + projectName + "' already has an infobase.",
-      applicationId: bindings[0].id });
     if ((p.infobaseName != null && typeof p.infobaseName !== 'string') ||
         (p.platformVersion != null && typeof p.platformVersion !== 'string') ||
         (p.loadConfiguration != null && typeof p.loadConfiguration !== 'boolean')) {
       return ok({ success: false, error: 'Expected infobaseName and platformVersion strings and a loadConfiguration boolean.' });
     }
     const platformVersion = p.platformVersion?.trim() || declaredVersion;
+    const requested = p.infobaseName?.trim();
+    if (bindings.length && (!requested || bindings.some(b => b.label.trim().toLowerCase() === requested.toLowerCase()))) {
+      return ok({ success: false, error: "Project '" + projectName +
+        "' already has an infobase. To create a separate test infobase, specify a different infobaseName.",
+        applicationId: bindings.find(b => b.label.trim().toLowerCase() === requested?.toLowerCase())?.id ?? bindings[0].id });
+    }
     if (!platformVersion) return ok({ success: false,
       error: 'Cannot tell which platform version to create the infobase with - pass platformVersion (see command=listRuntimes).' });
-    const infobaseName = p.infobaseName?.trim() || projectName;
+    const infobaseName = requested || projectName;
     const loadConfiguration = p.loadConfiguration ?? true;
     if (!permitted()) return declined;
     try {

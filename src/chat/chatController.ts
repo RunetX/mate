@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import type { TalksResume } from '../api/talksView';
 import { isActiveSubagent } from '../api/talksSubagents';
+import { startedChild, type ChildTurn } from '../api/talksRuns';
 import {
   extractUserMessageText,
   selectActiveBranchMessages,
@@ -71,6 +72,12 @@ interface PendingApprovalResolver {
   resolve: (decision: { approved: boolean; comment?: string }) => void;
 }
 
+interface BackgroundTurn {
+  turn: ChildTurn;
+  current(): boolean;
+  permission(): ToolApprovalMode;
+}
+
 export class ChatController {
   private conversations: ConversationSummary[] = [];
   private archivedConversations: ConversationSummary[] = [];
@@ -135,8 +142,11 @@ export class ChatController {
       aiMarkers?: import('../analysis/aiMarkersManager').AiMarkersManager;
       infobases?: import('../project/infobases').Infobases;
     },
+    private readonly background?: BackgroundTurn,
   ) {
     this.toolApprovalMode = getConfig().toolApprovalMode;
+    // A child has no separate view, token listener, account or project history.
+    if (background) return;
     this.tokenManager.onDidChangeToken(async (hasToken) => {
       this.resetCompact();
       this.edtDialogs.clear();
@@ -256,6 +266,7 @@ export class ChatController {
   }
 
   private getEffectiveToolMode(): ToolApprovalMode {
+    if (this.background) return this.background.current() ? this.background.permission() : 'readonly';
     if (this.workMode === 'plan' || this.talksReadOnlySetting) {
       return 'readonly';
     }
@@ -878,6 +889,7 @@ export class ChatController {
     const signal = this.activeAbortController.signal;
 
     // Trim the regenerated message and everything after it, mirroring EDT branching
+    this.client.talksView?.agents.stopRuns();
     this.messages = this.messages.slice(0, idx);
     this.lastMessageUuid = parentUuid;
     this.emitState();
@@ -1050,6 +1062,7 @@ export class ChatController {
   }
 
   public cancelGeneration(): void {
+    this.client.talksView?.agents.stopRuns(true);
     this.resetCompact();
     if (this.approvalResolver) {
       this.approvalResolver.resolve({ approved: false, comment: 'Операция отменена пользователем.' });
@@ -1085,6 +1098,7 @@ export class ChatController {
     call: ToolCall,
     isServerTool: boolean,
   ): Promise<{ approved: boolean; comment?: string }> {
+    if (this.background) return { approved: false };
     const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     this.pendingApproval = {
       requestId,
@@ -1239,6 +1253,73 @@ export class ChatController {
     }
   }
 
+  private acceptSubagent(parent: string, receipts: ToolContent[], echo: ToolContent, allowed?: ReadonlySet<string>) {
+    const view = this.client.talksView;
+    if (this.background || !view || this.localConversation || !this.turnRegistry) return;
+    const start = startedChild(receipts, echo);
+    if (!start) return;
+    const identity = this.client.talksIdentity;
+    const root = this.turnRoot;
+    if (!identity || !root || root !== identity.root) return;
+    const granted = this.getEffectiveToolMode();
+    const current = () => this.talks && !this.changing && this.activeConversationId === parent &&
+      this.client.talksView === view && !view.signal.aborted && this.client.talksIdentity === identity &&
+      selectedWorkspace(vscode.workspace.workspaceFolders) === root && vscode.workspace.isTrusted && getConfig().enableTools;
+    const permission = () => {
+      const mode = this.getEffectiveToolMode();
+      const order: ToolApprovalMode[] = ['readonly', 'confirm', 'changes', 'auto'];
+      return order.indexOf(mode) < order.indexOf(granted) ? mode : granted;
+    };
+    const advertised = this.turnRegistry.getClientToolDefinitions().map(t => t.name);
+    view.agents.allowChild(parent, start.child, {
+      router: this.client, run: start.run, current, allowed, tip: () => this.lastMessageUuid,
+      busy: () => this.isStreaming || !!this.compactOperation,
+      execute: async (router, chat, turn) => {
+        const nested = new ChatController(router, this.tokenManager, this.toolRegistry, this.diffPreview,
+          undefined, this.extras, { turn, current, permission });
+        nested.activeConversationId = chat.uuid;
+        nested.activeConversationSource = 'chat_api';
+        nested.lastMessageUuid = turn.request.parent_uuid;
+        nested.titleMode = 'manual';
+        nested.planFields = { plan_file_path: chat.details?.plan_file_path, plan_file_exists: chat.details?.plan_file_exists };
+        // Filter the registry itself, including nested Code calls. A child's
+        // profile can narrow the initiating skill's permissions, never widen them.
+        const permitted = [...advertised, 'TodoWrite', 'WebSearch', 'WebFetch', 'ReadResource', 'GrepResources',
+          'mcp__knowledge-hub__Search_ITS'].filter(name => !turn.denied.has(name) && allowedEdtTool(name, allowed));
+        await nested.runChatTurn(chat.uuid, turn.request, turn.signal, new Set(permitted.map(n => n.toLowerCase())));
+      },
+      deliver: (request, signal) => this.deliverSubagent(parent, request, signal, allowed),
+    });
+  }
+
+  private async deliverSubagent(parent: string, request: SendMessageRequest, signal: AbortSignal, allowed?: ReadonlySet<string>) {
+    if (this.isStreaming || this.compactOperation || this.lastMessageUuid !== request.parent_uuid ||
+        this.activeConversationId !== parent || !this.talks || this.localConversation) throw Error('Диалог изменился.');
+    signal.throwIfAborted();
+    const op = this.activeAbortController = new AbortController();
+    const msg: UiMessage = { role: 'user', id: 'local-user-' + Date.now(), content: String(request.content) };
+    this.messages.push(msg);
+    this.isStreaming = true;
+    this.emitState();
+    try {
+      await this.runChatTurn(parent, { ...this.planFields, ...request }, AbortSignal.any([op.signal, signal]), allowed);
+    } catch (error) {
+      if (this.lastMessageUuid === request.parent_uuid) {
+        this.messages = this.messages.filter(m => m !== msg);
+        throw error;
+      }
+      // The wake was already acknowledged. Repeating it could repeat tool calls.
+      if (!op.signal.aborted && !signal.aborted) this.error = 'Не удалось продолжить ответ после результата подагента.';
+    } finally {
+      if (this.activeAbortController === op) {
+        this.activeAbortController = null;
+        this.isStreaming = false;
+        this.toolProgress = null;
+        this.emitState();
+      }
+    }
+  }
+
   private async runChatTurn(
     conversationUuid: string,
     initial: SendMessageRequest,
@@ -1249,7 +1330,7 @@ export class ChatController {
     const enabled = cfg.enableTools && this.client.profile?.tools !== false;
     this.turnRoot = selectedWorkspace(vscode.workspace.workspaceFolders);
     const root = this.turnRoot;
-    const active = () => !signal.aborted && this.talks && this.activeConversationId === conversationUuid &&
+    const active = () => !signal.aborted && (!this.background || this.background.current()) && this.talks && this.activeConversationId === conversationUuid &&
       selectedWorkspace(vscode.workspace.workspaceFolders) === root && vscode.workspace.isTrusted !== false && getConfig().enableTools;
     let approvedMode: ChatWorkMode | undefined;
     this.turnRegistry = this.talks && enabled && vscode.workspace.isTrusted !== false ? await edtRegistry(this.toolRegistry, {
@@ -1260,7 +1341,7 @@ export class ChatController {
         platformVersion: this.client.talksIdentity?.configuration?.platform_version,
         planPath: () => this.planFields.plan_file_path, language: cfg.uiLanguage,
         instruction: typeof initial.content === 'string' ? initial.content : undefined,
-        permitExternal: () => active() && this.getEffectiveToolMode() !== 'readonly',
+        permitExternal: () => !this.background && active() && this.getEffectiveToolMode() !== 'readonly',
         conversationTools: () => this.client.getConversationToolNames(conversationUuid, signal),
         permitNested: () => active() && this.getEffectiveToolMode() !== 'confirm',
       },
@@ -1285,12 +1366,15 @@ export class ChatController {
     const commands = new Map<string, ToolCall['function']>();
 
     while (!signal.aborted) {
+      if (this.background && !active()) throw Error('Изменилась сессия родительского диалога.');
+      if (this.background) this.background.turn.sendingResults = request.role === 'tool';
       const reply = await this.consumeStream(conversationUuid, request, signal, allowedTools);
       if (!reply || signal.aborted) return;
       if (this.talks && !this.activeTitle && this.titleMode !== 'manual') {
         void this.tryGenerateTitle(conversationUuid, signal);
       }
       if (reply.toolCalls?.length) {
+        this.background?.turn.enterTools();
         if (toolRounds >= 15 && !this.talks) return;
         toolRounds += 1;
         if (this.talks) {
@@ -1309,6 +1393,10 @@ export class ChatController {
         for (const result of fresh) completed.set(result.tool_call_id, result);
         const results = this.talks ? calls.map(call => completed.get(call.id)!) : fresh;
         request = { parent_uuid: this.lastMessageUuid, role: 'tool', content: results };
+        if (this.background?.turn.steer.length) {
+          const content = this.background.turn.steer.splice(0).map(s => s.trim()).filter(Boolean).join('\n\n');
+          if (content) request.user_content = { ...this.planFields, content, steer: true };
+        }
         if (this.talks && approvedMode) {
           // The modal showed this instruction before the user approved it.
           request.user_content = { ...this.planFields, content: planInstruction(approvedMode, cfg.uiLanguage),
@@ -1400,6 +1488,9 @@ export class ChatController {
       }
 
       if (event.type === 'tool_result') {
+        if (this.talks && request.role === 'tool' && Array.isArray(request.content) &&
+            event.parentUuid === this.lastMessageUuid)
+          this.acceptSubagent(conversationUuid, request.content, event.toolContent, allowedTools);
         if (event.uuid) {
           this.lastMessageUuid = event.uuid;
         }
@@ -1523,6 +1614,7 @@ export class ChatController {
     };
 
     for (const call of calls) {
+      if (this.background && !this.background.current()) throw Error('Сессия подагента изменилась.');
       if (signal.aborted) {
         results.push({
           tool_call_id: call.id,
@@ -1541,7 +1633,10 @@ export class ChatController {
       const mode = draft ? this.toolApprovalMode : this.getEffectiveToolMode();
       const registry = this.talks && this.turnRegistry ? this.turnRegistry : this.toolRegistry;
       const isClientTool = registry.has(call.function.name);
+      const foreignTarget = this.talks && ['stopsubagent', 'sendsubagentmessage'].includes(call.function.name.toLowerCase()) &&
+        !this.client.talksView?.agents.ownsTarget(call.function.arguments);
       if (this.talks && (!this.turnRegistry || !getConfig().enableTools ||
+          foreignTarget ||
           !allowedEdtTool(call.function.name, allowedTools) || (!isClientTool && !edtServerTool(call.function.name)) ||
           workspaceRoot !== this.turnRoot || vscode.workspace.isTrusted === false)) {
         const reason = 'Инструмент недоступен для выбранного проекта или навыка.';
@@ -1625,6 +1720,15 @@ export class ChatController {
       const isReadOnly = registry.isCallReadOnly(call);
       const isSelfConfirming = registry.isSelfConfirming(call.function.name) &&
         !(this.talks && isReadOnly && ['1c_debug', 'ImportProjects'].includes(call.function.name));
+
+      // Interactive calls need a visible approval surface. Do not grant a
+      // background agent direct edits or process execution through Auto.
+      if (this.background && (isSelfConfirming || !isReadOnly || mode === 'confirm')) {
+        const reason = 'Подагенту доступны только операции чтения без интерактивных подтверждений.';
+        this.updateToolExecutionStatus(call.id, 'rejected', reason);
+        results.push({ tool_call_id: call.id, status: 'rejected', content: reason });
+        continue;
+      }
 
       if (mode === 'readonly' && !isReadOnly) {
         const reason =

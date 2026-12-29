@@ -94,6 +94,17 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
   // In-memory files for the web client's own silent discovery. No access to the host FS or shell.
   function silent(name, args) {
     const file = args.path?.replaceAll('\\', '/');
+    // Captured stdout of the unmodified validate-query recipes executed against
+    // Demo using the installed EDT QlDcsResource and Xtext IResourceValidator.
+    // Replay only an exact snippet. JShellBridge still parses and posts the result.
+    if (replay?.queries && name === 'JShellSession') return { repl_session_id: 'probe-query' };
+    if (replay?.queries && name === 'JShell') {
+      assert.equal(args.repl_session_id, 'probe-query');
+      const digest = createHash('sha256').update(args.code).digest('hex');
+      const receipt = replay.queries.find(q => q.sha256 === digest);
+      assert.ok(receipt, 'Unrecorded query recipe');
+      return { std_out: receipt.std_out };
+    }
     if (name === 'GetProjects') return projects;
     if (name === 'Glob') {
       const paths = [...files.keys()].filter(p => p.startsWith(file + '/') &&
@@ -126,6 +137,13 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     const output = input.filter(c => !unknown.includes(c)).map(call => {
       const { name, arguments: raw } = call.function;
       const background = call.id.startsWith('_silent_');
+      if (background && replay?.nestedRead && name === 'Read' && JSON.parse(raw).path === 'src/CommonModules/Trace/Module.bsl') {
+        const sample = replay.nestedRead;
+        const relative = sample.args.path.replaceAll('\\', '/').replace(/^C:\/Demo\//, '');
+        assert.deepEqual(JSON.parse(raw), { path: relative });
+        calls.push({ function: call.function });
+        return { ...sample.result, tool_call_id: call.id, name };
+      }
       if (!background && replay) {
         const result = replay.results.find(r => r.tool_call_id === call.id);
         assert.ok(result, 'Unexpected call ' + call.id);
@@ -194,7 +212,8 @@ async function capture(project, { defaults = false, retry = false, reopen = fals
     XMLHttpRequest: undefined, WebSocket: undefined,
     ResizeObserver: Observer, IntersectionObserver: Observer,
     matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
-    Worker: class { constructor() { throw Error('Workers disabled'); } },
+    Worker: replay?.codeWorker ? require('./code-worker.cjs').codeWorker(process.argv[2] || 'builds/edt111/scripts')
+      : class { constructor() { throw Error('Workers disabled'); } },
     ideApi: {
       wink() { winked = true; }, readSetting: () => null, writeSetting() {}, paste_code() {}, callTools,
       renderTools: () => '[]', getCommonRules: () => null, getProjectsRules: () => null, getWorkspaceRules: () => null,

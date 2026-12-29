@@ -178,6 +178,29 @@ describe('обезличенные записи двух работающих к
     expect(report.paths).toContainEqual(expect.objectContaining({ path: 'kent.tool_call_id' }));
   });
 
+  it('проверяет порядок сессий и сравнивает заголовки только после проверки выданного проектного ID', () => {
+    const path = '/api/v1/create_session';
+    const edt = record(), kent = record(20);
+    for (const rows of [edt, kent]) for (const r of rows) {
+      if (r.turn && ['request', 'wire'].includes(r.event))
+        r.headers['Session-Id'] = rows === edt ? '<session:1>' : '<session:2>';
+      if (rows === kent) r.n += 2;
+    }
+    const java = [{}, { project_parameters: { uuid: 'test' } }].map(body => ({
+      method: 'POST', url: 'https://example.test' + path, headers: {}, body,
+    }));
+    kent.unshift(...java.flatMap(({ method, body }, index) => [
+      { event: 'request', n: index + 1, method, path, headers: {}, body },
+      { event: 'wire', n: index + 1, headers: {} },
+      { event: 'response', n: index + 1, status: 200, session_id: '<session:' + (index + 1) + '>' },
+    ]));
+    expect(compare(edt, kent, java).counts).toMatchObject({ session: 0, headers: 0, wire: 0, links: 0 });
+    expect(compare(edt, kent, [...java].reverse()).counts.session).toBeGreaterThan(0);
+    for (const r of kent) if (r.turn && ['request', 'wire'].includes(r.event)) r.headers['Session-Id'] = '<session:1>';
+    expect(compare(edt, kent, java).counts.links).toBeGreaterThan(0);
+    expect(compare(edt, kent, java).counts.headers).toBeGreaterThan(0);
+  });
+
   it('выделяет отказ сервиса при создании сессии и не заявляет о состоявшейся первой отправке', () => {
     const blocked = record().filter(r => r.n < 4);
     blocked.push({ event: 'request', n: 4, method: 'POST', path: '/api/v1/create_session', headers: {} },

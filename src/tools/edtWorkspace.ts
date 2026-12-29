@@ -235,16 +235,19 @@ export function glob(file: string, pattern: string, fold: boolean, classes = fal
 }
 
 export async function* walk(dir: string, signal?: AbortSignal, depth = 0, limit = 64,
-  exclude?: (file: string) => boolean): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
+  exclude?: (file: string) => boolean, listing = false): AsyncGenerator<{ file: string; depth: number; directory: boolean }> {
   const items = await fs.readdir(dir, { withFileTypes: true });
+  // GlobMcpTool includes dist, build, out and target. Readers, imports
+  // and launchers keep their existing traversal policy.
+  const skip = listing ? /^(?:\.|(?:node_modules|bin|__pycache__)$)/i : ignored;
   items.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   for (const item of items) {
     signal?.throwIfAborted();
-    if (item.isSymbolicLink() || (ignored.test(item.name) && !(item.isFile() && item.name === '.project')) || privateFile(item.name)) continue;
+    if (item.isSymbolicLink() || (skip.test(item.name) && !(item.isFile() && item.name === '.project')) || privateFile(item.name)) continue;
     const file = path.join(dir, item.name);
     if (exclude?.(file)) continue;
     if (item.isFile() || item.isDirectory()) yield { file, depth, directory: item.isDirectory() };
-    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit, exclude);
+    if (item.isDirectory() && depth < limit) yield* walk(file, signal, depth + 1, limit, exclude, listing);
   }
 }
 
@@ -274,7 +277,7 @@ export async function edtGlob(args: Args, ctx: ToolExecutionContext) {
   const found: Match[] = [];
   const newest = (a: Match, b: Match) => b.modified - a.modified || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   let total = 0;
-  for await (const item of walk(base, ctx.signal, 0, depth, skip)) {
+  for await (const item of walk(base, ctx.signal, 0, depth, skip, true)) {
     const rel = slash(path.relative(base, item.file));
     if (!include.some(p => glob(rel, p, fold, true))) continue;
     if (++total > max && sort === 'none') break;

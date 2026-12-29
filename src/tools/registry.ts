@@ -10,6 +10,8 @@ export interface ToolExecutionContext {
 }
 
 export interface ToolExecutionMeta {
+  /** Console, limits and nested calls observed by the isolated talks Code tool. */
+  codeDetails?: Record<string, unknown>;
   /** First hit per file for EDT's files_with_matches / count Markdown, omitted from the JSON data. */
   searchLines?: number[];
   svg?: { source: string; warnings: string[]; viewBox?: string; count: number };

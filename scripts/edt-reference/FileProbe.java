@@ -272,6 +272,25 @@ public class FileProbe {
         }
     }
 
+    // Compare a shallow project listing with the stand layout used in edtTools.test.ts.
+    // The directories are ephemeral and must not change the other recorded results.
+    private static void checkBuildDirectories() throws Exception {
+        Path dir = Files.createDirectory(root.resolve("ui-tests"));
+        List<String> names = List.of("dist", "out", "target", "build", "bin", "cache", "obj", "node_modules");
+        try {
+            for (String name : names) Files.createDirectory(dir.resolve(name));
+            run("glob-stand", "Glob", Map.of("path", dir.toString(), "depth", 1, "ignore", List.of()));
+            var result = cases.removeLast().result().content;
+            if (!result.contains("\"total_items\": 4,")) throw new AssertionError(result);
+            for (String name : List.of("dist", "out", "target", "build")) {
+                if (!result.contains(json.serialize(dir.resolve(name).toString()))) throw new AssertionError(result);
+            }
+        } finally {
+            for (String name : names) Files.deleteIfExists(dir.resolve(name));
+            Files.delete(dir);
+        }
+    }
+
     public static void main(String[] argv) throws Exception {
         Locale.setDefault(Locale.forLanguageTag("ru-RU"));
         root = Path.of(argv[0]).toRealPath();
@@ -338,6 +357,7 @@ public class FileProbe {
         run("git-no-repository", "JGit", Map.of("working_directory", root.toString(), "args", List.of("status")));
         zipCases();
         archiveCases(module);
+        checkBuildDirectories();
         project = null;
         run("search-empty", "SearchText", Map.of("search_query", "NPL-754"));
         run("error-glob-empty", "Glob", Map.of());

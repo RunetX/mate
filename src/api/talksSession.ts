@@ -2,6 +2,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { safe } from '../project/model';
+import { configurationFolders } from '../project/configuration';
 import type { UiLanguage } from './types';
 import { NaparnikApiError } from './types';
 import { talksEnvironment, talksProcessor } from './talksEnvironment';
@@ -37,12 +38,13 @@ async function configuration(project: TalksProject) {
     try {
       const filename = await safe(project.root, path.relative(project.root, path.join(base, file)));
       const stat = await fs.stat(filename);
-      if (!stat.isFile() || stat.size > 8 * 1024 * 1024) return;
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 8 * 1024 * 1024) return;
       return await fs.readFile(filename, 'utf8');
     } catch { return; }
   };
-  for (const file of ['src/Configuration/Configuration.mdo', 'Configuration/Configuration.mdo',
-    'Configuration.xml', 'src/cf/Configuration.xml']) {
+  const folders = project.component ? ['.'] : configurationFolders;
+  for (const file of [...folders.map(dir => path.join(dir, 'Configuration.xml')),
+    'src/Configuration/Configuration.mdo', 'Configuration/Configuration.mdo']) {
     const text = await read(file);
     if (!text) continue;
     const xml = text.replace(/<!--[\s\S]*?-->/g, '').split(/<childObjects\b/i, 1)[0];
@@ -58,12 +60,13 @@ async function configuration(project: TalksProject) {
   }
 }
 
-export async function sessionRequest(project: TalksProject, base: string, language: UiLanguage, ids = transientIds) {
-  const config = project.configuration;
+export async function sessionRequest(project: TalksProject, base: string, language: UiLanguage, ids = transientIds,
+  global = false) {
+  const config = global ? undefined : project.configuration;
   const workspace = project.workspace ?? { path: project.root, name: project.name };
   const [clientId, uuid, workspaceId] = await Promise.all([
     ids.get(base, 'client'),
-    ids.get(base, 'project', project.component ?? project.root),
+    global ? '' : ids.get(base, 'project', project.component ?? project.root),
     ids.get(base, 'workspace', workspace.path),
   ]);
   const processors = os.cpus();
@@ -86,7 +89,7 @@ export async function sessionRequest(project: TalksProject, base: string, langua
         available_processors: processors.length, processor_name: talksProcessor(environment.os_name, processors[0]?.model),
         total_physical_memory_size: os.totalmem(),
       },
-      project_parameters: {
+      project_parameters: global ? undefined : {
         uuid, platform_version: config?.platform_version, compatibilityMode: config?.compatibility,
         configuration_name: config?.name, configuration_version: config?.version,
       },
@@ -97,18 +100,72 @@ export async function sessionRequest(project: TalksProject, base: string, langua
 
 export class TalksSession {
   private active?: { key: string; token: string; pending: Promise<TalksIdentity>; identity?: TalksIdentity };
+  private status?: { key: string; token: string; pending: Promise<void> };
 
-  constructor(private readonly getProject?: () => TalksProject | undefined, private readonly ids?: TalksIds) {}
+  constructor(private readonly project?: () => TalksProject | undefined, private readonly ids?: TalksIds,
+    private readonly getWorkspace?: () => TalksProject['workspace']) {}
+
+  private getProject() {
+    const project = this.project?.();
+    if (!project) return;
+    const workspace = this.getWorkspace?.();
+    return workspace ? { ...project, workspace } : project;
+  }
+
+  // PluginStatusService starts independently, before the Chromium page. Its
+  // session ID never authorizes chat requests, even when the project changes.
+  startWorkspace(base: string, token: string, language: UiLanguage, fetchImpl: typeof fetch, signal: AbortSignal) {
+    const project = this.getWorkspace && this.getProject();
+    if (!project?.workspace) return;
+    const key = JSON.stringify([base, language, project.workspace]);
+    if (this.status?.key === key && this.status.token === token) return this.status.pending;
+    const check = () => {
+      signal.throwIfAborted();
+      if (JSON.stringify(this.getProject()?.workspace) !== JSON.stringify(project.workspace))
+        throw Error('Изменилась рабочая область.');
+    };
+    const pending = (async () => {
+      const req = await sessionRequest(project, base, language, this.ids, true);
+      check();
+      await this.create(base, token, req, fetchImpl, signal);
+      check();
+    })().catch(err => {
+      if (this.status?.pending === pending) this.status = undefined;
+      check();
+      // A failed background status request is independent of the project handshake.
+      if (err instanceof NaparnikApiError && [401, 403].includes(err.statusCode)) throw err;
+    });
+    this.status = { key, token, pending };
+    return pending;
+  }
+
+  private async create(base: string, token: string, req: Awaited<ReturnType<typeof sessionRequest>>,
+    fetchImpl: typeof fetch, signal?: AbortSignal) {
+    const response = await fetchImpl(base + '/api/v1/create_session', {
+      method: 'POST', redirect: 'error', headers: { ...req.headers, Authorization: token },
+      body: JSON.stringify(req.body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new NaparnikApiError(response.status, 'session', 'Ошибка создания сессии Напарника.');
+    }
+    const data = await response.json() as { session_id?: string };
+    if (typeof data.session_id !== 'string' || !data.session_id.trim()) {
+      throw new NaparnikApiError(502, 'session', 'Сервис не вернул идентификатор сессии проекта.');
+    }
+    return data.session_id;
+  }
 
   get current() {
     const value = this.active?.identity;
-    const project = this.getProject?.();
-    return value && value.root === project?.root && value.component === project.component ? value : undefined;
+    const project = this.getProject();
+    return value && value.root === project?.root && value.component === project.component &&
+      JSON.stringify(value.workspace) === JSON.stringify(project.workspace) ? value : undefined;
   }
 
   async get(base: string, token: string, language: UiLanguage, fetchImpl: typeof fetch, signal?: AbortSignal) {
     signal?.throwIfAborted();
-    const project = this.getProject?.();
+    const project = this.getProject();
     if (!project) {
       this.active = undefined;
       return '';
@@ -119,19 +176,11 @@ export class TalksSession {
         const details = { ...project, configuration: await configuration(project) };
         const req = await sessionRequest(details, base, language, this.ids);
         signal?.throwIfAborted();
-        if (JSON.stringify(this.getProject?.()) !== JSON.stringify(project)) {
+        if (JSON.stringify(this.getProject()) !== JSON.stringify(project)) {
           throw new Error('Изменился выбранный проект.');
         }
-        const response = await fetchImpl(base + '/api/v1/create_session', {
-          method: 'POST', redirect: 'error', headers: { ...req.headers, Authorization: token },
-          body: JSON.stringify(req.body), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
-        });
-        if (!response.ok) throw new NaparnikApiError(response.status, 'session', 'Ошибка создания сессии проекта.');
-        const data = await response.json() as { session_id?: string };
-        if (typeof data.session_id !== 'string' || !data.session_id.trim()) {
-          throw new NaparnikApiError(502, 'session', 'Сервис не вернул идентификатор сессии проекта.');
-        }
-        return { ...details, uuid: req.uuid, sessionId: data.session_id };
+        const sessionId = await this.create(base, token, req, fetchImpl, signal);
+        return { ...details, uuid: req.uuid, sessionId };
       })();
       this.active = { key, token, pending };
     }
@@ -139,7 +188,7 @@ export class TalksSession {
     try {
       const info = await active.pending;
       signal?.throwIfAborted();
-      if (active !== this.active || JSON.stringify(this.getProject?.()) !== JSON.stringify(project)) {
+      if (active !== this.active || JSON.stringify(this.getProject()) !== JSON.stringify(project)) {
         throw new Error('Во время создания сессии изменился выбранный проект.');
       }
       active.identity = info;

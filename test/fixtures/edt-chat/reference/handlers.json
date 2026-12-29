@@ -515,7 +515,7 @@
             "response_markdown": "Попробуем другой способ ..."
           }
         },
-        "coverage": "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service"
+        "coverage": "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings"
       },
       {
         "id": "ide-profiling-invalid",
@@ -535,7 +535,74 @@
             "response_markdown": "Попробуем другой способ ..."
           }
         },
-        "coverage": "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service"
+        "coverage": "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings"
+      },
+      {
+        "id": "ide-profiling-overview",
+        "name": "GetProfilingHistory",
+        "args": {
+          "result_type": "last"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"note\": \"overview: sorted by own; ownPct is relative to ownSumMs, not to durationMs; coveragePct below 100 means part of the session is spent outside profiled BSL lines; call with scope\\u003dmodule#method for line detail\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 4,\n          \"execCount\": 1,\n          \"lineCount\": 2,\n          \"scope\": \"src/CommonModules/Trace/Module.bsl#Тест\"\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-profiling-overview",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "request_markdown": "Проверка результатов профилирования",
+            "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>"
+          }
+        },
+        "coverage": "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings"
+      },
+      {
+        "id": "ide-profiling-scope",
+        "name": "GetProfilingHistory",
+        "args": {
+          "result_name": "trace.cpuprofile",
+          "result_type": "name",
+          "scope": "src/CommonModules/Trace/Module.bsl#Тест"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"minPercentile\": 90.0,\n        \"keptLines\": 1,\n        \"droppedLines\": 1,\n        \"note\": \"scoped to src/CommonModules/Trace/Module.bsl#Тест; ownSumMs is the own time of this method and is the base for line ownPct; coveragePct is identical to overview and is not affected by the scope; durationMs covers the whole measurement, not this scope\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 0,\n          \"lines\": [\n            {\n              \"lineNo\": 1,\n              \"code\": \"Процедура Тест()\",\n              \"execCount\": 1,\n              \"ownMs\": 2,\n              \"ownPct\": 67,\n              \"totalMs\": 3\n            }\n          ],\n          \"execCount\": 1,\n          \"lineCount\": 2\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-profiling-scope",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "request_markdown": "Проверка результатов профилирования",
+            "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>"
+          }
+        },
+        "coverage": "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings"
+      },
+      {
+        "id": "ide-profiling-all",
+        "name": "GetProfilingHistory",
+        "args": {
+          "min_percentile": 0,
+          "result_type": "all",
+          "scope": "src/CommonModules/Trace/Module.bsl#Тест"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"minPercentile\": 0.0,\n        \"keptLines\": 2,\n        \"droppedLines\": 0,\n        \"note\": \"scoped to src/CommonModules/Trace/Module.bsl#Тест; ownSumMs is the own time of this method and is the base for line ownPct; coveragePct is identical to overview and is not affected by the scope; durationMs covers the whole measurement, not this scope\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 0,\n          \"lines\": [\n            {\n              \"lineNo\": 1,\n              \"code\": \"Процедура Тест()\",\n              \"execCount\": 1,\n              \"ownMs\": 2,\n              \"ownPct\": 67,\n              \"totalMs\": 3\n            },\n            {\n              \"lineNo\": 2,\n              \"code\": \"// NPL-754 TRACE_BSL_2f19\",\n              \"execCount\": 1,\n              \"ownMs\": 1,\n              \"ownPct\": 33,\n              \"totalMs\": 1\n            }\n          ],\n          \"execCount\": 1,\n          \"lineCount\": 2\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+          "durationMs": 3,
+          "tool_call_id": "ide-profiling-all",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "hide_after": true,
+            "request_markdown": "Проверка результатов профилирования",
+            "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>"
+          }
+        },
+        "coverage": "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings"
       },
       {
         "id": "ide-hierarchy",
@@ -835,6 +902,9 @@
       "ide-markers-invalid",
       "ide-profiling-no-results",
       "ide-profiling-invalid",
+      "ide-profiling-overview",
+      "ide-profiling-scope",
+      "ide-profiling-all",
       "ide-hierarchy",
       "ide-hierarchy-leaf",
       "ide-hierarchy-loop-callers",
@@ -1089,6 +1159,48 @@
               "auto_call": true,
               "hide_after": true,
               "response_markdown": "Попробуем другой способ ...",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"note\": \"overview: sorted by own; ownPct is relative to ownSumMs, not to durationMs; coveragePct below 100 means part of the session is spent outside profiled BSL lines; call with scope\\u003dmodule#method for line detail\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 4,\n          \"execCount\": 1,\n          \"lineCount\": 2,\n          \"scope\": \"src/CommonModules/Trace/Module.bsl#Тест\"\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-profiling-overview",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "request_markdown": "Проверка результатов профилирования",
+              "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"minPercentile\": 90.0,\n        \"keptLines\": 1,\n        \"droppedLines\": 1,\n        \"note\": \"scoped to src/CommonModules/Trace/Module.bsl#Тест; ownSumMs is the own time of this method and is the base for line ownPct; coveragePct is identical to overview and is not affected by the scope; durationMs covers the whole measurement, not this scope\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 0,\n          \"lines\": [\n            {\n              \"lineNo\": 1,\n              \"code\": \"Процедура Тест()\",\n              \"execCount\": 1,\n              \"ownMs\": 2,\n              \"ownPct\": 67,\n              \"totalMs\": 3\n            }\n          ],\n          \"execCount\": 1,\n          \"lineCount\": 2\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-profiling-scope",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "request_markdown": "Проверка результатов профилирования",
+              "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"results\": [\n    {\n      \"measurement\": {\n        \"name\": \"trace.cpuprofile\",\n        \"durationMs\": 4.0,\n        \"minPercentile\": 0.0,\n        \"keptLines\": 2,\n        \"droppedLines\": 0,\n        \"note\": \"scoped to src/CommonModules/Trace/Module.bsl#Тест; ownSumMs is the own time of this method and is the base for line ownPct; coveragePct is identical to overview and is not affected by the scope; durationMs covers the whole measurement, not this scope\",\n        \"methodsCount\": 1,\n        \"ownSumMs\": 3,\n        \"coveragePct\": 75\n      },\n      \"methods\": [\n        {\n          \"method\": \"Тест\",\n          \"module\": \"src/CommonModules/Trace/Module.bsl\",\n          \"ownMs\": 3,\n          \"ownPct\": 100,\n          \"totalMs\": 0,\n          \"lines\": [\n            {\n              \"lineNo\": 1,\n              \"code\": \"Процедура Тест()\",\n              \"execCount\": 1,\n              \"ownMs\": 2,\n              \"ownPct\": 67,\n              \"totalMs\": 3\n            },\n            {\n              \"lineNo\": 2,\n              \"code\": \"// NPL-754 TRACE_BSL_2f19\",\n              \"execCount\": 1,\n              \"ownMs\": 1,\n              \"ownPct\": 33,\n              \"totalMs\": 1\n            }\n          ],\n          \"execCount\": 1,\n          \"lineCount\": 2\n        }\n      ]\n    }\n  ],\n  \"total_results\": 1\n}",
+            "durationMs": 3,
+            "tool_call_id": "ide-profiling-all",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "hide_after": true,
+              "request_markdown": "Проверка результатов профилирования",
+              "response_markdown": "<span style='color: gray'>4,00 ms | Тест: 100,0%</span>",
               "duration_ms": 3
             }
           },
@@ -7202,7 +7314,7 @@
             "response_markdown": "Project name is required. No 1C project is open in the workspace."
           }
         },
-        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+        "coverage": "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index"
       },
       {
         "id": "metadata-error-no-id",
@@ -7222,7 +7334,7 @@
             "response_markdown": "Попробуем другой способ ..."
           }
         },
-        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+        "coverage": "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index"
       },
       {
         "id": "metadata-error-id-type",
@@ -7243,7 +7355,7 @@
             "response_markdown": "Попробуем другой способ ..."
           }
         },
-        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+        "coverage": "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index"
       },
       {
         "id": "metadata-error-missing",
@@ -7263,7 +7375,7 @@
             "response_markdown": "Object not found: 754 in project Demo."
           }
         },
-        "coverage": "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures"
+        "coverage": "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index"
       },
       {
         "id": "metadata-error-no-query",
@@ -7643,6 +7755,26 @@
           }
         },
         "coverage": "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes"
+      },
+      {
+        "id": "metadata-object-module",
+        "name": "1C_GetObject",
+        "args": {
+          "object_id": 208735424299081,
+          "project_name": "Demo"
+        },
+        "result": {
+          "role": "tool",
+          "content": "{\n  \"resource_uri\": \"bm://Demo/CommonModule.Trace#/\",\n  \"fqn\": \"CommonModule.Trace\",\n  \"is_top\": true,\n  \"top_object_id\": 208735424299081,\n  \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Trace.mdo\",\n  \"object_model\": {\n    \"namespace\": \"Demo\",\n    \"fullQualifiedName\": \"CommonModule.Trace\",\n    \"path\": \"src/CommonModules/Trace/Trace.mdo\",\n    \"type\": \"CommonModule\",\n    \"id\": \"00000000-0000-4000-8000-000000000754\",\n    \"name\": \"Trace\",\n    \"comment\": \"Demo module\"\n  }\n}",
+          "durationMs": 3,
+          "tool_call_id": "metadata-object-module",
+          "status": "ok",
+          "details": {
+            "auto_call": true,
+            "response_markdown": "Получен объект 1С: CommonModule.Trace"
+          }
+        },
+        "coverage": "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index"
       }
     ],
     "confirmations": [],
@@ -7667,7 +7799,8 @@
       "metadata-find",
       "metadata-find-area",
       "metadata-find-file",
-      "metadata-find-comment"
+      "metadata-find-comment",
+      "metadata-object-module"
     ],
     "post": {
       "method": "POST",
@@ -7941,6 +8074,18 @@
               "auto_call": true,
               "hide_after": false,
               "response_markdown": "Найдено объектов 1С: <span style=\"color: green; font-weight: bold\">1</span>",
+              "duration_ms": 3
+            }
+          },
+          {
+            "role": "tool",
+            "content": "{\n  \"resource_uri\": \"bm://Demo/CommonModule.Trace#/\",\n  \"fqn\": \"CommonModule.Trace\",\n  \"is_top\": true,\n  \"top_object_id\": 208735424299081,\n  \"path\": \"C:\\\\Demo\\\\src\\\\CommonModules\\\\Trace\\\\Trace.mdo\",\n  \"object_model\": {\n    \"namespace\": \"Demo\",\n    \"fullQualifiedName\": \"CommonModule.Trace\",\n    \"path\": \"src/CommonModules/Trace/Trace.mdo\",\n    \"type\": \"CommonModule\",\n    \"id\": \"00000000-0000-4000-8000-000000000754\",\n    \"name\": \"Trace\",\n    \"comment\": \"Demo module\"\n  }\n}",
+            "durationMs": 3,
+            "tool_call_id": "metadata-object-module",
+            "status": "ok",
+            "details": {
+              "auto_call": true,
+              "response_markdown": "Получен объект 1С: CommonModule.Trace",
               "duration_ms": 3
             }
           }

@@ -130,7 +130,7 @@ function compare(edt, kent, java = [], roots = {}) {
       issue('incomplete', 'opening');
     if (requests.filter(create).length !== 1) issue('incomplete', 'creation');
     const calls = [], seen = new Set(), completed = new Set();
-    let conversation, currentSession, parent = null, expected = [], turn = 0;
+    let conversation, currentSession, workspaceSession, parent = null, expected = [], turn = 0;
     const pairs = [];
     for (const q of requests) {
       const rowsForRequest = byN.get(q.n);
@@ -158,13 +158,18 @@ function compare(edt, kent, java = [], roots = {}) {
           ...(response.error === 'duplicate_token_usage' && { error: 'duplicate_token_usage' }) });
       }
       if (route(q) === session) {
-        currentSession = response?.session_id;
-        if (success(response) && !present(currentSession)) missing('session_id');
+        const issued = response?.session_id;
+        if (success(response) && !present(issued)) missing('session_id');
+        if (q.body?.project_parameters) currentSession = issued;
+        else workspaceSession = issued;
       }
       const sid = q.headers['session-id'];
       if (sid) {
-        currentSession ??= sid;
+        // CDP only sees the project ID forwarded by Java. The host capture
+        // also includes the separate workspace handshake and its own alias.
+        if (!currentSession && !workspaceSession) currentSession = sid;
         if (sid !== currentSession) invalid('session-id');
+        else q.projectSession = sid;
       }
       if (create(q)) {
         conversation = response?.uuid ?? at('body')[0]?.uuid;
@@ -279,6 +284,9 @@ function compare(edt, kent, java = [], roots = {}) {
   if ((a.project || b.project || java.length || created.length) && (!java.length || !created.length))
     record('incomplete', 'session.capture');
   const pending = created.slice();
+  if (java.length === created.length && java.some((row, i) =>
+    !!(typeof row.body === 'string' ? JSON.parse(row.body) : row.body)?.project_parameters !==
+    !!created[i].body?.project_parameters)) record('session', 'session.order');
   for (const [i,x] of java.entries()) {
     const body = typeof x.body === 'string' ? JSON.parse(x.body) : x.body;
     const index = pending.findIndex(q => !!q.body?.project_parameters === !!body?.project_parameters);
@@ -333,10 +341,14 @@ function compare(edt, kent, java = [], roots = {}) {
     check('path', 'path', endpoint(x), endpoint(y));
     check('query', 'query', query(x), query(y));
     check('bodyBytes', 'bytes', x.bytes, y.bytes);
-    const app = h => only(h, k => !transport.test(k));
-    check('headers', 'headers', app(x.headers), app(y.headers));
+    const app = (h, q) => {
+      const headers = only(h, k => !transport.test(k));
+      if (q.projectSession && headers['session-id'] === q.projectSession) headers['session-id'] = '<project>';
+      return headers;
+    };
+    check('headers', 'headers', app(x.headers, x), app(y.headers, y));
     if (x.wire && y.wire) {
-      check('wire', 'wire', app(x.wire), app(y.wire));
+      check('wire', 'wire', app(x.wire, x), app(y.wire, y));
       check('transport', 'wire', only(x.wire, k => transport.test(k)), only(y.wire, k => transport.test(k)));
     }
     check('responseStatus', 'status', x.response?.status, y.response?.status);

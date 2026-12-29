@@ -109,32 +109,6 @@
     }
   },
   {
-    "name": "JShellManual",
-    "description": "Provides scenario-oriented guidance for writing Java code for JShell.\n\nThis does NOT cover editing 1C metadata or configurations: all 1C-entity editing (objects, attributes, forms, templates, subordinate objects, the configuration) MUST use the 1C_EditMetadata tool. The scenarios here are general (non-1C-entity) guidance only.\n\nUse this tool to retrieve scenario-oriented markdown guidance before writing JShell code for APIs covered by the manual.\nThe authoritative workflow rules are in the matched markdown guides. Confirm APIs not covered by the matched guide in the documentation or a source file.\n\nWhen calling JShell, always pass `scope`, `request_description`, and `response_description`. Use the scope that matches the selected binding provider. The request description says what will be done; the response description says what was done. After JShell, inspect JSON field `required_next_step` when present.\n\nPass a scenario id from the categorized list below directly; you can also pass free text and the tool will fuzzy-match.\n\nAvailable scenarios by category:\n\n- **misc** (4): active_workbench, eclipse_overview, execute_command, workspace_projects\n\n\nResponse shape:\n- `matched_scenarios`: hits with full guide_markdown and the scenario `manual_id`.\n- `available_scenarios`: compact `{manual_id, category}` directory; present only when match is fuzzy or absent.\n- `suggestions`: did-you-mean list when no match (instead of error).\n- `status`: exact | fuzzy | not_matched | browse | directory.\n\nThe `manual_id` from `matched_scenarios` MUST be passed back to JShell in its required `manual_ids` parameter. JShell rejects calls whose `manual_ids` is empty or contains ids not in this catalog, so loading a scenario here is the only way to obtain a valid id.\n\nSuggested workflow:\n1. Call JShellManual with a convention-matching scenario id.\n2. If status is `not_matched` or `fuzzy`, refine using `suggestions` or `available_scenarios`.\n3. Create or reuse a session with JShellSession.\n4. Confirm API calls not already proven by the matched guide in the documentation or in a source file before writing them.\n5. Execute the generated code with JShell.\n6. Follow the matched markdown guide for validation and follow-up tools.\n7. If JShell returns an API-specific error, return to JShellManual with a better matching scenario id.\n",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "api_scope": {
-          "type": "string",
-          "description": "Optional scope filter: edt, eclipse, or both."
-        },
-        "scenario": {
-          "type": "string",
-          "description": "Scenario id (e.g. `execute_command`) or free-text topic. Naming convention: <verb>_<entity>. See tool description for the categorized list of ids. 1C metadata/configuration CRUD (create/edit/delete catalogs, documents, etc.) is NOT covered here — use the dedicated metadata-editing tool for that instead."
-        },
-        "max_results": {
-          "type": "integer",
-          "description": "Optional max number of matched scenarios. Default 5."
-        },
-        "category": {
-          "type": "string",
-          "description": "Optional category filter: create | edit | delete | composite | enhanced | reference | configuration. Combine with empty `scenario` to browse a category."
-        }
-      },
-      "required": []
-    }
-  },
-  {
     "name": "ZipExtract",
     "description": "Extracts entries of a ZIP archive (ZipExtract) into a directory of the same IDE project.\n\nUsage:\n- Arguments must be a single JSON object.\n- The whole call is validated before the first write: an entry name that escapes the destination, an existing file without `overwrite`, or a total over 268435456 bytes or 10000 entries fails the call as a whole, and nothing is extracted.\n- `pattern` narrows which entries are extracted, with '/' as the separator.\n- An existing file is refused unless \"overwrite\": true is passed.\n- Use this tool to unpack an archive the user asked to unpack; prefer ZipRead when one file is enough.",
     "parameters": {
@@ -161,6 +135,32 @@
         "path",
         "destination"
       ]
+    }
+  },
+  {
+    "name": "JShellManual",
+    "description": "Provides scenario-oriented guidance for writing Java code for JShell.\n\nThis does NOT cover editing 1C metadata or configurations: all 1C-entity editing (objects, attributes, forms, templates, subordinate objects, the configuration) MUST use the 1C_EditMetadata tool. The scenarios here are general (non-1C-entity) guidance only.\n\nUse this tool to retrieve scenario-oriented markdown guidance before writing JShell code for APIs covered by the manual.\nThe authoritative workflow rules are in the matched markdown guides. Confirm APIs not covered by the matched guide in the documentation or a source file.\n\nWhen calling JShell, always pass `scope`, `request_description`, and `response_description`. Use the scope that matches the selected binding provider. The request description says what will be done; the response description says what was done. After JShell, inspect JSON field `required_next_step` when present.\n\nPass a scenario id from the categorized list below directly; you can also pass free text and the tool will fuzzy-match.\n\nAvailable scenarios by category:\n\n- **misc** (4): active_workbench, eclipse_overview, execute_command, workspace_projects\n\n\nResponse shape:\n- `matched_scenarios`: hits with full guide_markdown and the scenario `manual_id`.\n- `available_scenarios`: compact `{manual_id, category}` directory; present only when match is fuzzy or absent.\n- `suggestions`: did-you-mean list when no match (instead of error).\n- `status`: exact | fuzzy | not_matched | browse | directory.\n\nThe `manual_id` from `matched_scenarios` MUST be passed back to JShell in its required `manual_ids` parameter. JShell rejects calls whose `manual_ids` is empty or contains ids not in this catalog, so loading a scenario here is the only way to obtain a valid id.\n\nSuggested workflow:\n1. Call JShellManual with a convention-matching scenario id.\n2. If status is `not_matched` or `fuzzy`, refine using `suggestions` or `available_scenarios`.\n3. Create or reuse a session with JShellSession.\n4. Confirm API calls not already proven by the matched guide in the documentation or in a source file before writing them.\n5. Execute the generated code with JShell.\n6. Follow the matched markdown guide for validation and follow-up tools.\n7. If JShell returns an API-specific error, return to JShellManual with a better matching scenario id.\n",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "api_scope": {
+          "type": "string",
+          "description": "Optional scope filter: edt, eclipse, or both."
+        },
+        "scenario": {
+          "type": "string",
+          "description": "Scenario id (e.g. `execute_command`) or free-text topic. Naming convention: <verb>_<entity>. See tool description for the categorized list of ids. 1C metadata/configuration CRUD (create/edit/delete catalogs, documents, etc.) is NOT covered here — use the dedicated metadata-editing tool for that instead."
+        },
+        "max_results": {
+          "type": "integer",
+          "description": "Optional max number of matched scenarios. Default 5."
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional category filter: create | edit | delete | composite | enhanced | reference | configuration. Combine with empty `scenario` to browse a category."
+        }
+      },
+      "required": []
     }
   },
   {
@@ -885,6 +885,38 @@
     }
   },
   {
+    "name": "Svg",
+    "description": "Creates, validates and previews SVG images. You author the SVG markup yourself; this tool checks that it is well-formed, removes unsafe constructs, saves it as a file and shows the rendered picture to the user inline in the chat.\n\nUsage:\n- Arguments must be a single JSON object.\n- `action` selects the mode: \"save\" (default) validates `content` and writes it to `path`; \"check\" validates `content` without touching the disk; \"preview\" renders the SVG that already exists at `path`.\n- Write self-contained SVG 1.1/2.0 markup whose root element is `<svg>`.\n- ALWAYS set `viewBox` (for example `viewBox=\"0 0 640 400\"`) and prefer it over fixed `width`/`height`, so the picture scales to the chat panel and to the user's editor.\n- The markup must be self-contained: no `<script>`, no `on*` event attributes, no `<foreignObject>`, no `<style>` with `@import`, and no references to external files or URLs (`http:`, `https:`, `file:`, relative paths). Only in-document references such as `href=\"#gradient1\"` or `fill=\"url(#gradient1)\"`, and inline raster data such as `data:image/png;base64,...`, are allowed. Anything else is removed automatically and listed back to you.\n- Use `href`, not `xlink:href`.\n- Use numeric character references such as `&#8594;`. HTML entity names such as `&nbsp;` or `&rarr;` are not valid XML and will fail to parse.\n- Keep a drawing under 32 KB. Hard limits: 262144 characters of markup and 5000 elements. Drawings larger than 64 KB are saved but not previewed inline.\n- `path` must be absolute and end with `.svg`. Overwriting an existing non-empty file requires `overwrite: true`.\n- When the markup is not well-formed the error names the line and column and quotes the offending line. Fix it and call the tool again.\n- Prefer `check` while iterating on complex artwork, then `save` once.\n- Avoid emojis in the drawing unless explicitly requested.\n\nDrawing organic subjects (people, animals, plants, faces):\n- Do NOT assemble a figure out of stacked rectangles, circles and triangles - it reads as blocky and robotic. Instead build each body part's silhouette as ONE closed `<path>` using cubic Bezier curves (`C`); reserve straight `L` segments for the rare genuinely sharp feature (an ear tip, a leaf point).\n- Vary the curve control points along a silhouette so it is not a chain of identical, perfectly circular arcs - natural outlines have uneven curvature.\n- Compose a whole figure from a small number of these curved silhouettes (e.g. head, body, one or two limbs), layered with slight overlap where they join, rather than one flat outline or many small primitives.\n- See the second example below for this technique applied to an animal.\n\nRelated tools:\n- Any other file type: `Write`.\n- Modify an existing SVG in place: `Edit`, then call `Svg` with action \"preview\" to show the result.\n- Inspect the markup of an existing file: `Read`.\n\nExample 1 (technical diagram, built from primitives):\n  Q: {\n  \"action\": \"save\",\n  \"path\": \"C:/Projects/AccountingSystem/docs/posting-flow.svg\",\n  \"title\": \"Document posting flow\",\n  \"content\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 240 120\\\"><rect x=\\\"10\\\" y=\\\"35\\\" width=\\\"90\\\" height=\\\"50\\\" rx=\\\"6\\\" fill=\\\"#e8f0fe\\\" stroke=\\\"#1a73e8\\\"/><text x=\\\"55\\\" y=\\\"64\\\" text-anchor=\\\"middle\\\" font-size=\\\"12\\\">Document</text><path d=\\\"M105 60 H145\\\" stroke=\\\"#5f6368\\\" stroke-width=\\\"2\\\"/></svg>\"\n}\n  A: SVG saved: \"C:/Projects/AccountingSystem/docs/posting-flow.svg\" (0.3 KB, 4 elements, viewBox \"0 0 240 120\"). Preview is shown in the chat.\n\nExample 2 (organic subject, silhouette built from curved paths):\n  Q: {\n  \"action\": \"save\",\n  \"path\": \"C:/Projects/AccountingSystem/docs/cat.svg\",\n  \"title\": \"Sitting cat\",\n  \"content\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 160 210\\\"><path d=\\\"M140,150 C160,140 165,110 145,95\\\" stroke=\\\"#e08a3c\\\" stroke-width=\\\"7\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M25,205 C15,205 12,175 20,155 C15,130 30,110 55,108 C65,107 72,112 75,118 C110,108 145,128 140,155 C148,175 145,205 135,205 C120,210 40,210 25,205 Z\\\" fill=\\\"#e6a15a\\\"/><path d=\\\"M70,110 C50,110 40,90 43,70 L50,28 L73,50 L97,25 L125,70 C128,90 120,110 100,110 C93,118 83,118 75,112 Z\\\" fill=\\\"#d9782e\\\"/><circle cx=\\\"65\\\" cy=\\\"70\\\" r=\\\"3\\\" fill=\\\"#1a1a1a\\\"/><circle cx=\\\"103\\\" cy=\\\"70\\\" r=\\\"3\\\" fill=\\\"#1a1a1a\\\"/></svg>\"\n}\n  A: SVG saved: \"C:/Projects/AccountingSystem/docs/cat.svg\" (0.6 KB, 6 elements, viewBox \"0 0 160 210\"). Preview is shown in the chat.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Absolute path to the `.svg` file. Required for \"save\" and \"preview\". For \"check\" nothing is written - pass the path you intend to use. The project is auto-detected from the absolute path."
+        },
+        "action": {
+          "type": "string",
+          "description": "Operation to perform. \"save\" (default) - validate `content`, write it to `path` in UTF-8 and show the rendered image in the chat. \"check\" - validate and sanitize `content` only; nothing is written; the diagnostics come back with line and column numbers. \"preview\" - read the existing SVG file at `path` and show it in the chat."
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional short caption shown above the image in the chat, for example \"Document posting flow\"."
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "Set to true to replace an existing non-empty file at `path`. Default is false, so that an existing drawing is never lost by accident."
+        },
+        "content": {
+          "type": "string",
+          "description": "The complete SVG markup, starting with the `<svg>` root element. Required for \"save\" and \"check\"; ignored for \"preview\"."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
     "name": "Edit",
     "description": "Edits an existing file by exact string replacement.\n\nUsage:\n- Arguments must be a single JSON object.\n- MUST read the file first with `Read`!!!\n- `Read` line-number prefixes in `old_content` are removed when every line has a consecutive prefix. Do not add them to `new_content`.\n- MUST specify `old_content` exactly, including spaces, tabs, and line separators, but without line-number prefixes.\n- Provide a unique `old_content` with enough surrounding lines (min 3) to avoid ambiguity.\n- Arguments must be a single JSON object.\n- Use `replace_all` only when you want to replace every match.\n- To delete content, set `new_content` to an empty string.\n- Avoid emojis unless explicitly requested.\n- Line breaks are matched regardless of style (LF/CRLF/CR); every untouched line keeps its own ending, and the file keeps its encoding and BOM.\n- `Read` shows file text unescaped. Put that exact text into `old_content`/`new_content`, applying only the standard JSON string escaping of the arguments (a backslash in the file is `\\\\` in the JSON).\n- MUST NOT edit 1C metadata files (`.mdo`, `.form`, template bodies); change metadata through the 1C metadata tool.\n\nRelated tools:\n- Create new files: `Write`.\n- Delete files: `Delete`.\n- MUST use `DeleteMarkers` and `SetMarkers` to update issues, plans, schedules, proposals, tasks, TODO, bookmarks, etc.",
     "parameters": {
@@ -915,38 +947,6 @@
         "path",
         "old_content",
         "new_content"
-      ]
-    }
-  },
-  {
-    "name": "Svg",
-    "description": "Creates, validates and previews SVG images. You author the SVG markup yourself; this tool checks that it is well-formed, removes unsafe constructs, saves it as a file and shows the rendered picture to the user inline in the chat.\n\nUsage:\n- Arguments must be a single JSON object.\n- `action` selects the mode: \"save\" (default) validates `content` and writes it to `path`; \"check\" validates `content` without touching the disk; \"preview\" renders the SVG that already exists at `path`.\n- Write self-contained SVG 1.1/2.0 markup whose root element is `<svg>`.\n- ALWAYS set `viewBox` (for example `viewBox=\"0 0 640 400\"`) and prefer it over fixed `width`/`height`, so the picture scales to the chat panel and to the user's editor.\n- The markup must be self-contained: no `<script>`, no `on*` event attributes, no `<foreignObject>`, no `<style>` with `@import`, and no references to external files or URLs (`http:`, `https:`, `file:`, relative paths). Only in-document references such as `href=\"#gradient1\"` or `fill=\"url(#gradient1)\"`, and inline raster data such as `data:image/png;base64,...`, are allowed. Anything else is removed automatically and listed back to you.\n- Use `href`, not `xlink:href`.\n- Use numeric character references such as `&#8594;`. HTML entity names such as `&nbsp;` or `&rarr;` are not valid XML and will fail to parse.\n- Keep a drawing under 32 KB. Hard limits: 262144 characters of markup and 5000 elements. Drawings larger than 64 KB are saved but not previewed inline.\n- `path` must be absolute and end with `.svg`. Overwriting an existing non-empty file requires `overwrite: true`.\n- When the markup is not well-formed the error names the line and column and quotes the offending line. Fix it and call the tool again.\n- Prefer `check` while iterating on complex artwork, then `save` once.\n- Avoid emojis in the drawing unless explicitly requested.\n\nDrawing organic subjects (people, animals, plants, faces):\n- Do NOT assemble a figure out of stacked rectangles, circles and triangles - it reads as blocky and robotic. Instead build each body part's silhouette as ONE closed `<path>` using cubic Bezier curves (`C`); reserve straight `L` segments for the rare genuinely sharp feature (an ear tip, a leaf point).\n- Vary the curve control points along a silhouette so it is not a chain of identical, perfectly circular arcs - natural outlines have uneven curvature.\n- Compose a whole figure from a small number of these curved silhouettes (e.g. head, body, one or two limbs), layered with slight overlap where they join, rather than one flat outline or many small primitives.\n- See the second example below for this technique applied to an animal.\n\nRelated tools:\n- Any other file type: `Write`.\n- Modify an existing SVG in place: `Edit`, then call `Svg` with action \"preview\" to show the result.\n- Inspect the markup of an existing file: `Read`.\n\nExample 1 (technical diagram, built from primitives):\n  Q: {\n  \"action\": \"save\",\n  \"path\": \"C:/Projects/AccountingSystem/docs/posting-flow.svg\",\n  \"title\": \"Document posting flow\",\n  \"content\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 240 120\\\"><rect x=\\\"10\\\" y=\\\"35\\\" width=\\\"90\\\" height=\\\"50\\\" rx=\\\"6\\\" fill=\\\"#e8f0fe\\\" stroke=\\\"#1a73e8\\\"/><text x=\\\"55\\\" y=\\\"64\\\" text-anchor=\\\"middle\\\" font-size=\\\"12\\\">Document</text><path d=\\\"M105 60 H145\\\" stroke=\\\"#5f6368\\\" stroke-width=\\\"2\\\"/></svg>\"\n}\n  A: SVG saved: \"C:/Projects/AccountingSystem/docs/posting-flow.svg\" (0.3 KB, 4 elements, viewBox \"0 0 240 120\"). Preview is shown in the chat.\n\nExample 2 (organic subject, silhouette built from curved paths):\n  Q: {\n  \"action\": \"save\",\n  \"path\": \"C:/Projects/AccountingSystem/docs/cat.svg\",\n  \"title\": \"Sitting cat\",\n  \"content\": \"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"0 0 160 210\\\"><path d=\\\"M140,150 C160,140 165,110 145,95\\\" stroke=\\\"#e08a3c\\\" stroke-width=\\\"7\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\"/><path d=\\\"M25,205 C15,205 12,175 20,155 C15,130 30,110 55,108 C65,107 72,112 75,118 C110,108 145,128 140,155 C148,175 145,205 135,205 C120,210 40,210 25,205 Z\\\" fill=\\\"#e6a15a\\\"/><path d=\\\"M70,110 C50,110 40,90 43,70 L50,28 L73,50 L97,25 L125,70 C128,90 120,110 100,110 C93,118 83,118 75,112 Z\\\" fill=\\\"#d9782e\\\"/><circle cx=\\\"65\\\" cy=\\\"70\\\" r=\\\"3\\\" fill=\\\"#1a1a1a\\\"/><circle cx=\\\"103\\\" cy=\\\"70\\\" r=\\\"3\\\" fill=\\\"#1a1a1a\\\"/></svg>\"\n}\n  A: SVG saved: \"C:/Projects/AccountingSystem/docs/cat.svg\" (0.6 KB, 6 elements, viewBox \"0 0 160 210\"). Preview is shown in the chat.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "description": "Absolute path to the `.svg` file. Required for \"save\" and \"preview\". For \"check\" nothing is written - pass the path you intend to use. The project is auto-detected from the absolute path."
-        },
-        "action": {
-          "type": "string",
-          "description": "Operation to perform. \"save\" (default) - validate `content`, write it to `path` in UTF-8 and show the rendered image in the chat. \"check\" - validate and sanitize `content` only; nothing is written; the diagnostics come back with line and column numbers. \"preview\" - read the existing SVG file at `path` and show it in the chat."
-        },
-        "title": {
-          "type": "string",
-          "description": "Optional short caption shown above the image in the chat, for example \"Document posting flow\"."
-        },
-        "overwrite": {
-          "type": "boolean",
-          "description": "Set to true to replace an existing non-empty file at `path`. Default is false, so that an existing drawing is never lost by accident."
-        },
-        "content": {
-          "type": "string",
-          "description": "The complete SVG markup, starting with the `<svg>` root element. Required for \"save\" and \"check\"; ignored for \"preview\"."
-        }
-      },
-      "required": [
-        "path"
       ]
     }
   },
@@ -1003,34 +1003,6 @@
     }
   },
   {
-    "name": "Execute",
-    "description": "Executes a system process.\n\nUse for OS-level commands, not IDE actions.\n\nRelated tools:\n- IDE commands: use `JShell` (scope `eclipse`, manual `execute_command`).\n\nUsage:\n- Arguments must be a single JSON object.\n- Runs under <os>.\n\nExample:\n  Q: {\"executable\":\"cmd\",\"working_directory\":\"C:\\\\\",\"args\":[\"/c\",\"whoami\"],\"timeout\":3}\n  A: {\"exit_code\":0,\"std_out\":\"john_smith\\n\",\"std_err\":\"\"}",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "args": {
-          "type": "array",
-          "description": "Command arguments as array of strings"
-        },
-        "working_directory": {
-          "type": "string",
-          "description": "Working directory (optional)"
-        },
-        "executable": {
-          "type": "string",
-          "description": "Executable name or path."
-        },
-        "timeout": {
-          "type": "integer",
-          "description": "Timeout in seconds (1-300, default: 30)"
-        }
-      },
-      "required": [
-        "executable"
-      ]
-    }
-  },
-  {
     "name": "1C_Find",
     "description": "Finds 1C project elements (objects, attributes, forms, code, etc.).\n\nUsage:\n- Arguments must be a single JSON object.\n- Use wildcards in `search_query` for broad search.\n- Narrow by project and type to reduce noise.\n- The text search index it queries updates asynchronously in the background, so an object created or renamed moments ago can still return an empty/stale result. Treat an empty result for something you just created as inconclusive, not proof it is missing - confirm with 1C_EditMetadata's inspectObject (object_name=the FQN you just created) instead of reporting it does not exist.\n\nRelated tools:\n- Fetch by id: `1C_GetObject`.",
     "parameters": {
@@ -1074,6 +1046,34 @@
         "project_names",
         "in",
         "scopes"
+      ]
+    }
+  },
+  {
+    "name": "Execute",
+    "description": "Executes a system process.\n\nUse for OS-level commands, not IDE actions.\n\nRelated tools:\n- IDE commands: use `JShell` (scope `eclipse`, manual `execute_command`).\n\nUsage:\n- Arguments must be a single JSON object.\n- Runs under <os>.\n\nExample:\n  Q: {\"executable\":\"cmd\",\"working_directory\":\"C:\\\\\",\"args\":[\"/c\",\"whoami\"],\"timeout\":3}\n  A: {\"exit_code\":0,\"std_out\":\"john_smith\\n\",\"std_err\":\"\"}",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "args": {
+          "type": "array",
+          "description": "Command arguments as array of strings"
+        },
+        "working_directory": {
+          "type": "string",
+          "description": "Working directory (optional)"
+        },
+        "executable": {
+          "type": "string",
+          "description": "Executable name or path."
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Timeout in seconds (1-300, default: 30)"
+        }
+      },
+      "required": [
+        "executable"
       ]
     }
   },

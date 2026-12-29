@@ -176,6 +176,8 @@ export class ModelRouter {
     if (existing?.local) return existing;
     const data = await this.server.getConversation(uuid, signal, source ?? existing?.remote?.source);
     signal.throwIfAborted();
+    if (this.parent && source === 'chat_api' && (data.source !== source || data.uuid !== uuid))
+      throw Error('Сервис вернул другой диалог.');
     const select = data.source === 'chat_api' ? selectTalksBranchMessages : selectActiveBranchMessages;
     const messages = select(data.messages, data.current_branch_uuid).map(m => ({
       ...m, ...(data.source === 'chat_api' && m.role === 'tool' && { content: historyContent(m.content) }),
@@ -330,6 +332,8 @@ export class ModelRouter {
     const t = await this.store.get(id);
     signal.throwIfAborted();
     if (!t) throw new Error('Диалог недоступен в этом проекте. Откройте его заново.');
+    if (req.source_run_uuid && (t.local || t.remote?.source !== 'chat_api' || t.remote.tip !== req.parent_uuid))
+      throw Error('Изменилась ветка диалога подагента.');
     const isUser = (req.role ?? 'user') === 'user';
     if (req.regenerate && (t.local || !this.native)) throw new Error('Перегенерация недоступна в смешанном диалоге.');
     if (this.native && isUser && !req.regenerate) await this.ensureBranch(t, signal);
@@ -343,7 +347,7 @@ export class ModelRouter {
     if (remote?.source === 'chat_api' && !isUser) pending.content = historyContent(pending.content);
     const request = remote ? {
       ...req, parent_uuid: req.regenerate ? req.parent_uuid : remote.tip,
-      ...(remote.source === 'chat_api' && !t.local && isUser && !req.regenerate && {
+      ...(remote.source === 'chat_api' && !t.local && isUser && !req.regenerate && !req.source_run_uuid && {
         previousParents: t.messages.slice(0, remote.synced - 1).reverse()
           .filter(m => m.role === 'assistant' && !!m.uuid && m.uuid !== remote.tip)
           .map(m => m.uuid).slice(0, 5),

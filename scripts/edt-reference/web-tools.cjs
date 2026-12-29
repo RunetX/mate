@@ -1,6 +1,7 @@
 // Replay native chat UI callbacks on the original web client with a synthetic IDE.
 const assert = require('node:assert/strict');
 const { capture } = require('./record.cjs');
+const queries = require('../../test/fixtures/edt-chat/reference/query-validator.json');
 const first = { id: 'scope', text: 'Где искать?', options: [
   { label: 'Модуль', description: 'Проверить BSL' }, { label: 'Везде' },
 ] };
@@ -31,7 +32,15 @@ const cases = [
   ['amend-delete', [['Delete', { path: 'src/CommonModules/Trace/Module.bsl' }, { reject: true, comment: 'Сохранить модуль' }]]],
   ['debug-disabled', [['1c_debug', { command: 'listBreakpoints', params: {} }]]],
   ['validate', [['ValidateQuery', {}], ['ValidateQuery', { query: '   ' }]]],
+  ['validate-query', queries.map(q => ['ValidateQuery', q.args])],
   ['code', [['Code', {}], ['Code', { language: 'ts', code: ' ' }]]],
+  ['code-worker', [
+    ['Code', { code: 'console.log("Demo", {n: 2}); console.warn("done"); return {sum: 2 + 3};' }],
+    ['Code', { code: 'return await tools.safe("Execute", {});', timeout_ms: 1500 }],
+    ['Code', { code: 'return null;' }],
+    ['Code', { code: 'return (await tools.Read({path:"src/CommonModules/Trace/Module.bsl"})).content;' }],
+    ['Code', { code: 'return require("fs");' }],
+  ]],
   ['unknown-skill', [['Skill', { name: 'missing' }]]],
 ];
 
@@ -71,15 +80,32 @@ async function scenario(key, inputs, receipts = []) {
       else await tc.handleInteractiveAnswer(tc.interactive.pendingMessage, id, name, action);
     }
   }
-  const { trace } = await capture(true, { replay: { turns: [sse.length], sse: structuredClone(sse), results: receipts, drive, confirm: calls.map(c => c.id) } });
+  const nestedRead = key === 'code-worker' && require('../../test/fixtures/edt-chat/reference/handlers.json')
+    .flatMap(b => b.rows).find(r => r.id === 'file-read');
+  const { trace } = await capture(true, { replay: { turns: [sse.length], sse: structuredClone(sse), results: receipts, nestedRead,
+    codeWorker: key === 'code-worker', queries: key === 'validate-query' && queries, drive, confirm: calls.map(c => c.id) } });
   const posts = trace.requests.filter(r => r.body?.role === 'tool');
+  if (key === 'code-worker') for (const [i, post] of posts.entries()) {
+    const [receipt] = post.body.content;
+    assert.equal(receipt.status, i < 4 ? 'ok' : 'error', receipt.content);
+    if (receipt.status === 'ok') {
+      for (const item of [receipt.details, ...receipt.details.tool_calls]) {
+        assert.ok(Number.isFinite(item.duration_ms) && item.duration_ms >= 0);
+        item.duration_ms = 3;
+      }
+    }
+  }
+  if (key === 'validate-query') for (const post of posts)
+    assert.equal(post.body.content[0].status, 'ok', post.body.content[0].content);
   assert.equal(posts.length, calls.length);
   assert.deepEqual(trace.sse, sse);
   // UI results are produced in JS. For IDE calls, count actual bridge dispatches.
   const ide = new Set(['1c_debug', 'Execute', 'Delete']);
   const executed = posts.flatMap(post => post.body.content.filter(r => !ide.has(r.name) ||
     trace.calls.some(c => c.id === r.tool_call_id)).map(r => r.tool_call_id));
-  return { key, sse, choices, executed, ...(receipts.length && { bridge: trace.calls }), requests: trace.requests, confirmations: trace.confirmations, outcome: trace.outcomes[0] };
+  if (nestedRead) assert.equal(trace.calls.length, 1);
+  return { key, sse, choices, executed, ...((receipts.length || nestedRead) && { bridge: trace.calls }),
+    requests: trace.requests, confirmations: trace.confirmations, outcome: trace.outcomes[0] };
 }
 
 async function planFiles(samples) {

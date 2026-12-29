@@ -1,7 +1,6 @@
 import * as path from 'node:path';
 import type { ToolExecutionMeta } from './registry';
 import { planTools, missingPlanPath } from './edtPlan';
-import { missingCode } from './edtCode';
 import { edtSvgResult } from './edtSvg';
 import { edtMutationResult } from './edtMutations';
 import { edtGitResult } from './edtGit';
@@ -149,14 +148,7 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       raw = JSON.stringify({ ...JSON.parse(raw.trim() || '{}'), path: meta.planFile });
     }
   }
-  if (name === 'Code' && result.status === 'error' && result.content === missingCode) {
-    return { ...result, name, details: {
-      code_mode: true, language: 'js', duration_ms: 0, tool_calls: [], console: [],
-      stats: { tool_calls: 0, return_chars: 0, interrupt_overshoot_ms: 0 },
-      limits: { timeoutMs: 60000, maxToolCalls: 20, maxOutputChars: 8000 },
-      truncated: false, error: { kind: 'syntax', message: missingCode },
-    } };
-  }
+  if (name === 'Code' && meta?.codeDetails) return { ...result, name, details: meta.codeDetails };
   if (name === 'NoCall' && result.status === 'ok') {
     return { tool_call_id: result.tool_call_id, name, status: 'accepted', content: null, details: { auto_call: true } };
   }
@@ -234,6 +226,19 @@ export function edtResult(name: string, result: ToolContent, durationMs: number,
       const root = JSON.parse(raw.trim() || '{}').method_signature ?? 'method';
       details.request_markdown = (ru ? 'Иерархия вызовов для ' : 'Call hierarchy for ') + escape(root);
       details.response_markdown = hierarchySummary(JSON.parse(content).entries, root, ru);
+    } else if (name === 'GetProfilingHistory') {
+      const format = (n: number, digits: number) => n.toFixed(digits).replace('.', ru ? ',' : '.');
+      const { results } = JSON.parse(content) as { results: {
+        measurement: { durationMs: number }; methods: { method: string; ownPct: number }[];
+      }[] };
+      const lines = results.map(r => format(r.measurement.durationMs, 2) + ' ms' + (r.methods.length
+        ? ' | ' + r.methods.map(m => m.method + ': ' + format(m.ownPct, 1) + '%').join('; ') : ''));
+      details.hide_after = true;
+      details.request_markdown = ru ? 'Проверка результатов профилирования' : 'Profiling results checker ';
+      details.response_markdown = "<span style='color: gray'>" + (lines.join('<br>') || 'No profiling results found.') + '</span>';
+    } else if (name === '1C_GetObject') {
+      const data = JSON.parse(content.replace(/^\x60project_name\x60 was not given;[^\n]*\n/, ''));
+      details.response_markdown = (ru ? 'Получен объект 1С: ' : '1C object retrieved: ') + (data.fqn ?? 'Unknown');
     } else if (name === '1C_Find') {
       const json = content.replace(/^(?:\x60project_names\x60 was not given;[^\n]*\n)?(?:Showing \d+ of [^\n]*\n)?/, '');
       if (json.startsWith('[')) {

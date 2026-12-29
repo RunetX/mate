@@ -30,7 +30,8 @@ async function run(exe: string, cwd: string, args: string[], signal?: AbortSigna
       if (timedOut) return reject(new Error('Превышено время выполнения ' + args[0]));
       if (failed) return reject(new Error('Не удалось запустить 1cv8.exe'));
       if (code !== 0) {
-        const stage = args[0] === 'CREATEINFOBASE' ? 'создания базы' : 'загрузки конфигурации и обновления базы';
+        const stage = args[0] === 'CREATEINFOBASE' ? 'создания базы' :
+          args.includes('/RestoreIB') ? 'восстановления копии в новую базу' : 'загрузки конфигурации и обновления базы';
         return reject(new Error('Ошибка ' + stage + ' (код 1С ' + code + ')'));
       }
       resolve();
@@ -59,6 +60,7 @@ export async function createFileInfobase(
   directory: string,
   xml: string | undefined,
   signal?: AbortSignal,
+  backup?: { file: string; check: () => void },
 ): Promise<void> {
   signal?.throwIfAborted();
   if (!path.isAbsolute(exe) || path.basename(exe).toLowerCase() !== '1cv8.exe')
@@ -78,8 +80,11 @@ export async function createFileInfobase(
     // 1C parses File= again after Windows unwraps argv. Use the exclusive cwd
     // so that spaces in the absolute directory do not split the connection string.
     const steps = [['CREATEINFOBASE', 'File=.;']];
+    if (backup) steps.push(['DESIGNER', '/F' + directory, '/RestoreIB', backup.file]);
     if (xml) steps.push(['DESIGNER', '/F' + directory, '/LoadConfigFromFiles', xml, '/UpdateDBCfg', '-Dynamic-']);
     for (const args of steps) {
+      backup?.check();
+      if (!(await owned())) throw new Error('Каталог новой базы изменён');
       await run(exe, directory, args, signal);
       if (!(await owned())) throw new Error('Каталог новой базы изменён');
       await checkDatabase(directory);

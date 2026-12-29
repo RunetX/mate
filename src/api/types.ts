@@ -117,6 +117,7 @@ export interface ChatApiCodeAttachment {
 }
 
 export interface ChatApiUserMessageContent {
+  source_run_uuid?: string;
   content?: {
     instruction?: string;
     code?: ChatApiCodeAttachment[];
@@ -136,6 +137,7 @@ export interface ConversationFeedback {
 
 export interface ConversationMessage {
   uuid: string;
+  details?: { source_run_uuid?: string };
   modelLabel?: string;
   providerId?: string;
   displayText?: string;
@@ -176,7 +178,9 @@ export interface ConversationDetails {
 export interface TalksUserFields {
   code?: ChatApiCodeAttachment[];
   attachments?: { uuid: string }[];
-  send_method?: 'command' | 'text' | 'voice';
+  send_method?: 'command' | 'text' | 'voice' | 'subagent';
+  source?: 'subagent';
+  source_run_uuid?: string;
   command_name?: string;
   command_args?: string;
   plan_file_path?: string;
@@ -188,7 +192,7 @@ export interface TalksUserFields {
 export interface SendMessageRequest extends TalksUserFields {
   /** Confirmed server anchors in this branch, for talks 404 recovery only. */
   previousParents?: string[];
-  user_content?: TalksUserFields & { content: string; tools?: ClientTool[]; mode?: ChatWorkMode; modeSwitch?: boolean };
+  user_content?: TalksUserFields & { content: string; tools?: ClientTool[]; mode?: ChatWorkMode; modeSwitch?: boolean; steer?: boolean };
   parent_uuid: string | null;
   /** Text for the timeline, excluding injected rules and attachment bodies. */
   displayText?: string;

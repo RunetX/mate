@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { ChatWorkMode, UiLanguage } from '../api/types';
 import type { RegisteredTool, ToolRegistry } from './registry';
-import { profiling, validateQuery } from './edtAnalysis';
+import { profileJson, profiling, validateQuery } from './edtAnalysis';
 import { multiTool } from './edtCode';
 import { executeProcess, fetchPage } from './edtExternal';
 import { planTools, PlanDraft } from './edtPlan';
@@ -58,7 +58,7 @@ export function dialogTools(dialog: DialogContext, registry: ToolRegistry, proje
     return { status: 'ok', content: '' };
   } });
   actions.set('GetProfilingHistory', { readOnly: true, execute: async (args, ctx) =>
-    ({ status: 'ok', content: JSON.stringify(await profiling(args, ctx)) }) });
+    ({ status: 'ok', content: profileJson(await profiling(args, ctx)) }) });
   actions.set('ValidateQuery', { readOnly: true, execute: async (args, ctx) =>
     ({ status: 'ok', content: JSON.stringify(await validateQuery(args, ctx, project ?? '')) }) });
   actions.set('Code', { readOnly: true, timeoutMs: 62000, execute: multiTool(registry, permitNested, dialog.conversationTools) });

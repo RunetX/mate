@@ -2881,6 +2881,403 @@
     }
   },
   {
+    "key": "validate-query",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-0",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Номер\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-1",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Число ИТОГИ ПО Число\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a3",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-2",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК Т\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a4",
+          "parent_uuid": "a3",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-3",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Номер\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a5",
+          "parent_uuid": "a4",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-4",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ 1 КАК Число ИТОГИ ПО Число\",\"project_name\":\"Demo\",\"dcs_mode\":true}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a6",
+          "parent_uuid": "a5",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-5",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ * ИЗ Справочник.Товары\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a7",
+          "parent_uuid": "a6",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "validate-query-6",
+                "function": {
+                  "name": "ValidateQuery",
+                  "arguments": "{\"query\":\"ВЫБРАТЬ Ссылка ИЗ Справочник.Товары\",\"project_name\":\"Demo\",\"dcs_mode\":false}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a7",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "validate-query-0",
+      "validate-query-1",
+      "validate-query-2",
+      "validate-query-3",
+      "validate-query-4",
+      "validate-query-5",
+      "validate-query-6"
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-0",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-1",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a3",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-2",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Т.Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a4",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-3",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":0,\"warnings\":0,\"issue_count\":0,\"issues\":[],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a5",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-4",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Для компоновки данных нельзя указывать итоги\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a6",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-5",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":1,\"warnings\":0,\"issue_count\":1,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a7",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "validate-query-6",
+              "name": "ValidateQuery",
+              "status": "ok",
+              "content": "{\"ok\":true,\"project\":\"Demo\",\"errors\":2,\"warnings\":0,\"issue_count\":2,\"issues\":[{\"severity\":\"error\",\"line\":1,\"message\":\"Таблица с именем 'Справочник.Товары' не найдена\"},{\"severity\":\"error\",\"line\":1,\"message\":\"Поле 'Ссылка' не найдено\"}],\"environment\":{\"edt\":\"2026.2.2.21\",\"java\":\"25.0.4.1/25.0.4.1+5-LTS\",\"qldcs\":\"7.0.101.v202610211527\",\"resource\":\"com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\",\"ql_api\":\"parent,alias,dcs,\"}}"
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 8,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
     "key": "code",
     "sse": [
       [
@@ -3119,6 +3516,483 @@
     "confirmations": [],
     "outcome": {
       "step": 3,
+      "uuid": "end",
+      "text": "Готово.",
+      "state": "idle"
+    }
+  },
+  {
+    "key": "code-worker",
+    "sse": [
+      [
+        {
+          "role": "user",
+          "uuid": "user1",
+          "parent_uuid": null,
+          "finished": true
+        },
+        {
+          "role": "assistant",
+          "uuid": "a1",
+          "parent_uuid": "user1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-worker-0",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"code\":\"console.log(\\\"Demo\\\", {n: 2}); console.warn(\\\"done\\\"); return {sum: 2 + 3};\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a2",
+          "parent_uuid": "a1",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-worker-1",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"code\":\"return await tools.safe(\\\"Execute\\\", {});\",\"timeout_ms\":1500}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a3",
+          "parent_uuid": "a2",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-worker-2",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"code\":\"return null;\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a4",
+          "parent_uuid": "a3",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-worker-3",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"code\":\"return (await tools.Read({path:\\\"src/CommonModules/Trace/Module.bsl\\\"})).content;\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "a5",
+          "parent_uuid": "a4",
+          "finished": true,
+          "content": {
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "code-worker-4",
+                "function": {
+                  "name": "Code",
+                  "arguments": "{\"code\":\"return require(\\\"fs\\\");\"}"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "role": "assistant",
+          "uuid": "end",
+          "parent_uuid": "a5",
+          "finished": true,
+          "content": {
+            "content": "Готово."
+          }
+        }
+      ]
+    ],
+    "choices": [],
+    "executed": [
+      "code-worker-0",
+      "code-worker-1",
+      "code-worker-2",
+      "code-worker-3",
+      "code-worker-4"
+    ],
+    "bridge": [
+      {
+        "function": {
+          "name": "Read",
+          "arguments": "{\"path\":\"src/CommonModules/Trace/Module.bsl\"}"
+        }
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "skill_name": "custom",
+          "ui_language": "russian",
+          "programming_language": "",
+          "is_chat": true,
+          "user_instruct": {
+            "common_rules": null,
+            "workspace_rules": null,
+            "projects_rules": {}
+          },
+          "title_mode": "smart"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/user_parameters",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": null,
+          "role": "user",
+          "content": {
+            "content": {
+              "instruction": "Что было сделано в рамках задачи NPL-754?"
+            },
+            "tools": "<catalog>",
+            "mode": "build",
+            "send_method": "text",
+            "plan_view": "chat",
+            "auto_memory_enabled": true
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/title",
+        "headers": {
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a1",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-worker-0",
+              "name": "Code",
+              "status": "ok",
+              "content": "{\"sum\":5}\n\n[console]\nlog: Demo {\"n\":2}\nwarn: done",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 3,
+                "tool_calls": [],
+                "console": [
+                  {
+                    "level": "log",
+                    "text": "Demo {\"n\":2}"
+                  },
+                  {
+                    "level": "warn",
+                    "text": "done"
+                  }
+                ],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 49,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a2",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-worker-1",
+              "name": "Code",
+              "status": "ok",
+              "content": "{\"ok\":false,\"tool\":\"Execute\",\"call\":1,\"kind\":\"unknown_tool\",\"message\":\"Tool \\\"Execute\\\" is not available in code mode\"}",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 3,
+                "tool_calls": [],
+                "console": [],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 119,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 1500,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a3",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-worker-2",
+              "name": "Code",
+              "status": "ok",
+              "content": "null",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 3,
+                "tool_calls": [],
+                "console": [],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 4,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a4",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-worker-3",
+              "name": "Code",
+              "status": "ok",
+              "content": "\"      1:Процедура Тест()\\n      2:// NPL-754 TRACE_BSL_2f19\\n      3:КонецПроцедуры\\n\"",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 3,
+                "tool_calls": [
+                  {
+                    "name": "Read",
+                    "decision": "allow",
+                    "status": "ok",
+                    "duration_ms": 3,
+                    "args_preview": "{\"path\":\"src/CommonModules/Trace/Module.bsl\"}",
+                    "result_chars": 151,
+                    "truncated": false
+                  }
+                ],
+                "console": [],
+                "stats": {
+                  "tool_calls": 1,
+                  "return_chars": 87,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://example.test/chat_api/v1/conversations/chat/tools",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "TEST-ONLY",
+          "session-id": "S:test"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "https://example.test/chat_api/v1/conversations/chat/messages",
+        "headers": {
+          "accept": "text/event-stream",
+          "authorization": "TEST-ONLY",
+          "content-type": "application/json",
+          "session-id": "S:test"
+        },
+        "body": {
+          "parent_uuid": "a5",
+          "role": "tool",
+          "content": [
+            {
+              "tool_call_id": "code-worker-4",
+              "name": "Code",
+              "status": "error",
+              "content": "Code: require() is not available in code mode",
+              "details": {
+                "code_mode": true,
+                "language": "js",
+                "duration_ms": 0,
+                "tool_calls": [],
+                "console": [],
+                "stats": {
+                  "tool_calls": 0,
+                  "return_chars": 0,
+                  "interrupt_overshoot_ms": 0
+                },
+                "limits": {
+                  "timeoutMs": 60000,
+                  "maxToolCalls": 20,
+                  "maxOutputChars": 8000
+                },
+                "truncated": false,
+                "error": {
+                  "kind": "syntax",
+                  "message": "Code: require() is not available in code mode"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "confirmations": [],
+    "outcome": {
+      "step": 6,
       "uuid": "end",
       "text": "Готово.",
       "state": "idle"

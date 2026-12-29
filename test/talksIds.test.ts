@@ -49,3 +49,20 @@ it('shares a pending save and retries a failed one without sending an unpersiste
   expect(await ids.get('test', 'client')).toBe(await new TalksIds(storage).get('test', 'client'));
   expect(update).toHaveBeenCalledTimes(2);
 });
+
+it('never promotes a workspace status response to chat credentials after a switch or rejection', async () => {
+  let path = '/one';
+  const session = new TalksSession(() => ({ root: path, name: 'Demo' }), undefined, () => ({ path, name: 'Lab' }));
+  const signal = new AbortController().signal;
+  const start = (fetchImpl: typeof fetch) => session.startWorkspace('https://example.test', 'TEST', 'ru', fetchImpl, signal);
+  await expect(start(async () => {
+    path = '/two';
+    return Response.json({ session_id: 'old' });
+  })).rejects.toThrow('рабочая область');
+  await expect(start(async () => new Response(null, { status: 403 }))).rejects.toMatchObject({ statusCode: 403 });
+  expect(session.current).toBeUndefined();
+  const accepted = vi.fn(async () => Response.json({ session_id: 'status' }));
+  await Promise.all([start(accepted), start(accepted)]);
+  expect(accepted).toHaveBeenCalledOnce();
+  expect(session.current).toBeUndefined();
+});

@@ -720,7 +720,7 @@ it.each(['auto', 'readonly'] as const)('posts results for the server searches, r
     ...webResults.slice(2).map(t => ({ id: t.tool_call_id, function: { name: t.name, arguments: '{}' } })),
     { id: 'unknown', function: { name: 'mcp__knowledge-hub__Other', arguments: '{}' } },
     { id: 'read', function: { name: 'Code', arguments: JSON.stringify({ code:
-      'return (await tools.Read({path:"Module.bsl"})).split("---")[1].trim()' }) } },
+      'return (await tools.Read({path:"Module.bsl"})).content.trim()' }) } },
     { id: 'exec', function: { name: 'Execute', arguments: '{"executable":"node","args":["--version"]}' } },
   ];
   const { results } = await toolDialog(mode, post => post.role === 'user' ? calls : []);
@@ -918,6 +918,24 @@ it.each(handlers as Batch[])('runs the handlers and checks the actual tool POST 
   });
   const execute = ToolRegistry.prototype.executeToolCallWithMeta;
   const spy = vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    if (call.id === 'metadata-object-module') {
+      // The synthetic project's only BM object in MetadataProbe.
+      await fs.mkdir(path.join(host.root, 'src/Configuration'), { recursive: true });
+      await fs.writeFile(path.join(host.root, 'src/Configuration/Configuration.mdo'), '<Configuration><name>Demo</name></Configuration>');
+      await fs.writeFile(path.join(host.root, 'src/CommonModules/Trace/Trace.mdo'),
+        '<mdclass:CommonModule xmlns:mdclass="http://g5.1c.ru/v8/dt/metadata/mdclass" uuid="00000000-0000-4000-8000-000000000754">' +
+        '<name>Trace</name><comment>Demo module</comment></mdclass:CommonModule>');
+    }
+    if (call.id === 'ide-profiling-overview') {
+      // Mirror the two measured lines installed in IdeProbe after the empty cases.
+      const nodes = [0, 1].map(lineNumber => ({
+        id: lineNumber + 1, children: lineNumber ? [] : [2], hitCount: 1,
+        callFrame: { url: moduleFile, functionName: 'Тест', lineNumber },
+      }));
+      await fs.writeFile(path.join(host.root, 'trace.cpuprofile'), JSON.stringify({
+        nodes, samples: [1, 2], timeDeltas: [2000, 1000], startTime: 0, endTime: 4000,
+      }));
+    }
     const result = await execute.call(this, call, ctx);
     executed.push(call.id);
     if (batch.group === 'mutation') {
@@ -1179,6 +1197,10 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
   });
   const execute = ToolRegistry.prototype.executeToolCallWithMeta;
   vi.spyOn(ToolRegistry.prototype, 'executeToolCallWithMeta').mockImplementation(async function (this: ToolRegistry, call, ctx) {
+    if (scenario.key === 'code-worker' && call.id.startsWith('nested-')) {
+      bridge.push({ function: call.function });
+      return execute.call(this, call, ctx);
+    }
     executed.push(call.id);
     if (scenario.key === 'plan-write' && ['GetProjects', 'Write', 'Edit'].includes(call.function.name)) {
       const messageId = state.messages.at(-1)?.id;
@@ -1230,13 +1252,48 @@ it.each(webTools)('compares the web client decisions and tool messages ($key)', 
   }
   const expected = JSON.parse(JSON.stringify(scenario.requests), (k, v) => k === 'tools' && v === '<catalog>' ? catalog : v);
   const actual = JSON.parse(JSON.stringify(requests), (k, v) => {
-    if (typeof v === 'number' && v >= 0 && bridge.length && ['durationMs', 'duration_ms'].includes(k)) return 3;
+    if (typeof v === 'number' && v >= 0 && bridge.length && scenario.key !== 'code-worker' && ['durationMs', 'duration_ms'].includes(k)) return 3;
     if (typeof v !== 'string') return v;
     return v.replaceAll(plan, 'C:/Home/.workmate/plans/').replaceAll(href, 'C%3A/Home/.workmate/plans/')
       .replace(path.join(skills, 'review'), 'C:/Home/.workmate/skills/review').replace(os.tmpdir(), '<temp>');
   });
   if (scenario.key === 'plan-file') await expect(fs.stat(plan)).rejects.toMatchObject({ code: 'ENOENT' });
+  let validationEnvironments = 0;
+  if (scenario.key === 'validate-query' || scenario.key === 'code-worker') {
+    let index = 0;
+    for (const [i, wire] of (actual as Wire[]).entries()) {
+      const post = wire.body as MessagePost;
+      if (post?.role !== 'tool') continue;
+      const receipt = post.content[0];
+      if (scenario.key === 'code-worker') {
+        if (receipt.status === 'ok') {
+          const details = receipt.details!;
+          for (const item of [details, ...(details.tool_calls as { duration_ms: number }[])]) {
+            expect(item.duration_ms).toBeGreaterThanOrEqual(0);
+            item.duration_ms = 3;
+          }
+        }
+      } else {
+        const original = expected[i].body.content[0];
+        const output = JSON.parse(receipt.content!);
+        const reference = JSON.parse(original.content);
+        const args = JSON.parse(calls[index].function.arguments);
+        // Compare validator provenance separately. Never claim Java/EDT in Kent.
+        expect(output.environment).toEqual({ validator: 'Kent local metadata subset', dcs: args.dcs_mode });
+        expect(reference.environment).toEqual({ edt: '2026.2.2.21', java: '25.0.4.1/25.0.4.1+5-LTS',
+          qldcs: '7.0.101.v202610211527', resource: 'com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource',
+          ql_api: 'parent,alias,dcs,' });
+        if (JSON.stringify(output.environment) !== JSON.stringify(reference.environment)) validationEnvironments++;
+        for (const [row, env] of [[receipt, output.environment], [original, reference.environment]]) {
+          row.content = row.content.replace('"environment":' + JSON.stringify(env), '"environment":"<validator>"');
+        }
+      }
+      index++;
+    }
+    expect(index).toBe(calls.length);
+  }
   const result = {
+    validationEnvironments,
     names: calls.map(c => c.function.name), requests: requests.length,
     decisions: compareValues({ outcome, executed, confirmations, choices, bridge },
       { outcome: scenario.outcome, bridge: ('bridge' in scenario && scenario.bridge) || [], executed: scenario.executed, confirmations: scenario.confirmations,

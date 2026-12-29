@@ -79,8 +79,8 @@ afterEach(async () => {
 async function run(name: string, args: Record<string, unknown> = {}, id = 'call') {
   const raw = JSON.stringify(args);
   const call = { id, function: { name, arguments: raw } };
-  const result = await registry.executeToolCall(call, { workspaceRoot: host.root, autoApprove: true });
-  return edtResult(name, result, 3, raw);
+  const { toolContent, meta } = await registry.executeToolCallWithMeta(call, { workspaceRoot: host.root, autoApprove: true });
+  return edtResult(name, toolContent, 3, raw, 'ru', meta);
 }
 async function json(name: string, args: Record<string, unknown> = {}) {
   const result = await run(name, args);
@@ -132,7 +132,7 @@ it('isolates the four plan actions per conversation, rejects paths and never wri
 });
 
 it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden tools and denied calls', async () => {
-  const result = await json('Code', {
+  const result = await run('Code', {
     language: 'ts', code: `
       const files: string[] = (await tools.Glob({pattern:'*.bsl'})).items.map((i:any)=>i.path);
       const text = await Promise.all(files.map(path=>tools.Read.raw({path})));
@@ -140,24 +140,46 @@ it('runs JS and TS only in QuickJS, awaits reads and rejects recursion, hidden t
       return [text[0].includes('Второй'), typeof process, typeof require, typeof fetch, listTools().includes('Code'),
         describeTool('Read').parameters.type, (await tools.safe('Execute',{})).kind];`,
   });
-  expect(result.result).toEqual([true, 'undefined', 'undefined', 'undefined', false, 'object', 'permission_required']);
-  expect(result.logs).toEqual(['1']);
+  expect(result.status).toBe('ok');
+  expect(result.content).toEqual('[true,"undefined","undefined","undefined",false,"object","unknown_tool"]\n\n[console]\nlog: 1');
+  expect(result.details).toMatchObject({ language: 'ts', code_mode: true, console: [{ level: 'log', text: '1' }],
+    stats: { tool_calls: 2, return_chars: result.content!.length }, tool_calls: [
+      { name: 'Glob', decision: 'allow', status: 'ok' }, { name: 'Read', decision: 'allow', status: 'ok' },
+    ] });
   permit = false;
-  expect((await json('Code', { code: 'return (await tools.safe("GetProjects",{})).kind;' })).result).toBe('permission_required');
+  expect(await json('Code', { code: 'return (await tools.safe("GetProjects",{})).kind;' })).toBe('permission_required');
   permit = true;
   registry = await edtRegistry(base, { root: host.root, dialog }, new Set(['code']));
-  expect((await json('Code', { code: 'return [listTools(),(await tools.safe("Read",{})).kind]' })).result)
-    .toEqual([[], 'permission_required']);
+  expect(await json('Code', { code: 'return [listTools(),(await tools.safe("Read",{})).kind]' }))
+    .toEqual([[], 'unknown_tool']);
   expect(host.approve).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['throw Error("Boom");', 'exception', 'Snippet failed: Boom\nat <anonymous> (code-mode.js:5:12)\n' +
+    '    at <anonymous> (code-mode.js:6:23)\n    at <eval> (code-mode.js:14:15)'],
+  ['const bad;', 'syntax', JSON.stringify({ name: 'SyntaxError', message: 'missing initializer for const variable',
+    stack: '    at code-mode.js:5:10\n', fileName: 'code-mode.js', lineNumber: 5 })],
+  ['const x={}; x.x=x; return x;', 'serialization', 'Result is not JSON-serializable: TypeError: circular reference'],
+])('returns the worker diagnostic for %s', async (code, kind, message) => {
+  expect(await run('Code', { code })).toMatchObject({ status: 'error', content: message,
+    details: { error: { kind, message }, stats: { return_chars: message.length }, truncated: false } });
+});
+
+it('applies the worker output limit after serializing the clipped return value', async () => {
+  const result = await run('Code', { code: 'return "s".repeat(8010);' });
+  expect(result.status).toBe('ok');
+  expect(result.content).toBe(JSON.stringify('"' + 's'.repeat(7999)).slice(0, 8000) + '\n…[output truncated]');
+  expect(result.details).toMatchObject({ truncated: true, stats: { return_chars: 8020 } });
 });
 
 it('intersects the conversation tool list with local read permissions and falls back on lookup failure', async () => {
   const conversationTools = vi.fn().mockResolvedValueOnce(['GetProjects', 'Write', 'mcp__unknown'])
     .mockRejectedValueOnce(new Error('offline'));
   registry = await edtRegistry(base, { root: host.root, dialog: { ...dialog, conversationTools } });
-  expect((await json('Code', { code: 'return [listTools(), (await tools.safe("Read",{})).kind]' })).result)
-    .toEqual([['GetProjects'], 'permission_required']);
-  expect((await json('Code', { code: 'return listTools().includes("Read")' })).result).toBe(true);
+  expect(await json('Code', { code: 'return [listTools(), (await tools.safe("Read",{})).kind]' }))
+    .toEqual([['GetProjects'], 'unknown_tool']);
+  expect(await json('Code', { code: 'return listTools().includes("Read")' })).toBe(true);
   expect(conversationTools).toHaveBeenCalledTimes(2);
 });
 
@@ -165,7 +187,7 @@ it('limits time, tool count and path access inside Code', async () => {
   expect((await run('Code', { code: 'while(true){}', timeout_ms: 100 })).status).toBe('error');
   const tooMany = await run('Code', { code: 'for (let i=0;i<21;i++) await callTool("GetProjects",{});' });
   expect(tooMany.status).toBe('error');
-  expect((await json('Code', { code: 'return (await tools.safe("Read",{path:"../private"})).ok' })).result).toBe(false);
+  expect(await json('Code', { code: 'return (await tools.safe("Read",{path:"../private"})).ok' })).toBe(false);
 });
 
 it('gets a real version without a shell, rechecks permission and rejects non-whitelisted executables', async () => {
@@ -234,6 +256,24 @@ it('limits infobase creation to the current project and never exposes existing c
   expect(create).not.toHaveBeenCalled();
   expect(host.approve).not.toHaveBeenCalled();
   expect(host.requests).not.toHaveBeenCalled();
+});
+
+it('creates an explicitly named XML stand beside a binding without passing private or model-supplied paths', async () => {
+  const existing: Binding = { id: 'prior', label: 'Тест', type: 'file', provider: 'designer', role: 'test',
+    mode: 'strict', address: 'private-address' };
+  const create = vi.fn(async () => ({ ...existing, address: 'fresh-test-directory', id: 'fresh' }));
+  dialog.infobases = { bindings: () => [existing], create };
+  registry = await edtRegistry(base, { root: host.root, dialog });
+  const command = 'createInfobase';
+  const params = { projectName: 'Demo', platformVersion: '8.3.27', infobaseName: 'тест' };
+  expect(await json('1c_debug', { command, params })).toMatchObject({ success: false, applicationId: 'prior' });
+  expect(create).not.toHaveBeenCalled();
+  const result = await json('1c_debug', { command, params: { ...params, infobaseName: 'VA',
+    copyFromId: 'prior', address: 'other', working_directory: '..' } });
+  expect(result).toMatchObject({ success: true, applicationId: 'fresh', updateState: 'UPDATED' });
+  expect(JSON.stringify(result)).not.toContain(existing.address);
+  expect(create).toHaveBeenCalledWith(host.root, { platformVersion: '8.3.27', infobaseName: 'VA', loadConfiguration: true },
+    expect.any(Function), expect.any(AbortSignal), expect.any(Function));
 });
 
 async function application() {
@@ -369,6 +409,23 @@ it('reads CPU profile samples with line selection and excludes unrelated files',
   expect(summary.results[0].measurement).toMatchObject({ coveragePct: 75, methodsCount: 1, ownSumMs: 3 });
   const scoped = await json('GetProfilingHistory', { result_type: 'all', scope: 'Example.bsl#Первый', min_percentile: 90 });
   expect(scoped.results[0].methods[0].lines[0].code).toContain('Второй');
+});
+
+it('ranks tied CPU samples like EDT and keeps the frequency of the first source line', async () => {
+  const nodes = [1, 0, 2].map((lineNumber, id) => ({
+    id, hitCount: lineNumber + 3, callFrame: { url: 'Example.bsl', functionName: 'Первый', lineNumber },
+  }));
+  await fs.writeFile(path.join(host.root, 'trace.cpuprofile'), JSON.stringify({
+    nodes, samples: [0, 1, 2], timeDeltas: [1600, 200, 1600], startTime: 0, endTime: 4030,
+  }));
+  const scope = 'Example.bsl#Первый';
+  const { methods, measurement } = (await json('GetProfilingHistory', { result_type: 'last', scope })).results[0];
+  expect(measurement).toMatchObject({ durationMs: 4.03, minPercentile: 90, keptLines: 2, droppedLines: 1 });
+  expect(methods[0]).toMatchObject({ execCount: 3, totalMs: 0, ownMs: 3, lineCount: 3, ownPct: 100 });
+  expect(methods[0].lines.map((l: { lineNo: number }) => l.lineNo)).toEqual([2, 3]);
+  const absent = (await json('GetProfilingHistory', { result_type: 'last', scope: 'unknown' })).results[0];
+  expect(absent.methods).toEqual([]);
+  expect(absent.measurement.note).toBe('Scope not found: unknown, available: ' + scope);
 });
 
 it('checks SELECT fields against metadata and refuses to certify unsupported queries', async () => {

@@ -23,6 +23,10 @@ import com.e1c.edt.ai.ui.ICurrentProjectResolver;
 import com.e1c.edt.ai.ui.IDispatcher;
 import com.e1c.edt.ai.ui.IResourceProvider;
 import com.e1c.edt.ai.ui.IWorkmateLocations;
+import com.e1c.edt.ai.ui.ProfilingServiceHelper;
+import com._1c.g5.v8.dt.profiling.core.IProfilingService;
+import com._1c.g5.v8.dt.profiling.core.IProfilingResult;
+import com._1c.g5.v8.dt.profiling.core.ILineProfilingResult;
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.Category;
 import org.eclipse.core.commands.Command;
@@ -131,6 +135,16 @@ public class IdeProbe {
             if (!values.containsKey(name)) throw new AssertionError(type.getName() + "." + name);
             return values.get(name);
         });
+    }
+
+    // Same 4 ms measurement as the CPU profile in edtReference.test.ts. Only
+    // raw timings are fixtures. EDT aggregates, filters and serializes them.
+    private static final List<IProfilingResult> profiles = new ArrayList<>();
+
+    private static ILineProfilingResult line(int number, String code, long own, long total) {
+        return values(ILineProfilingResult.class, Map.of("getModuleName", MODULE, "getMethodSignature", "Тест",
+            "getLineNo", number, "getLine", code, "getFrequency", 1L, "getPureDurability", own,
+            "getDurability", total, "getPercentage", total / 40.0));
     }
 
     private static INavigationLocation location(IProject project, Path path) {
@@ -341,7 +355,8 @@ public class IdeProbe {
             services.handler("GetCommands", JSON, factory, markdown, dispatcher, true, work),
             services.handler("GetMarkers", JSON, factory, values(IBuildWaiter.class, Map.of()), markdown, projectTools,
                 Set.of(), values(IQueryCheckControl.class, Map.of())),
-            new GetProfilingHistoryMcpTool(JSON, factory, values(IProfilingServiceHelper.class, Map.of("hasResults", false))),
+            new GetProfilingHistoryMcpTool(JSON, factory,
+                new ProfilingServiceHelper(values(IProfilingService.class, Map.of("getResults", profiles)), JSON)),
             new GetVisualContextMcpTool(JSON, factory, () -> provider, work));
         return new McpTools(log, settings, handlers, factory, JSON, fixture(IDevToolCallRecorder.class, (name, args) -> null));
     }
@@ -492,7 +507,7 @@ public class IdeProbe {
             case "1c_debug" -> "Original DebugMcpTool and ListBreakpointsCommand with empty IBreakpointManager";
             case "JShell" -> "JShellMcpTool + original JShellSession, local JDK and one fixed arithmetic declaration";
             case "JShellSession" -> "McpTools + JShellSessionMcpTool + JShellSession, fixed session id, synthetic workbench without IHandlerService, no evaluation";
-            case "GetProfilingHistory" -> "McpTools + GetProfilingHistoryMcpTool, empty synthetic profiling service";
+            case "GetProfilingHistory" -> "McpTools + GetProfilingHistoryMcpTool + ProfilingServiceHelper, synthetic CPU timings";
             case "GetCommands", "GetCommandCategories" -> "McpTools + " + name + "McpTool, Eclipse CommandManager with two synthetic editor commands";
             default -> throw new AssertionError(name);
         });
@@ -528,6 +543,14 @@ public class IdeProbe {
             cases.add(run(tools, "markers-invalid", "GetMarkers", Map.of("marker_type", "ai_marker")));
             cases.add(run(tools, "profiling-no-results", "GetProfilingHistory", Map.of("result_type", "all")));
             cases.add(run(tools, "profiling-invalid", "GetProfilingHistory", Map.of("result_type", "name")));
+            var lines = Files.readAllLines(root.resolve(MODULE));
+            profiles.add(values(IProfilingResult.class, Map.of("getName", "trace.cpuprofile", "getProfilingResults", List.of(
+                line(1, lines.get(0), 2000, 3000), line(2, lines.get(1), 1000, 1000)))));
+            cases.add(run(tools, "profiling-overview", "GetProfilingHistory", Map.of("result_type", "last")));
+            cases.add(run(tools, "profiling-scope", "GetProfilingHistory", Map.of("result_type", "name",
+                "result_name", "trace.cpuprofile", "scope", MODULE + "#Тест")));
+            cases.add(run(tools, "profiling-all", "GetProfilingHistory", Map.of("result_type", "all",
+                "scope", MODULE + "#Тест", "min_percentile", 0)));
             cases.add(run(tools, "hierarchy", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", MODULE,
                 "line_number", 1, "method_signature", "Тест()")));
             cases.add(run(tools, "hierarchy-leaf", "GetCallHierarchy", Map.of("project_name", "Demo", "module_path", MODULE,

@@ -8,8 +8,8 @@ import { Binding, inspectTree, message, Project, safe } from './model';
 import { Designer, temporary } from './providers';
 import { locked, materialize, openProject } from './storage';
 import type { ProjectStateService } from './service';
-
-export const configurationFolders = ['.', 'src/cf', 'cf', 'src'];
+import { configurationFolders } from './configuration';
+export { configurationFolders } from './configuration';
 
 // Pin the actual database through every confirmation and the final write checks.
 export function databaseIdentity(binding: Binding) {
@@ -45,10 +45,18 @@ export async function installedRuntimes() {
   return result;
 }
 
+export function canCopyTestBase(binding: Binding) {
+  return !!binding.id && binding.type === 'file' && binding.role === 'test' &&
+    (binding.mode === 'strict' || binding.mode === 'auto') &&
+    !binding.user && !!binding.exe && path.isAbsolute(binding.address) && !/[;"\x00-\x1f]/.test(binding.address);
+}
+
 interface CreateOptions {
   infobaseName: string;
   platformVersion: string;
   loadConfiguration: boolean;
+  /** A local user selection only. Never accept connection data from the model. */
+  copyFromId?: string;
 }
 export interface Infobases {
   bindings(root: string): Binding[];
@@ -83,10 +91,14 @@ export function projectInfobases(
     bindings,
     create: (root, options, confirm, signal, permitted) => locked(home, 'create:' + root, async () => {
       const { infobaseName, platformVersion, loadConfiguration } = options;
+      const existing = bindings(root);
+      const snapshot = JSON.stringify(existing);
+      if (existing.some(b => b.label.trim().toLowerCase() === infobaseName.trim().toLowerCase()))
+        throw Error('К проекту уже привязана база с таким именем. Укажите другое имя новой тестовой базы.');
       const check = () => {
         signal?.throwIfAborted();
         if (permitted && !permitted()) throw Error('Рабочая область или разрешения изменились.');
-        if (bindings(root).length) throw Error('К проекту уже привязана база.');
+        if (JSON.stringify(bindings(root)) !== snapshot) throw Error('Привязки изменились. Повторите создание базы.');
       };
       check();
       if (!infobaseName.trim() || infobaseName.length > 128 || /[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(infobaseName))
@@ -96,6 +108,15 @@ export function projectInfobases(
       const runtime = (await installedRuntimes()).find(r =>
         r.version === platformVersion || r.version.startsWith(platformVersion + '.'));
       if (!runtime) throw Error('Платформа ' + platformVersion + ' не найдена. Проверьте listRuntimes.');
+      const original = options.copyFromId ? existing.find(b => b.id === options.copyFromId) : undefined;
+      if (options.copyFromId !== undefined && (!original || !canCopyTestBase(original) ||
+          path.relative(runtime.exe, original.exe!)))
+        throw Error('Выберите доступную тестовую файловую базу и ту же версию платформы.');
+      const identity = original && databaseIdentity(original);
+      const checkCopy = () => {
+        check();
+        if (original && databaseIdentity(original) !== identity) throw Error('Исходная база изменилась.');
+      };
       const project = await openProject(root);
       const source = loadConfiguration ? await mainConfiguration(root, project) : undefined;
       const id = randomUUID();
@@ -105,9 +126,10 @@ export function projectInfobases(
       };
       const detail = [
         'Проект · ' + root, 'База · ' + infobaseName, 'Каталог · ' + address, 'Платформа · ' + runtime.exe,
-        source ? 'Загрузить основную конфигурацию с диска и обновить новую базу · ' + source : 'Создать пустую базу',
-        'Сохранить привязку в Кенте с подтверждением изменений.',
-      ].join('\n');
+        original && 'Выгрузить все данные тестовой базы «' + original.label + '» через Конфигуратор и восстановить в новой базе. Закройте сеансы исходной базы.\n' + original.address,
+        source ? 'Загрузить основную конфигурацию с диска и обновить новую базу · ' + source : !original && 'Создать пустую базу',
+        'Сделать новую базу активной с подтверждением изменений. Существующие привязки сохранятся.',
+      ].filter(Boolean).join('\n');
       if (!await confirm(detail)) return;
       const create = async (xml?: string) => {
         check();
@@ -115,10 +137,22 @@ export function projectInfobases(
           throw Error('Описание проекта изменилось. Повторите создание базы.');
         await fs.mkdir(path.dirname(address), { recursive: true, mode: 0o700 });
         check();
-        await createFileInfobase(runtime.exe, address, xml, signal);
+        if (original) {
+          await locked(home, 'project:' + root, () => locked(home, 'file:' + original.address, () =>
+            temporary(path.join(home, 'tmp'), async tmp => {
+              checkCopy();
+              const file = path.join(tmp, 'copy.dt');
+              const designer = new Designer(original, path.join(home, 'tmp'), async () => undefined);
+              await designer.dumpTestCopy(file, signal);
+              checkCopy();
+              await createFileInfobase(runtime.exe, address, xml, signal, { file, check: checkCopy });
+            })));
+        } else {
+          await createFileInfobase(runtime.exe, address, xml, signal);
+        }
         try {
           check();
-          if (!xml) {
+          if (!xml && !original) {
             // Authorize the first load only against the exact empty configuration just created here.
             const designer = new Designer(binding, path.join(home, 'tmp'), async () => undefined);
             const empty = await designer.probe({ folder: '.', format: '2.21' }, signal).catch(() => undefined);

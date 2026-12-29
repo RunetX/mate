@@ -40,6 +40,8 @@ if ($Replay -or $WriteReplay) {
     try {
         & node --experimental-vm-modules "$PSScriptRoot/replay.cjs" $Bundles @arguments
         if ($LASTEXITCODE -ne 0) { throw 'EDT replay failed.' }
+        & node --experimental-vm-modules "$PSScriptRoot/subagents.cjs" $Bundles @arguments
+        if ($LASTEXITCODE -ne 0) { throw 'EDT subagent replay failed.' }
     } finally {
         $env:EDT_JAVA = $savedJava
         $env:EDT_CP = $savedCp

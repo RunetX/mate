@@ -5,9 +5,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createFileInfobase } from '../src/project/fileInfobase';
+import { canCopyTestBase } from '../src/project/infobases';
+import { designerIssue } from '../src/project/providers';
+import type { Binding } from '../src/project/model';
 
 const spawn = vi.hoisted(() => vi.fn());
-vi.mock('node:child_process', () => ({ spawn }));
+vi.mock('node:child_process', async original => ({ ...await original<typeof import('node:child_process')>(), spawn }));
 
 let root: string, directory: string, file: string, exe: string, xml: string;
 const log = 'Секретные данные Конфигуратора';
@@ -51,6 +54,45 @@ it('оставляет пустую базу, если загрузка выкл
   await createFileInfobase(exe, directory, undefined);
   expect(spawn).toHaveBeenCalledOnce();
   expect(await fs.readdir(directory)).toEqual(['1Cv8.1CD']);
+});
+
+it('восстанавливает данные только в новую базу и применяет XML после восстановления', async () => {
+  const backup = { file: path.join(root, 'copy.dt'), check: vi.fn() };
+  await createFileInfobase(exe, directory, xml, undefined, backup);
+  expect(backup.check).toHaveBeenCalledTimes(3);
+  expect(spawn.mock.calls.map(call => call[1].slice(0, 4))).toEqual([
+    ['CREATEINFOBASE', 'File=.;', '/DisableStartupDialogs', '/DisableStartupMessages'],
+    ['DESIGNER', '/F' + directory, '/RestoreIB', backup.file],
+    ['DESIGNER', '/F' + directory, '/LoadConfigFromFiles', xml],
+  ]);
+});
+
+it('прерывает восстановление при смене источника и удаляет незавершённую новую базу', async () => {
+  const check = vi.fn().mockReturnValueOnce(undefined).mockImplementation(() => { throw Error('Источник изменён'); });
+  await expect(createFileInfobase(exe, directory, xml, undefined, { file: path.join(root, 'copy.dt'), check }))
+    .rejects.toThrow('Источник изменён');
+  expect(spawn).toHaveBeenCalledOnce();
+  await expect(fs.stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('не предлагает копирование рабочих, защищённых, серверных баз и баз с учётными данными', () => {
+  const base: Binding = { id: 'test', label: 'Demo', role: 'test', address: directory, mode: 'strict',
+    type: 'file', provider: 'designer', exe };
+  expect(canCopyTestBase(base)).toBe(true);
+  for (const patch of [{ type: 'server' }, { role: 'production' }, { role: 'dev' }, { mode: 'read' },
+    { address: directory + ';Usr=secret' }, { user: 'tester' }, { exe: undefined }] as Partial<Binding>[]) {
+    expect(canCopyTestBase({ ...base, ...patch })).toBe(false);
+  }
+});
+
+it('показывает причину сбоя без строк и реквизитов из журнала', () => {
+  for (const [reason, expected] of [['Ошибка монопольной блокировки', 'монопольный доступ'],
+    ['Неверный пароль', 'отклонил вход'], ['Access is denied', 'права доступа'],
+    ['Неизвестная ошибка', 'версию платформы']]) {
+    const diagnostic = designerIssue(reason + '\nsecret-connection');
+    expect(diagnostic).toContain(expected);
+    expect(diagnostic).not.toContain('secret');
+  }
 });
 
 it('не трогает существующий каталог и не допускает параметры в строке соединения', async () => {

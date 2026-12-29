@@ -53,6 +53,7 @@ export class TalksView {
     private readonly getSession: (token: string, signal: AbortSignal) => Promise<string>,
     private readonly events: TalksViewEvents,
     private resume?: TalksResume,
+    private readonly startWorkspace?: (token: string, signal: AbortSignal) => Promise<void> | undefined,
   ) {
     this.agents = new TalksSubagents(base, fetchImpl, this.signal, events.children);
   }
@@ -167,6 +168,11 @@ export class TalksView {
     const previous = this.resume?.(token);
     const cold = !this.token && !previous;
     if (!this.started) {
+      const status = cold && this.startWorkspace?.(token, this.signal);
+      if (status) {
+        await status;
+        this.signal.throwIfAborted();
+      }
       this.started = true;
       this.timers();
       this.agents.boot(!!previous);

@@ -52,6 +52,7 @@ const aliases: Record<string, string> = {
 // These names go back to talks as acknowledgements. They are never local
 // executables. Keep an explicit list even though the web client accepts unknownCalls.
 const serverNames = new Set(['todowrite', 'task', 'websearch', 'webfetch', 'readresource',
+  'startsubagent', 'taskresult', 'sendsubagentmessage', 'listsubagents', 'stopsubagent',
   'grepresources', 'mcp__knowledge-hub__search_its']);
 export function edtServerTool(name: string) {
   return serverNames.has(name.toLowerCase());

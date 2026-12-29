@@ -174,6 +174,48 @@ async function replay(withProject: boolean, isolated: boolean) {
 it.each([true, false])('compares serialized EDT transport requests, project=%s', p => replay(p, true));
 it.each([true, false])('executes the NPL-754 tool round on real files, project=%s', p => replay(p, false));
 
+it.each(['.', 'src/cf', 'cf', 'src'])('creates an independent workspace session before the XML project in %s', async dir => {
+  await fs.mkdir(path.join(temp, dir), { recursive: true });
+  await fs.writeFile(path.join(temp, dir, 'Configuration.xml'),
+    '<MetaDataObject><Configuration><Properties><Name>Test</Name><Version>1.2</Version>' +
+    '<CompatibilityMode>Version8_3_27</CompatibilityMode></Properties></Configuration></MetaDataObject>');
+  const requests: Wire[] = [];
+  const workspace = { name: 'Sandbox', path: temp + '.code-workspace' };
+  const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {
+    getToken: async () => 'TEST-ONLY', getApiMode: () => 'chat_api',
+    getProject: () => ({ name: 'Demo', root: temp }), getWorkspace: () => workspace,
+    fetchImpl: async (input, init) => {
+      const r = serialized(input, init);
+      requests.push(r);
+      return Response.json(r.url.endsWith('/create_session')
+        ? { session_id: requests.length === 1 ? 'workspace-only' : 'project-only' }
+        : { folders: [], conversations: [] });
+    },
+  });
+  const view = provider.createTalksView({ refresh: vi.fn(), children: vi.fn() });
+  try {
+    await view.list(10);
+    await view.list(10);
+    const sessions = requests.filter(r => r.url.endsWith('/create_session'));
+    expect(sessions).toHaveLength(2);
+    expect(sessions[0]).toBe(requests[0]);
+    expect(requests[1].url).toBe('https://example.test/api/v1/info');
+    const expected = structuredClone(sessions[1]);
+    const b = expected.body as { user_parameters: { configuration_parameters?: unknown }; project_parameters?: unknown };
+    expect(b.user_parameters.configuration_parameters).toEqual({
+      name: 'Demo', type: 'Configuration', version: '1.2', compatibility: 'Version8_3_27',
+    });
+    expect(b.project_parameters).toEqual({ uuid: expect.any(String), configuration_name: 'Demo',
+      configuration_version: '1.2', compatibilityMode: 'Version8_3_27' });
+    delete b.project_parameters;
+    delete b.user_parameters.configuration_parameters;
+    expect(sessions[0]).toEqual(expected);
+    expect(sessions[0].body).toMatchObject({ workspace_parameters: { ...workspace, uuid: expect.any(String) } });
+    expect(requests.some(r => r.headers['session-id'] === 'workspace-only')).toBe(false);
+    expect(requests.at(-1)?.headers['session-id']).toBe('project-only');
+  } finally { view.close(); }
+});
+
 it('reloads folders on the session event and keeps the session for later history refreshes', async () => {
   const log: string[] = [];
   const provider = new NaparnikProvider(naparnikConnection('https://example.test'), {

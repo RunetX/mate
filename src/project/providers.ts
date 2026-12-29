@@ -165,6 +165,25 @@ function quote(value: string) {
     throw new Error('Кавычки и управляющие символы в параметрах запуска не поддерживаются');
   return '"' + value + '"';
 }
+
+// A Designer log can include paths, server names, credentials and source text.
+// Classify it locally and only return a fixed message to the tool and chat.
+export function designerIssue(log: string): string {
+  if (/аутентификаци[яи].{0,65}(?:не прошла|ошиб|не выполнена)|неверн.{0,25}парол|неправильное имя пользователя|authentication failed|invalid (?:user|password)/i.test(log))
+    return 'Конфигуратор отклонил вход. Проверьте учётные данные привязки.';
+  if (/монопольн.{0,40}(?:доступ|режим|блокиров)|блокировк.{0,30}(?:базы|конфигурации)|exclusive (?:lock|access)|database is locked/i.test(log))
+    return 'Не удалось получить монопольный доступ к базе. Проверьте активные сеансы.';
+  if (/недостаточно (?:свободного )?места|not enough space|disk full/i.test(log))
+    return 'Недостаточно места на диске для операции Конфигуратора.';
+  if (/лицензи[яи].{0,30}не обнаружен|не найден.{0,15}лицензи|license not found/i.test(log))
+    return 'Платформа не нашла лицензию 1С.';
+  if (/отказано в доступе|недостаточно прав|access (?:is )?denied|permission denied/i.test(log))
+    return 'Проверьте права доступа к базе и временной папке Конфигуратора.';
+  if (/информационная база не обнаружена|файл базы данных не обнаружен|infobase not found/i.test(log))
+    return 'Конфигуратор не обнаружил базу. Проверьте адрес выбранной привязки.';
+  return 'Проверьте версию платформы, права и активные сеансы.';
+}
+
 export class Designer implements Provider {
   readonly kind = 'designer';
   constructor(
@@ -204,7 +223,7 @@ export class Designer implements Provider {
         await fs.writeFile(rsp, (legacy ? '' : '\uFEFF') + content, { mode: 0o600, flag: 'wx' });
       }
       signal?.throwIfAborted();
-      await new Promise<void>((resolve, reject) => {
+      const exitCode = await new Promise<number | null>((resolve, reject) => {
         const proc = spawn(exe, user ? ['@' + rsp] : params.map((x) => x.replaceAll('"', '')), {
           cwd: dir,
           windowsHide: true,
@@ -221,21 +240,24 @@ export class Designer implements Provider {
           clearTimeout(timer);
           signal?.removeEventListener('abort', abort);
           if (!write && signal?.aborted) return reject(signal.reason);
-          if (code !== 0)
-            return reject(
-              new Error(
-                'Ошибка Конфигуратора в ' +
-                  args[0] +
-                  ' (' +
-                  code +
-                  '). Проверьте версию платформы, права и активные сеансы.',
-              ),
-            );
-          resolve();
+          resolve(code);
         });
       });
+      if (exitCode !== 0) {
+        const reason = await fs.readFile(log, 'utf8').then(designerIssue, () => designerIssue(''));
+        const stage = args.includes('-ConfigDumpInfoOnly') ? ' (сверка версий)' : '';
+        throw Error('Ошибка Конфигуратора в ' + args[0] + stage + ' (' + exitCode + '). ' + reason);
+      }
       return fs.readFile(log, 'utf8');
     });
+  }
+  async dumpTestCopy(file: string, signal?: AbortSignal) {
+    const b = this.binding;
+    if (b.type !== 'file' || b.role !== 'test' || b.mode === 'read' || b.user)
+      throw Error('Копирование доступно только для тестовой файловой базы без сохранённых учётных данных.');
+    await this.run(['/DumpIB', quote(file)], signal);
+    const info = await fs.lstat(file);
+    if (!info.isFile() || !info.size || info.nlink !== 1) throw Error('Не удалось проверить выгрузку тестовой базы.');
   }
   async extensions(signal?: AbortSignal) {
     const log = await this.run(['/DumpDBCfgList', '-AllExtensions'], signal);

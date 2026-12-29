@@ -3,7 +3,10 @@ import * as path from 'node:path';
 import { planMetadataMutation, MetadataMutationOperation } from '../context/metadataMutator';
 import { find1CEntities, normalize1CKind } from '../context/metadataParser';
 import { componentPath } from '../project/active';
+import { configurationFolders, xmlConfigurationRoot } from '../project/configuration';
 import { describeProject, edtPath, edtSearch, source } from './edtWorkspace';
+import { findObjectById, readObject } from './edtObject';
+import { edtJson } from './edtJson';
 import catalog from './edtCatalog.json';
 import help from './edtMetadataHelp.json';
 import type { RegisteredTool, ToolExecutionContext } from './registry';
@@ -42,9 +45,8 @@ async function configurationName(root: string) {
   const [project] = await describeProject(root);
   if (!project) return;
   if (project.natures.some(nature => nature.startsWith('com._1c.g5.v8.dt.core.V8'))) return project.name;
-  const component = componentPath(root);
-  const files = ['src/Configuration/Configuration.mdo', 'Configuration/Configuration.mdo', 'Configuration.xml', 'src/cf/Configuration.xml'];
-  if (component) files.push(path.join(component, 'Configuration.xml'));
+  if (await xmlConfigurationRoot(root)) return project.name;
+  const files = ['src/Configuration/Configuration.mdo', 'Configuration/Configuration.mdo'];
   for (const file of files) {
     const target = await edtPath(root, file);
     if (await fs.stat(target).then(stat => stat.isFile(), () => false)) return project.name;
@@ -94,8 +96,15 @@ export async function edtMetadataLookup(name: string, args: Args, ctx: ToolExecu
     const project = typeof args.project_name === 'string' && args.project_name.trim() ? args.project_name : configuration;
     if (!project) throw Error('Project name is required. No 1C project is open in the workspace.');
     if (id == null) throw Error('Object id is required.');
-    // BM ids do not correspond to FQNs, file paths or the configuration UUIDs.
-    if (configuration) throw Error('Идентификаторы объектов BM требуют индекса EDT. Используйте поиск по имени.');
+    if (configuration && project === configuration) {
+      const object = await findObjectById(root, project, Number(id), ctx.signal);
+      ctx.signal?.throwIfAborted();
+      if (object) {
+        const prefix = typeof args.project_name === 'string' && args.project_name.trim() ? ''
+          : '`project_name` was not given; used the only applicable project "' + project + '".\n';
+        return { status: 'ok' as const, content: prefix + edtJson(object) };
+      }
+    }
     throw Error(`Object not found: ${BigInt(String(id))} in project ${project}.`);
   }
   if (typeof args.search_query !== 'string' || !args.search_query.trim()) throw Error('`search_query` cannot be empty.');
@@ -110,7 +119,7 @@ export async function edtMetadataLookup(name: string, args: Args, ctx: ToolExecu
   const query = args.search_query.trim();
   const entries = !areas.length || areas.includes('modules') ? await moduleMatches(query, args, ctx, project) : [];
   if (!areas.length || areas.some(area => area !== 'modules')) {
-    // Use the same metadata index as 1c_find. File metadata has no Eclipse BM ids.
+    // Only a top-level hit with a validated descriptor can be opened by numeric id.
     const term = query.replace(/^\*|\*$/g, '');
     const matches = await find1CEntities(root, term, { scope: 'metadata', maxResults: 100 });
     for (const hit of matches) {
@@ -120,8 +129,11 @@ export async function edtMetadataLookup(name: string, args: Args, ctx: ToolExecu
       if (!stat?.isFile() || stat.nlink > 1) continue;
       const value = hit.kind === 'object' ? hit.objectName : hit.itemName;
       const offset = args.match_case === true ? value.indexOf(term) : value.toLowerCase().indexOf(term.toLowerCase());
-      if (offset >= 0) entries.push({ value_offset: offset, match_length: term.length, property_value: value,
-        type: 'Text in 1C model', project_name: project });
+      if (offset >= 0) {
+        const object = hit.kind === 'object' ? await readObject(root, project, hit.relativePath) : undefined;
+        entries.push({ ...(object && { top_object_id: object.top_object_id, object_id: object.top_object_id }),
+          value_offset: offset, match_length: term.length, property_value: value, type: 'Text in 1C model', project_name: project });
+      }
     }
   }
   const start = Math.max(0, Number(args.first_index) || 0);
@@ -131,7 +143,7 @@ export async function edtMetadataLookup(name: string, args: Args, ctx: ToolExecu
   if (start + page.length < entries.length) {
     info += `Showing ${page.length} of ${entries.length} matches; pass first_index=${start + page.length} for the next page.\n`;
   }
-  return { status: 'ok' as const, content: info + JSON.stringify(page, null, 2) };
+  return { status: 'ok' as const, content: info + edtJson(page) };
 }
 
 function validateMetadata(args: Args, entry: typeof help[number]) {
@@ -206,7 +218,7 @@ export async function edtMetadata(args: Record<string, unknown>, ctx: ToolExecut
       args.type !== 'Number' || precision < 0 || precision > Number(length ?? 15)))) throw new Error('Неверные параметры типа.');
   const objectName = parts[0] + '.' + parts[1];
   // Check both formats before the metadata reader opens the selected object.
-  for (const base of new Set([root, path.join(root, 'src'), path.join(root, 'src/cf'), componentPath(root) ?? root])) {
+  for (const base of new Set([...configurationFolders.map(dir => path.join(root, dir)), componentPath(root) ?? root])) {
     const dir = path.join(base, kind, parts[1]);
     await edtPath(root, dir + '.xml');
     await edtPath(root, path.join(dir, parts[1] + '.mdo'));

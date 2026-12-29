@@ -7,7 +7,7 @@ import type { ReadOnlyPathGuard } from '../tools/fileTracker';
 import type { ToolRegistry } from '../tools/registry';
 import type { Unwrapper } from '../unwrapper/engine';
 import { selectRoot, selectedWorkspace } from './active';
-import { configurationFolders, installedRuntimes, projectInfobases, type Infobases } from './infobases';
+import { canCopyTestBase, configurationFolders, installedRuntimes, projectInfobases, type Infobases } from './infobases';
 import { Component, message, owner, persist, Project, safe, slash, titleOf } from './model';
 import { Panel, approve } from './panel';
 import { Declined, Operation, ProjectStateService } from './service';
@@ -89,7 +89,8 @@ export function registerProjects(
     checkIdle();
     const config = settings(r);
     await ctx.globalState.update(keys(r), {
-      ...config, bindings: [binding], active: binding.id, layout: project && layout(project),
+      ...config, bindings: [...config.bindings, binding], active: binding.id, layout: project && layout(project),
+      component: project?.components.find(c => !c.extension)?.folder,
     });
     if (project && root === r) await activate(r);
     if (!project && !binding.emptyRevision) {
@@ -107,6 +108,33 @@ export function registerProjects(
       if (choice) void vscode.env.clipboard.writeText(binding.address);
     });
   });
+  // Keep source selection local to VS Code. Model parameters may describe a
+  // new stand, but cannot select a private source, connection or .dt file.
+  const createStand: Infobases['create'] = async (r, options, confirm, signal, permitted) => {
+    checkIdle();
+    const before = settings(r);
+    const snapshot = JSON.stringify(before);
+    const valid = () => !signal?.aborted && (!permitted || permitted()) && vscode.workspace.isTrusted &&
+      r === selectedWorkspace(folders()) && JSON.stringify(settings(r)) === snapshot && !service?.busy;
+    if (!valid()) return;
+    const project = await openProject(r);
+    if (before.bindings.length && before.layout !== (project && layout(project)))
+      throw Error('Изменился состав проекта. Сначала проверьте привязки в панели «Проект».');
+    const sources = before.bindings.filter(b => canCopyTestBase(b) &&
+      (path.basename(path.dirname(path.dirname(b.exe!))) + '.').startsWith(options.platformVersion + '.'));
+    let copyFromId: string | undefined;
+    if (sources.length) {
+      const fresh = options.loadConfiguration ? 'Создать новую базу из XML без переноса данных' : 'Создать пустую базу';
+      const answer = await vscode.window.showQuickPick([
+        { label: fresh, id: undefined, description: '' },
+        ...sources.map(b => ({ label: 'Создать копию тестовой базы «' + b.label + '»', id: b.id,
+          description: b.address + (options.loadConfiguration ? ' · затем загрузить XML в копию' : '') })),
+      ], { title: 'Источник для новой базы «' + options.infobaseName + '»', ignoreFocusOut: true });
+      if (!answer || !valid()) return;
+      copyFromId = answer.id;
+    }
+    return infobases.create(r, { ...options, copyFromId }, confirm, signal, valid);
+  };
   async function pickRoot() {
     const items = folders();
     if (!items.length) {
@@ -442,21 +470,21 @@ export function registerProjects(
       const r = selectedWorkspace(folders());
       if (!r) throw new Error('Сначала выберите проект Кента');
       checkIdle();
-      if (infobases.bindings(r).length) throw new Error('К проекту уже привязана база.');
+      const existing = infobases.bindings(r);
       const runtimes = await installedRuntimes();
       if (!runtimes.length) throw new Error('В Program Files не найден установленный Конфигуратор 1С.');
       const platformVersion = await choose<string>('Платформа для новой базы',
         runtimes.map(t => [t.version, t.version, t.exe]));
       const loadConfiguration = await choose('Тестовая база', [
         ['Загрузить основную конфигурацию из XML проекта', true],
-        ['Создать пустую базу', false],
+        ['Без загрузки XML (пустая база или копия)', false],
       ]);
       const infobaseName = await vscode.window.showInputBox({
-        title: 'Название тестовой базы', value: path.basename(r), ignoreFocusOut: true,
+        title: 'Название тестовой базы', value: path.basename(r) + (existing.length ? '-' + (existing.length + 1) : ''), ignoreFocusOut: true,
       });
       if (!infobaseName) return;
       await progress('Создание тестовой базы', signal =>
-        infobases.create(r, { platformVersion, loadConfiguration, infobaseName: infobaseName.trim() },
+        createStand(r, { platformVersion, loadConfiguration, infobaseName: infobaseName.trim() },
           async detail => await vscode.window.showWarningMessage('Создать файловую базу 1С для тестирования?',
             { modal: true, detail }, 'Создать') === 'Создать', signal));
     },
@@ -464,6 +492,19 @@ export function registerProjects(
     projectSelect: async () => openOrSetup(await pickRoot(), 'select'),
     projectBinding: async () => {
       checkIdle();
+      const selected = selectedWorkspace(folders());
+      if (!service && selected && !await openProject(selected)) {
+        const original = settings(selected);
+        const available = infobases.bindings(selected);
+        if (!original.layout && available.length) {
+          const active = await choose('Активная тестовая база', available.map(b => [b.label, b.id, b.address]));
+          if (!vscode.workspace.isTrusted || selected !== selectedWorkspace(folders()) ||
+              JSON.stringify(settings(selected)) !== JSON.stringify(original) || await openProject(selected))
+            throw Error('Изменился проект или список баз.');
+          await ctx.globalState.update(keys(selected), { ...original, active });
+          return;
+        }
+      }
       const { root: r, project } = requireService().session;
       await manage(ctx, r, project, settings(r));
       await switchTo(r);
@@ -571,5 +612,5 @@ export function registerProjects(
     },
   );
   initial();
-  return { current, infobases: { ...infobases, active: (r: string) => settings(r).active, current, resolve } };
+  return { current, infobases: { ...infobases, create: createStand, active: (r: string) => settings(r).active, current, resolve } };
 }

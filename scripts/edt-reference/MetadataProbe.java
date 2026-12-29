@@ -1,10 +1,18 @@
 import com.e1c.edt.ai.*;
 import com.e1c.edt.ai.assistent.model.*;
 import com.e1c.edt.ai.context.tools.*;
+import com.e1c.edt.ai.context.IEntityFactory;
 import com.e1c.edt.ai.context.tools.metadata.EditMetadataMcpTool;
 import com.e1c.edt.ai.tools.*;
 import com._1c.g5.v8.bm.core.IBmTransaction;
 import com._1c.g5.v8.bm.core.IBmEngine;
+import com._1c.g5.v8.bm.core.BmUriUtil;
+import com._1c.g5.v8.bm.core.IBmObject;
+import com._1c.g5.v8.bm.core.IBmNamespace;
+import com._1c.g5.v8.dt.core.filesystem.IProjectFileSystemSupport;
+import com._1c.g5.v8.dt.core.filesystem.IProjectFileSystemSupportProvider;
+import com._1c.g5.v8.dt.core.filesystem.IQualifiedNameFilePathConverter;
+import com._1c.g5.v8.dt.metadata.mdclass.CommonModule;
 import com._1c.g5.v8.bm.integration.IBmModel;
 import com._1c.g5.v8.bm.integration.IBmTask;
 import com._1c.g5.v8.dt.core.platform.IBmModelManager;
@@ -25,7 +33,7 @@ import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.Plugin;
 import org.eclipse.core.runtime.NullProgressMonitor;
 
-// Read-only probe for Demo. Supply an empty BM transaction and Eclipse services;
+// Read-only probe for Demo. Supply one BM object and synthetic Eclipse services;
 // all argument handling, lookup decisions and responses come from the installed JARs.
 public class MetadataProbe {
     record Sample(String id, String name, Map<String, ?> args, ToolCallMessage result, String coverage) {}
@@ -35,6 +43,32 @@ public class MetadataProbe {
     private static IProject project;
     private static McpTools tools;
     private static int objectLookups, searches;
+    private static final String MODULE = "src/CommonModules/Trace/Trace.mdo";
+    private static final String FQN = "CommonModule.Trace";
+    private static final String UUID_TEXT = "00000000-0000-4000-8000-000000000754";
+    // Fixed id of this synthetic BM transaction. Shared with the local index fixture.
+    private static final long MODULE_ID = 208735424299081L;
+    private static IBmObject module;
+
+    private static IBmObject module() {
+        return (IBmObject)Proxy.newProxyInstance(IBmObject.class.getClassLoader(),
+            new Class<?>[]{IBmObject.class, CommonModule.class}, (self, m, args) -> switch (m.getName()) {
+                case "bmIsTop" -> true;
+                case "bmGetTopObject" -> self;
+                case "bmGetId" -> MODULE_ID;
+                case "bmGetFqn" -> FQN;
+                case "bmGetUriAsString" -> BmUriUtil.createTopBmObjectUriAsString("Demo", FQN);
+                case "bmGetNamespace" -> proxy(IBmNamespace.class, (ns, method, values) -> {
+                    if (method.getName().equals("getName")) return "Demo";
+                    throw new AssertionError(method);
+                });
+                case "getUuid" -> UUID.fromString(UUID_TEXT);
+                case "getName" -> "Trace";
+                case "getComment" -> "Demo module";
+                case "getSynonym" -> null;
+                default -> throw new AssertionError(m);
+            });
+    }
 
     private static <T> T proxy(Class<T> type, InvocationHandler handler) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{ type }, handler));
@@ -107,6 +141,21 @@ public class MetadataProbe {
     }
 
     private static Object dependency(Class<?> t) throws Exception {
+        if (t == IEntityFactory.class) return dependency(Class.forName("com.e1c.edt.ai.context.EntityFactory"));
+        if (t == IQualifiedNameFilePathConverter.class) return proxy(t, (self, m, args) -> {
+            if (m.getName().equals("getFilePath") && FQN.equals(args[0])) return MODULE;
+            throw new AssertionError(m);
+        });
+        if (t == IProjectFileSystemSupportProvider.class) return proxy(t, (self, m, args) -> {
+            if (args[0] != project) throw new AssertionError(m);
+            return proxy(IProjectFileSystemSupport.class, (support, method, values) -> {
+                if (!method.getName().equals("getFile") || values[0] != module) throw new AssertionError(method);
+                return proxy(IFile.class, (file, getter, a) -> {
+                    if (getter.getName().equals("getRawLocation")) return IPath.fromOSString(root.resolve(MODULE).toString());
+                    throw new AssertionError(getter);
+                });
+            });
+        });
         if (t == IJson.class) return json;
         if (t == IMarkdownUtils.class) return markdown;
         if (t == IMcpToolsCallMessageFactory.class) return factory;
@@ -134,13 +183,16 @@ public class MetadataProbe {
             });
             if (!m.getName().equals("executeReadonlyTask")) throw new AssertionError(m);
             return ((IBmTask<?>)args[0]).execute(proxy(IBmTransaction.class, (tx, method, parameters) -> {
-                if (method.getName().equals("getObjectById")) { objectLookups++; return null; }
+                if (method.getName().equals("getObjectById")) {
+                    objectLookups++;
+                    return Long.valueOf(MODULE_ID).equals(parameters[0]) ? module : null;
+                }
                 if (method.getName().equals("getTopObjectEClasses")) return java.util.Collections.emptyIterator();
                 throw new AssertionError(method);
             }), new NullProgressMonitor());
         });
         if (t.isInterface()) return proxy(t, (self, m, args) -> { throw new AssertionError(m); });
-        if (!t.getName().startsWith("com.e1c.edt.ai.context.tools.") &&
+        if (!t.getName().equals("com.e1c.edt.ai.context.EntityFactory") && !t.getName().startsWith("com.e1c.edt.ai.context.tools.") &&
             !t.getName().equals("com._1c.g5.v8.dt.form.service.FormItemInformationService")) throw new AssertionError(t);
         var ctor = t.getDeclaredConstructors()[0];
         ctor.setAccessible(true);
@@ -171,7 +223,7 @@ public class MetadataProbe {
         if (!(id.startsWith("error-") ? "error" : "ok").equals(result.status) ||
             result.content.startsWith("public abstract ")) throw new AssertionError(json.serialize(result));
         cases.add(new Sample(call.id, name, args, result, switch (name) {
-            case "1C_GetObject" -> "McpTools + GetObjectMcpTool, synthetic empty BM transaction, no 1C natures";
+            case "1C_GetObject" -> "McpTools + GetObjectMcpTool + EntityFactory + BmUriUtil, synthetic CommonModule index";
             case "1C_Find" -> "McpTools + FindMcpTool + TextSearcher, synthetic literal ITextSearchIndex over one BSL file, empty BM classes";
             case "1C_EditMetadata" -> "McpTools + EditMetadataMcpTool + MetadataOperationRegistry, help and validation only";
             default -> throw new AssertionError(name);
@@ -185,6 +237,7 @@ public class MetadataProbe {
             || !Files.readString(root.resolve(".project")).equals("<projectDescription><name>Demo</name></projectDescription>"))
             throw new AssertionError("Expected synthetic Demo");
         installWorkspace();
+        module = module();
         var settings = proxy(ISettings.class, (self, m, args) -> switch (m.getName()) {
             case "isExperimental" -> false;
             case "getVerbosity" -> Verbosity.INFO;
@@ -217,6 +270,8 @@ public class MetadataProbe {
         run("find-comment", "1C_Find", Map.of("project_names", List.of("Demo"), "search_query", "NPL-754"));
         if (objectLookups != 1 || searches < 3 || !cases.getLast().result.content.contains("TRACE_BSL_2f19"))
             throw new AssertionError("Missing BM or index invocation");
+        run("object-module", "1C_GetObject", Map.of("project_name", "Demo", "object_id", MODULE_ID));
+        if (objectLookups != 2) throw new AssertionError("Missing BM module lookup");
         Files.writeString(Path.of(argv[1]), json.serialize(cases));
     }
 }

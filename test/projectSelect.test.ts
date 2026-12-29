@@ -163,9 +163,41 @@ it('создаёт тестовую базу из палитры и привяз
   }, 'Создать');
   expect(notify).toHaveBeenCalledWith(expect.stringContaining(b.address), 'Скопировать путь');
   expect(createFileInfobase).toHaveBeenCalledWith(exe, b.address, undefined, expect.any(AbortSignal));
+  pick.mockImplementationOnce(items => items[0]).mockImplementationOnce(items => items[1])
+    .mockImplementationOnce(items => items[0]);
+  confirm.mockResolvedValueOnce('Создать');
   await commands.get('mate1c.projectCreateInfobase')!();
-  expect(error).toHaveBeenCalledWith(expect.stringContaining('уже привязана'));
-  expect(createFileInfobase).toHaveBeenCalledOnce();
+  expect(error).not.toHaveBeenCalled();
+  const bindings = infobases.bindings(root);
+  expect(bindings).toEqual([b, expect.objectContaining({ label: 'Проект-2' })]);
+  expect(current(root)?.session.binding).toEqual(bindings[1]);
+  expect(createFileInfobase).toHaveBeenCalledTimes(2);
+  expect(pick).toHaveBeenCalledWith([expect.objectContaining({ id: undefined }), expect.objectContaining({ id: b.id })],
+    expect.objectContaining({ ignoreFocusOut: true }));
+});
+
+it('оставляет выбор тестовой копии пользователю и позволяет вернуть первую привязку без .kent', async () => {
+  await platform();
+  const root = path.join(temp, 'Один');
+  await fs.mkdir(root);
+  const { infobases } = start('Один');
+  const options = { infobaseName: 'Первый', platformVersion: '8.3.27', loadConfiguration: false };
+  const b = await infobases.create(root, options, async () => true);
+  const second = { ...options, infobaseName: 'Второй', copyFromId: b!.id };
+  const approval = vi.fn(async () => true);
+  pick.mockResolvedValueOnce(undefined);
+  expect(await infobases.create(root, second, approval)).toBeUndefined();
+  expect(approval).not.toHaveBeenCalled();
+  expect(infobases.bindings(root)).toEqual([b]);
+  pick.mockImplementationOnce(items => items[0]);
+  const other = await infobases.create(root, second, approval);
+  expect(createFileInfobase).toHaveBeenLastCalledWith(b!.exe, other!.address, undefined, undefined);
+  expect(infobases.active(root)).toBe(other!.id);
+  pick.mockImplementationOnce(items => items[0]);
+  await commands.get('mate1c.projectBinding')!();
+  expect(infobases.active(root)).toBe(b!.id);
+  expect(infobases.bindings(root)).toEqual([b, other]);
+  expect(error).not.toHaveBeenCalled();
 });
 
 it('разрешает пустую базу для папки без .kent и не теряет её при начальной настройке', async () => {

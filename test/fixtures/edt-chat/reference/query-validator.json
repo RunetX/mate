@@ -1,0 +1,65 @@
+[
+  {
+    "args": {
+      "query": "ВЫБРАТЬ 1 КАК Номер",
+      "project_name": "Demo",
+      "dcs_mode": false
+    },
+    "sha256": "dd5bda39f845ac4d706a64d314f7dfb94b5fbd0a8b932afd1eb1cc2bcfb6b988",
+    "std_out": "AIINFO\tproject=Demo\tissues=0\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ 1 КАК Число ИТОГИ ПО Число",
+      "project_name": "Demo",
+      "dcs_mode": false
+    },
+    "sha256": "f880125f53ffae80e1898152edff600733ada22654757e27a0aaf2cb6c798726",
+    "std_out": "AIINFO\tproject=Demo\tissues=0\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ Т.Ссылка ИЗ Справочник.Товары КАК Т",
+      "project_name": "Demo",
+      "dcs_mode": false
+    },
+    "sha256": "be89c0e7e49d3306a95f0c57b209d6e210dcf596ad995f1f009e6221abef35f2",
+    "std_out": "AIINFO\tproject=Demo\tissues=2\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\nAIISSUE\tERROR\t1\tТаблица с именем 'Справочник.Товары' не найдена\r\nAIISSUE\tERROR\t1\tПоле 'Т.Ссылка' не найдено\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ 1 КАК Номер",
+      "project_name": "Demo",
+      "dcs_mode": true
+    },
+    "sha256": "0603e32c7f1dd336d02499cd0d47d28a261f93b1fe8587ab4dc0afac4cf47ea1",
+    "std_out": "AIINFO\tproject=Demo\tissues=0\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ 1 КАК Число ИТОГИ ПО Число",
+      "project_name": "Demo",
+      "dcs_mode": true
+    },
+    "sha256": "b8c0ac97b02509ad0d457487367eac2f73cd7b1d9b2af7b57a7bc431dd9769f4",
+    "std_out": "AIINFO\tproject=Demo\tissues=1\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\nAIISSUE\tERROR\t1\tДля компоновки данных нельзя указывать итоги\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ * ИЗ Справочник.Товары",
+      "project_name": "Demo",
+      "dcs_mode": false
+    },
+    "sha256": "49eb02face4fe50713e6c728d6bd215e4a83b6e26fcdef80b07415b53bccd398",
+    "std_out": "AIINFO\tproject=Demo\tissues=1\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\nAIISSUE\tERROR\t1\tТаблица с именем 'Справочник.Товары' не найдена\r\n"
+  },
+  {
+    "args": {
+      "query": "ВЫБРАТЬ Ссылка ИЗ Справочник.Товары",
+      "project_name": "Demo",
+      "dcs_mode": false
+    },
+    "sha256": "da7d12c8cd121db684f334967163d61090e174d5654c4d9385563e04487312f6",
+    "std_out": "AIINFO\tproject=Demo\tissues=2\tedt=2026.2.2.21\tjava=25.0.4.1/25.0.4.1+5-LTS\tqldcs=7.0.101.v202610211527\tresource=com._1c.g5.v8.dt.ql.dcs.resource.QlDcsResource\tqlapi=parent,alias,dcs,\r\nAIISSUE\tERROR\t1\tТаблица с именем 'Справочник.Товары' не найдена\r\nAIISSUE\tERROR\t1\tПоле 'Ссылка' не найдено\r\n"
+  }
+]

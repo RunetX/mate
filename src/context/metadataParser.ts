@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { componentPath } from '../project/active';
+import { xmlConfigurationRoot } from '../project/configuration';
 import { inspect1CWorkspace, Project1CType } from './workspaceContext';
 
 export interface MetadataAttributeInfo {
@@ -180,13 +180,11 @@ async function fileExists(p: string): Promise<boolean> {
   }
 }
 
-async function resolveMetadataRoot(
+export async function resolveMetadataRoot(
   workspaceRoot: string,
 ): Promise<{ type: Project1CType; searchRoot: string }> {
-  const active = componentPath(workspaceRoot);
-  if (active && await fileExists(path.join(active, 'Configuration.xml'))) {
-    return {type:'configurator',searchRoot:active};
-  }
+  const active = await xmlConfigurationRoot(workspaceRoot);
+  if (active) return { type: 'configurator', searchRoot: active };
   const candidates: Array<{ check: string; type: Project1CType; root: string }> = [
     {
       check: path.join(workspaceRoot, 'src', 'Configuration', 'Configuration.mdo'),
@@ -197,16 +195,6 @@ async function resolveMetadataRoot(
       check: path.join(workspaceRoot, 'Configuration', 'Configuration.mdo'),
       type: 'edt',
       root: workspaceRoot,
-    },
-    {
-      check: path.join(workspaceRoot, 'Configuration.xml'),
-      type: 'configurator',
-      root: workspaceRoot,
-    },
-    {
-      check: path.join(workspaceRoot, 'src', 'cf', 'Configuration.xml'),
-      type: 'configurator',
-      root: path.join(workspaceRoot, 'src', 'cf'),
     },
   ];
   for (const c of candidates) {

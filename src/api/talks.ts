@@ -23,22 +23,24 @@ export function createTalksBody(req: CreateConversationRequest, language: UiLang
   };
 }
 
-function userContent(req: Omit<SendMessageRequest, 'parent_uuid'>, modeSwitch = false) {
+function userContent(req: Omit<SendMessageRequest, 'parent_uuid'>, modeSwitch = false, steer = false) {
   return {
     content: {
       instruction: typeof req.content === 'string' ? req.content : '',
       ...(req.code?.length && { code: req.code }),
     },
-    ...(!modeSwitch && { tools: req.tools ?? [] }),
+    ...(!modeSwitch && { tools: steer ? null : req.tools ?? [] }),
     ...(req.attachments?.length && { attachments: req.attachments }),
     ...(req.mode && { mode: req.mode }),
-    ...(!modeSwitch && { send_method: req.send_method ?? 'text' }),
+    ...(!modeSwitch && !steer && { send_method: req.send_method ?? 'text' }),
     ...(req.command_name && { command_name: req.command_name }),
     ...(req.command_args !== undefined && { command_args: req.command_args }),
     ...(req.plan_file_path && { plan_file_path: req.plan_file_path }),
     ...(req.plan_file_exists !== undefined && { plan_file_exists: req.plan_file_exists }),
     plan_view: req.plan_view || 'chat',
     auto_memory_enabled: req.auto_memory_enabled ?? true,
+    ...(req.source && { source: req.source }),
+    ...(req.source_run_uuid && { source_run_uuid: req.source_run_uuid }),
   };
 }
 
@@ -66,7 +68,7 @@ export function talksMessage(req: SendMessageRequest) {
   if (req.role !== 'tool') return { parent_uuid, role: 'user', content: userContent(req) };
   return {
     parent_uuid, role: 'tool', content: Array.isArray(req.content) ? req.content.map(plainResult) : req.content,
-    ...(req.user_content && { user_content: userContent(req.user_content, req.user_content.modeSwitch) }),
+    ...(req.user_content && { user_content: userContent(req.user_content, req.user_content.modeSwitch, req.user_content.steer) }),
     ...(req.no_generate !== undefined && { no_generate: req.no_generate }),
   };
 }

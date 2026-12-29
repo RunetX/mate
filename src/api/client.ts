@@ -31,6 +31,7 @@ export interface NaparnikClientOptions {
   getUiLanguage?: () => UiLanguage;
   fetchImpl?: typeof fetch;
   getProject?: () => TalksProject | undefined;
+  getWorkspace?: () => TalksProject['workspace'];
   talksIds?: TalksIds;
 }
 
@@ -58,7 +59,7 @@ export class NaparnikClient {
     this.getApiMode = options.getApiMode ?? (() => 'public_v1');
     this.getUiLanguage = options.getUiLanguage ?? (() => 'ru');
     this.fetchImpl = options.fetchImpl ?? fetch;
-    this.session = new TalksSession(options.getProject, options.talksIds);
+    this.session = new TalksSession(options.getProject, options.talksIds, options.getWorkspace);
   }
 
   private resolvePrimarySource(explicit?: ConversationSource): ConversationSource {
@@ -206,7 +207,8 @@ export class NaparnikClient {
   createTalksView(events: TalksViewEvents, resume?: TalksResume) {
     const base = this.getBaseUrl().replace(/\/+$/, '');
     return new TalksView(base, this.fetchImpl, this.getToken, () => talksLanguage(this.getUiLanguage()),
-      (token, signal) => this.session.get(base, token, this.getUiLanguage(), this.fetchImpl, signal), events, resume);
+      (token, signal) => this.session.get(base, token, this.getUiLanguage(), this.fetchImpl, signal), events, resume,
+      (token, signal) => this.session.startWorkspace(base, token, this.getUiLanguage(), this.fetchImpl, signal));
   }
 
   public async listChatApiConversations(

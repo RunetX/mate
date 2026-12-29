@@ -85,6 +85,21 @@ async function json(name: string, args: Record<string, unknown> = {}) {
   return JSON.parse(result.content!);
 }
 
+it('lists empty ui-tests/dist as in EDT, while keeping private files, links and cache directories out', async () => {
+  const dir = path.join(host.root, 'ui-tests');
+  for (const child of ['dist', 'build', 'out', 'target', 'bin', 'obj', 'cache', '.kent', '.git', 'node_modules']) {
+    await fs.mkdir(path.join(dir, child), { recursive: true });
+  }
+  const args = { path: dir, depth: 1, ignore: [] };
+  const result = await json('Glob', args);
+  expect(result.items.map((item: {path: string}) => path.basename(item.path)).sort()).toEqual(['build', 'dist', 'out', 'target']);
+  expect(result.stats).toMatchObject({ total_items: 4, truncated: false });
+  await fs.writeFile(path.join(dir, 'dist', '1Cv8.1CD'), '1CDBMSV8');
+  expect((await json('Glob', { ...args, pattern: '**/*' })).stats.total_items).toBe(4);
+  expect((await json('Glob', { ...args, ignore: ['dist/'] })).stats.total_items).toBe(3);
+  expect((await run('Read', { path: path.join(dir, 'dist', '1Cv8.1CD') })).status).toBe('error');
+});
+
 it('keeps the EDT order and never advertises commands lacking a local implementation', async () => {
   const names = registry.getClientToolDefinitions().map(t => t.name);
   expect(originalNames).toHaveLength(48);

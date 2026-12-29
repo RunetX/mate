@@ -26,11 +26,12 @@ public class EdtBridge {
         AddBreakpoint CreateInfobase Evaluate GetState GetVariable GetVariables Launch ListApplications
         ListBreakpoints ListConfigurations ListRuntimes RmBreakpoint SetVariable Status StepAction
         Terminate ToggleBreakpoint UpdateInfobase WaitForSuspend""";
+    // Order observed in all three Chromium requests of the empty4 capture.
     private static final String NAMES = """
-        GetCommandCategories LocalChanges GetCallHierarchy JShellManual ZipExtract Glob debug.Debug
+        GetCommandCategories LocalChanges GetCallHierarchy ZipExtract JShellManual Glob debug.Debug
         ZipCreate GetCommands ImportProjects Delete context.tools.GetObject JShellSession Skills
         NavigationHistory context.tools.metadata.EditMetadata JGit SetMarkers Write SearchText JShell
-        Read Edit Svg LocalHistory GetProjects GetVisualContext Execute context.tools.Find ZipRead
+        Read Svg Edit LocalHistory GetProjects GetVisualContext context.tools.Find Execute ZipRead
         GetProfilingHistory DeleteMarkers Fetch GetMarkers ZipList""";
 
     private static Object construct(Class<?> type) throws Exception {

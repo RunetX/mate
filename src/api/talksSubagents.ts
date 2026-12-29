@@ -1,3 +1,5 @@
+import { TalksRuns, type RunOwner } from './talksRuns';
+
 export interface SubagentChild {
   uuid: string;
   status: string;
@@ -8,6 +10,7 @@ interface Data {
   pending?: unknown[];
   controls?: unknown[];
   children?: SubagentChild[];
+  run?: unknown;
 }
 
 // Each loop owns either its next tick or its in-flight request and deadline.
@@ -41,8 +44,8 @@ export function isActiveSubagent(child: SubagentChild) {
   return active.has(child?.status);
 }
 
-// Read-only part of EDT's global SubagentService and per-page child list.
-// Never claim a run, consume a control, or reconcile another client's jobs.
+// The global poll also sees jobs belonging to other conversations. A runner
+// only exists after a confirmed child creation in this view and session.
 export class TalksSubagents {
   private readonly url: string;
   private readonly pending: Loop = {};
@@ -58,6 +61,8 @@ export class TalksSubagents {
   private sectionActiveUntil = 0;
   private sectionDue = 0;
   private blankPage = false;
+  private runs?: TalksRuns;
+  private readonly lease = Date.now() + '-' + Math.random().toString(36).slice(2, 10);
 
   constructor(base: string, private readonly fetchImpl: typeof fetch, private readonly signal: AbortSignal,
     private readonly onChildren?: (parent: string, children: SubagentChild[]) => void) {
@@ -66,6 +71,7 @@ export class TalksSubagents {
   }
 
   private reset() {
+    this.stopRuns();
     this.token = this.sessionId = '';
     this.parent = this.child = undefined;
     this.blankPage = false;
@@ -102,6 +108,7 @@ export class TalksSubagents {
   }
 
   open(parent?: string, child?: string) {
+    this.stopRuns();
     cancel(this.section);
     this.child = child;
     this.sectionActiveUntil = this.sectionDue = 0;
@@ -142,6 +149,29 @@ export class TalksSubagents {
     }
   }
 
+  stopRuns(cancel = false) {
+    this.runs?.stop(cancel ? this.signal : undefined);
+    this.runs = undefined;
+  }
+
+  ownsTarget(raw: string) {
+    return this.runs?.ownsTarget(raw) ?? false;
+  }
+
+  allowChild(parent: string, child: string, owner: RunOwner) {
+    if (!this.sessionId || !this.token || this.parent !== parent || this.child || this.signal.aborted || !owner.current()) return;
+    this.runs ??= new TalksRuns(parent, this.sessionId, this.lease, (body, signal) =>
+      this.send(body, AbortSignal.any([signal, AbortSignal.timeout(15_000)])), (uuid, signal) => {
+      // ChatClient.hydrateMessageAttachments requests attachment metadata only.
+      const url = this.url.slice(0, -'subagents'.length) + 'attachments/' + encodeURIComponent(uuid);
+      void this.fetchImpl(url, {
+        method: 'GET', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        headers: { Authorization: this.token, 'Session-Id': this.sessionId, 'Content-Type': 'application/json' },
+      }).then(response => response.body?.cancel()).catch(() => {});
+    });
+    this.runs.allow(child, owner);
+  }
+
   private probeLater() {
     // EDT suspends the next poll, but an already sent request still has its
     // own deadline. Concurrent 401/403 replies share one retry timer.
@@ -171,6 +201,7 @@ export class TalksSubagents {
         if (this.lastHadWork) {
           this.activeUntil = now + 30_000;
           if (this.parent || this.sectionDue) this.sectionActiveUntil = now + sectionActive;
+          this.runs?.poll(data.pending, data.controls);
         }
       }
       const held = data && now - start >= 3_000;
@@ -226,15 +257,19 @@ export class TalksSubagents {
       controller.abort();
       finish(0);
     });
-    const send = async () => {
+    void this.send(body, controller.signal).then(({ status, data }) => finish(status, data));
+  }
+
+  private async send(body: object, signal: AbortSignal): Promise<{ status: number; data?: Data }> {
+    try {
+      signal.throwIfAborted();
       const response = await this.fetchImpl(this.url, {
-        method: 'POST', redirect: 'error', signal: controller.signal,
+        method: 'POST', redirect: 'error', signal,
         headers: { Authorization: this.token, 'Session-Id': this.sessionId, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       const json = await response.json().catch(() => ({}));
       return { status: response.status, data: response.ok && json?.ok !== false ? json?.data || {} : undefined };
-    };
-    void send().then(({ status, data }) => finish(status, data), () => finish(0));
+    } catch { return { status: 0 }; }
   }
 }

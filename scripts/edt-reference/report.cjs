@@ -4,13 +4,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const live = require('../../test/fixtures/edt-chat/reference/live-summary.json');
+const pairs = require('../../docs/rea-edt-analysis/edt-live-results.json');
 const batches = require('../../test/fixtures/edt-chat/reference/handlers.json');
 const webScenarios = require('../../test/fixtures/edt-chat/reference/web-tools.json');
 const catalog = require('../../test/fixtures/edt-chat/reference/catalog.json');
 const base = path.resolve('builds/edt111/harness');
 fs.mkdirSync(base, { recursive: true });
 const dir = fs.mkdtempSync(path.join(base, 'report-'));
-const run = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run', 'test/edtReference.test.ts'], {
+const run = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run',
+  'test/edtReference.test.ts', 'test/talksRuns.test.ts'], {
   stdio: 'inherit', env: { ...process.env, KENT_EDT_DIFF: '1', KENT_EDT_REPORT_DIR: dir },
 });
 if (run.error) throw run.error;
@@ -26,6 +28,7 @@ const cases = ['empty', 'project', 'empty-defaults', 'project-defaults', 'retry'
 const http = Object.fromEntries(cases.map(name => [name, read(name)]));
 const sessionChanges = read('session-change');
 const compact = read('compact');
+const runs = [read('runs-requests'), read('runs-controls')];
 const groups = Object.fromEntries(batches.map(({ group }) => [group, read('handlers-' + group)]));
 const streams = { empty: read('sse-empty'), project: read('sse-project'), mixed: read('sse-mixed'), integrated: read('sse-integrated') };
 const probes = Object.values(groups).flatMap(group => group?.handlers ?? []);
@@ -94,9 +97,14 @@ if (compact) {
     compact.flatMap(row => row.counter).length]]);
 }
 
+add('## Подагенты', '',
+  'Синтетическая очередь исходного клиента. Отдельно проверяются выдача и завершение задания, возврат в родительский диалог и доставка уточнения при выполнении инструмента.');
+table(['Сценарий', 'Запросы', 'Различия HTTP'], runs.map((row, index) =>
+  [index ? 'Уточнение задания' : 'Дочерний диалог и результат', row?.requests, row?.diff.length]));
 add('## Выполнение инструментов', '',
   'Парные пробы затронули ' + covered.size + ' из ' + catalog.length + ' имён. Успешный результат или подтверждение есть для ' +
-    success.size + '. Только отказы и ошибки проверены для ' + onlyErrors.join(', ') + '. Каждый замер относится к указанным входным данным.',
+    success.size + '.' + (onlyErrors.length ? ' Только отказы и ошибки проверены для ' + onlyErrors.join(', ') + '.' : '') +
+    ' Каждый замер относится к указанным входным данным.',
   ...(unchecked.length ? ['', 'Без измерений остались ' + unchecked.join(', ') + '.'] : []));
 add('### Обработчики Java', '',
   'Прямых сравнений с Java — ' + probes.length + '. Охвачено имён из каталога — ' + byName.size + ' из ' + catalog.length +
@@ -127,6 +135,9 @@ if (Object.values(web).every(Boolean)) {
   const results = Object.values(web);
   add('Всего сценариев веб-клиента — ' + results.length + ', вызовов в SSE — ' + results.flatMap(r => r.names).length +
     ', запросов — ' + results.reduce((n, r) => n + r.requests, 0) + '.');
+  add('Отдельно сравнено поле `environment` в ответах ValidateQuery. В ' + web['validate-query'].validationEnvironments +
+    ' случаях среда различается. EDT указывает Java и Xtext, Кент сообщает о локальной проверке подмножества языка запросов. ' +
+    'Столбец HTTP не учитывает это поле. Для Code проверен исходный Worker с QuickJS и нормализовано время работы.');
 }
 add('## Повтор записанных SSE', '',
   'В empty и project воспроизводятся живые записи. В mixed одна синтетическая группа объединяет серверный GrepResources и локальный GetProjects. В этих трёх случаях ответы локальных инструментов заданы записью. В integrated повторяется поток project с результатами Java на стороне JS и реальными обработчиками в Кенте. Эту строку не следует суммировать с project. Сравнение начинается после запуска клиента и продолжается до завершения последнего хода.');
@@ -140,8 +151,18 @@ const diskDiff = Object.values(groups).flatMap(t => t?.disk ?? []);
 const handlerDiff = Object.values(groups).flatMap(t => t ? [...t.decisions, ...t.http, ...t.handlers.flatMap(r => r.diff)] : []);
 const counts = { http: wireDiff.length + (sessionChanges?.flatMap(step => step.diff).length ?? 0) +
   (compact?.flatMap(row => row.http).length ?? 0), compactCounter: compact?.flatMap(row => row.counter).length ?? 0, handlers: handlerDiff.length,
-  disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length };
-add('## Живые диалоги NPL-754 от ' + live.date, '',
+  disk: diskDiff.length, web: webDiff.length, sse: replayDiff.length, subagents: runs.flatMap(t => t?.diff ?? []).length };
+add('## NPL-754 в установленных клиентах', '',
+  'Строки взяты из [результатов последних парных сравнений](edt-live-results.json). Запросы Кента сопоставлены с сохранёнными записями Chromium и Java. В строгую проверку синтетических сценариев эти независимые ответы не входят. [Условия и ограничения](edt-live-pair.md).');
+table(['Сценарий', 'Токены EDT / Кент', 'Сессии', 'Последовательность', 'Заголовки приложения', 'Транспорт',
+  'Обычные поля JSON', 'Каталог по имени / позиции за один ход', 'Поля результатов', 'Поля SSE'],
+  ['current-empty', 'current-project'].map((key, i) => {
+    const { counts: c, first: f, catalog: t, session } = pairs[key];
+    return [i ? 'Demo' : 'Без папки', pair(f.promptTokens), session.edt ? c.session : 'нет записи Java',
+      c.sequence, c.headers, c.transport, c.json, t.differingDefinitions.length + ' / ' + t.differingPositions.length,
+      c.toolResults, c.sse];
+  }));
+add('## Ранние диалоги NPL-754 от ' + live.date, '',
   'Это наблюдения до последних исправлений запуска чата и обработчиков. При формировании отчёта живые запросы не повторяются. Сводка взята из сохранённых наблюдений. Кент работал в тестовом окне VS Code. Оригинальные JS-сборки работали в jsdom с тестовым мостом IDE. Запуск Chromium внутри установленного EDT не подтверждён.');
 const sessions = [['Кент без папки', live.kent.empty], ['Кент Demo', live.kent.project],
   ['JS без папки', live.web.empty], ...live.web.projectAttempts.map((a, i) => ['JS Demo №' + (i + 1), a])];
@@ -168,7 +189,7 @@ table(['Завершённые пары', 'Ходы с разными вызов
   Object.entries(observations).map(([key, value]) => [key, value?.changedTurns.length, value?.tokens, value?.markerReplies]));
 add('Разницы вычислены как Кент минус JS. Сравнение живых ответов зависит от выбора модели и разрешений стенда. Метка в вопросах обнаружена в ' +
   sessions.filter(([, s]) => s.markerInUser).length + ' сериях. Полные живые HTTP-трассы не сопоставлялись. Отсутствие различий в повторе SSE не закрывает приёмку в EDT.');
-const summary = { measured, missing, counts, http, sessionChanges, compact, groups, streams, web, unchecked, onlyErrors, observations, live };
+const summary = { measured, missing, counts, http, sessionChanges, compact, groups, streams, web, runs, unchecked, onlyErrors, observations, live };
 const output = lines.join('\n');
 for (const folder of [dir, base]) {
   fs.writeFileSync(path.join(folder, 'report.json'), JSON.stringify(summary, null, 2) + '\n');
